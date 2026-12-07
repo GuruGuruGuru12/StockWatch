@@ -95,7 +95,11 @@
         setName: r.edicion_nombre || "", tipo: r.tipo || "", rareza: r.rareza || "",
         colores: r.colores === "C" ? [] : (r.colores || "").split(""),
         scryUrl: set && numero ? `https://scryfall.com/card/${set}/${encodeURIComponent(numero)}` : "",
+        cmc: r.cmc === "" || r.cmc == null ? null : parseFloat(r.cmc), mana: r.mana || "",
+        ci: r.ci === "C" ? [] : (r.ci || "").split(""), legal: r.legal || "", pt: r.pt || "",
+        variante: r.variante ? r.variante.split(",") : [], artista: r.artista || "", texto: r.texto || "",
       } : {}),
+      acabado: r.acabado || (foil ? "Foil" : "Normal"),
     };
   }
 
@@ -227,6 +231,60 @@
     fillSelect($("#f-set"), setList.map((s) => s[0]), (v) => `${sets.get(v)} (${v.toUpperCase()})`);
     fillSelect($("#f-cond"), uniq(items.map((i) => i.cond)).sort((a, b) => COND_ORDER.indexOf(a) - COND_ORDER.indexOf(b)));
     fillSelect($("#f-lang"), uniq(items.map((i) => i.idioma)).sort());
+    const orden = (a, b) => (a === "Normal" ? -1 : b === "Normal" ? 1 : a === "Foil" ? -1 : b === "Foil" ? 1 : a.localeCompare(b));
+    fillSelect($("#a-acabado"), uniq(items.map((i) => i.acabado)).sort(orden));
+    fillSelect($("#a-variante"), uniq(items.flatMap((i) => i.variante || [])).sort());
+  }
+
+  // ------------------------------------------------------ Búsqueda avanzada
+  const num = (id) => { const v = $(id).value; return v === "" ? null : parseFloat(v); };
+  const checked = (name) => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value);
+  function advFilters() {
+    return {
+      texto: norm($("#a-texto").value), tipo: $("#a-tipo").value, subtipo: norm($("#a-subtipo").value),
+      cols: checked("a-col"), colde: $("#a-colde").value, colmodo: $("#a-colmodo").value,
+      cmc: num("#a-cmc"), cmcOp: $("#a-cmc-op").value,
+      pow: num("#a-pow"), powOp: $("#a-pow-op").value, tou: num("#a-tou"), touOp: $("#a-tou-op").value,
+      formato: $("#a-formato").value, acabado: $("#a-acabado").value, variante: $("#a-variante").value,
+      rar: checked("a-rar"), pmin: num("#a-pmin"), pmax: num("#a-pmax"),
+      artista: norm($("#a-artista").value), cant: num("#a-cant"),
+    };
+  }
+  function advCount(a) {
+    return [a.texto, a.tipo, a.subtipo, a.cols.length, a.cmc != null, a.pow != null, a.tou != null, a.formato,
+      a.acabado, a.variante, a.rar.length, a.pmin != null || a.pmax != null, a.artista, a.cant != null].filter(Boolean).length;
+  }
+  const cmp = (v, op, x) => v != null && !Number.isNaN(v) && (op === "<=" ? v <= x : op === ">=" ? v >= x : v === x);
+  function matchesColors(it, a) {
+    if (!a.cols.length) return true;
+    const have = a.colde === "ci" ? it.ci : it.colores;
+    if (!have) return false;
+    const want = a.cols.filter((c) => c !== "C");
+    const incoloro = a.cols.includes("C");
+    if (a.colmodo === "alguno") return (incoloro && have.length === 0) || want.some((c) => have.includes(c));
+    if (a.colmodo === "maximo") return have.every((c) => want.includes(c));
+    if (a.colmodo === "exacto") return incoloro && !want.length ? have.length === 0
+      : have.length === want.length && want.every((c) => have.includes(c));
+    return incoloro && !want.length ? have.length === 0 : want.every((c) => have.includes(c)); // incluye
+  }
+  function matchesAdv(it, a) {
+    if (!advCount(a)) return true;
+    const tipo = norm(it.tipo);
+    const [pw, tg] = (it.pt || "").split("/").map((x) => (/^-?\d+(\.\d+)?$/.test(x || "") ? parseFloat(x) : NaN));
+    return (!a.texto || norm(it.texto).includes(a.texto) || norm(it.nombre).includes(a.texto)) &&
+      (!a.tipo || (a.tipo === "tribal" ? /tribal|kindred/.test(tipo) : tipo.includes(a.tipo))) &&
+      (!a.subtipo || (tipo.split(/[—-]/)[1] || "").includes(a.subtipo)) &&
+      matchesColors(it, a) &&
+      (a.cmc == null || cmp(it.cmc, a.cmcOp, a.cmc)) &&
+      (a.pow == null || cmp(pw, a.powOp, a.pow)) &&
+      (a.tou == null || cmp(tg, a.touOp, a.tou)) &&
+      (!a.formato || (it.legal || "").includes(a.formato)) &&
+      (!a.acabado || it.acabado === a.acabado) &&
+      (!a.variante || (it.variante || []).includes(a.variante)) &&
+      (!a.rar.length || a.rar.includes(it.rareza) || (a.rar.includes("special") && it.rareza === "bonus")) &&
+      (a.pmin == null || it.precio >= a.pmin) && (a.pmax == null || (it.precio > 0 && it.precio <= a.pmax)) &&
+      (!a.artista || norm(it.artista).includes(a.artista)) &&
+      (a.cant == null || it.cantidad >= a.cant);
   }
 
   function currentFilters() {
@@ -248,6 +306,9 @@
 
   function visibleItems() {
     const f = currentFilters();
+    const a = advFilters();
+    const n = advCount(a);
+    $("#adv-toggle").textContent = n ? `Búsqueda avanzada (${n})` : "Búsqueda avanzada";
     const out = items.filter((it) =>
       (CFG.mostrarAgotadas || it.cantidad > 0) &&
       (!f.text || norm(it.nombre).includes(f.text)) &&
@@ -256,10 +317,17 @@
       (!f.cond || it.cond === f.cond) &&
       (!f.lang || it.idioma === f.lang) &&
       (!f.foil || (f.foil === "si") === it.foil) &&
-      matchesColor(it, f.color)
+      matchesColor(it, f.color) &&
+      matchesAdv(it, a)
     );
     const byName = (a, b) => a.nombre.localeCompare(b.nombre, "es") || a.precio - b.precio;
-    if (f.sort === "precio-asc") out.sort((a, b) => a.precio - b.precio || byName(a, b));
+    const RAR = { mythic: 0, special: 1, bonus: 1, rare: 2, uncommon: 3, common: 4 };
+    const cmcOf = (it) => (it.cmc == null ? 99 : it.cmc);
+    if (f.sort === "cmc-asc") out.sort((a, b) => cmcOf(a) - cmcOf(b) || byName(a, b));
+    else if (f.sort === "cmc-desc") out.sort((a, b) => (b.cmc ?? -1) - (a.cmc ?? -1) || byName(a, b));
+    else if (f.sort === "rareza") out.sort((a, b) => (RAR[a.rareza] ?? 9) - (RAR[b.rareza] ?? 9) || byName(a, b));
+    else if (f.sort === "stock") out.sort((a, b) => b.cantidad - a.cantidad || byName(a, b));
+    else if (f.sort === "precio-asc") out.sort((a, b) => a.precio - b.precio || byName(a, b));
     else if (f.sort === "precio-desc") out.sort((a, b) => b.precio - a.precio || byName(a, b));
     else out.sort(byName);
     return out;
@@ -270,7 +338,7 @@
     return el("div", { class: "tags" },
       el("span", { class: "tag cond-" + it.cond.toLowerCase(), title: COND_LABEL[it.cond] || it.cond }, it.cond),
       el("span", { class: "tag" }, it.idioma),
-      it.foil ? el("span", { class: "tag foil" }, "Foil") : null,
+      it.foil ? el("span", { class: "tag foil" }, it.acabado && it.acabado !== "Normal" ? it.acabado : "Foil") : null,
       it.set ? el("span", { class: "tag muted", title: it.setName }, it.set.toUpperCase() + (it.numero ? " #" + it.numero : "")) : null
     );
   }
@@ -339,6 +407,12 @@
     );
   }
 
+  const NOMBRE_FORMATO = { s: "Standard", p: "Pioneer", m: "Modern", l: "Legacy", v: "Vintage", c: "Commander",
+    u: "Pauper", x: "Pauper Commander", e: "PreDH", r: "Premodern", o: "Oathbreaker", b: "Brawl", h: "Historic",
+    t: "Timeless", n: "Penny Dreadful", d: "Duel Commander", z: "Old School" };
+  // En el detalle se muestran los formatos más jugados
+  const formatosLegales = (l) => "spmlvcu".split("").filter((k) => l.includes(k)).map((k) => NOMBRE_FORMATO[k]).join(", ") || "Ninguno de los principales";
+
   function openDetail(it) {
     const body = $("#detail-body");
     body.replaceChildren(
@@ -347,11 +421,18 @@
         el("div", {},
           el("h2", {}, it.nombre),
           it.tipo ? el("p", { class: "muted" }, it.tipo) : null,
+          it.texto ? el("p", { class: "oracle" }, it.texto) : null,
           tags(it),
           el("dl", {},
             it.setName ? [el("dt", {}, "Edición"), el("dd", {}, `${it.setName} (${it.set.toUpperCase()})`)] : null,
             el("dt", {}, "Condición"), el("dd", {}, COND_LABEL[it.cond] || it.cond),
             el("dt", {}, "Idioma"), el("dd", {}, it.idioma),
+            it.foil ? [el("dt", {}, "Acabado"), el("dd", {}, it.acabado || "Foil")] : null,
+            it.mana ? [el("dt", {}, "Costo"), el("dd", {}, `${it.mana} (CMC ${it.cmc})`)] : null,
+            it.pt ? [el("dt", {}, "P/R"), el("dd", {}, it.pt)] : null,
+            it.variante && it.variante.length ? [el("dt", {}, "Variante"), el("dd", {}, it.variante.join(", "))] : null,
+            it.legal ? [el("dt", {}, "Legal en"), el("dd", {}, formatosLegales(it.legal))] : null,
+            it.artista ? [el("dt", {}, "Artista"), el("dd", {}, it.artista)] : null,
             it.rareza ? [el("dt", {}, "Rareza"), el("dd", {}, it.rareza)] : null,
             el("dt", {}, "Disponibles"), el("dd", {}, String(it.cantidad)),
             it.notas ? [el("dt", {}, "Notas"), el("dd", {}, it.notas)] : null
@@ -600,6 +681,19 @@
     $("#f-text").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 150); });
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
+    // Búsqueda avanzada
+    $("#adv-toggle").addEventListener("click", () => {
+      const open = $("#adv").hidden;
+      $("#adv").hidden = !open;
+      $("#adv-toggle").setAttribute("aria-expanded", String(open));
+    });
+    $("#adv").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 200); });
+    $("#adv").addEventListener("change", () => render());
+    $("#adv-clear").addEventListener("click", () => {
+      for (const x of $("#adv").querySelectorAll("input")) { if (x.type === "checkbox") x.checked = false; else x.value = ""; }
+      for (const x of $("#adv").querySelectorAll("select")) x.selectedIndex = 0;
+      render();
+    });
     $("#cart-btn").addEventListener("click", () => openCart(true));
     $("#cart-close").addEventListener("click", () => openCart(false));
     $("#backdrop").addEventListener("click", () => openCart(false));

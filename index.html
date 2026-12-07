@@ -13,8 +13,8 @@
   <meta property="og:image" content="https://guruguruguru12.github.io/StockWatch/img/logo-512.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bree+Serif&display=swap">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -63,7 +63,95 @@
         <option value="nombre">Nombre A-Z</option>
         <option value="precio-asc">Precio menor a mayor</option>
         <option value="precio-desc">Precio mayor a menor</option>
+        <option value="cmc-asc">Costo de maná menor a mayor</option>
+        <option value="cmc-desc">Costo de maná mayor a menor</option>
+        <option value="rareza">Rareza (mítica primero)</option>
+        <option value="stock">Más disponibles</option>
       </select>
+      <button id="adv-toggle" class="adv-toggle" type="button" aria-expanded="false" aria-controls="adv">Búsqueda avanzada</button>
+    </section>
+
+    <section id="adv" class="adv" aria-label="Búsqueda avanzada" hidden>
+      <label class="adv-wide">Texto de la carta <small>(en inglés, como en Scryfall)</small>
+        <input id="a-texto" type="search" placeholder="ej: draw a card, flying, +1/+1 counter" autocomplete="off"></label>
+      <label>Tipo de carta
+        <select id="a-tipo">
+          <option value="">Cualquiera</option>
+          <option value="creature">Criatura</option><option value="instant">Instantáneo</option>
+          <option value="sorcery">Conjuro</option><option value="artifact">Artefacto</option>
+          <option value="enchantment">Encantamiento</option><option value="planeswalker">Planeswalker</option>
+          <option value="land">Tierra</option><option value="basic land">Tierra básica</option>
+          <option value="battle">Batalla</option><option value="legendary">Legendaria</option>
+          <option value="tribal">Tribal / Kindred</option>
+        </select></label>
+      <label>Subtipo <small>(en inglés)</small>
+        <input id="a-subtipo" type="search" placeholder="ej: Elf, Dragon, Equipment, Aura" autocomplete="off"></label>
+      <fieldset class="adv-wide">
+        <legend>Colores</legend>
+        <div class="mana-checks">
+          <label class="mana w"><input type="checkbox" name="a-col" value="W"> Blanco</label>
+          <label class="mana u"><input type="checkbox" name="a-col" value="U"> Azul</label>
+          <label class="mana b"><input type="checkbox" name="a-col" value="B"> Negro</label>
+          <label class="mana r"><input type="checkbox" name="a-col" value="R"> Rojo</label>
+          <label class="mana g"><input type="checkbox" name="a-col" value="G"> Verde</label>
+          <label class="mana c"><input type="checkbox" name="a-col" value="C"> Incoloro</label>
+        </div>
+        <div class="adv-row">
+          <select id="a-colde" aria-label="Comparar con">
+            <option value="colores">Color de la carta</option>
+            <option value="ci">Identidad de color (Commander)</option>
+          </select>
+          <select id="a-colmodo" aria-label="Cómo comparar colores">
+            <option value="incluye">Incluye todos estos</option>
+            <option value="exacto">Exactamente estos</option>
+            <option value="maximo">Como máximo estos</option>
+            <option value="alguno">Al menos uno de estos</option>
+          </select>
+        </div>
+      </fieldset>
+      <label>Costo de maná (CMC)
+        <span class="adv-row"><select id="a-cmc-op" aria-label="Comparación CMC"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
+        <input id="a-cmc" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="ej: 3"></span></label>
+      <label>Poder
+        <span class="adv-row"><select id="a-pow-op" aria-label="Comparación poder"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
+        <input id="a-pow" type="number" min="0" max="20" inputmode="numeric"></span></label>
+      <label>Resistencia
+        <span class="adv-row"><select id="a-tou-op" aria-label="Comparación resistencia"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
+        <input id="a-tou" type="number" min="0" max="20" inputmode="numeric"></span></label>
+      <label>Legal en formato
+        <select id="a-formato">
+          <option value="">Cualquiera</option>
+          <option value="s">Standard</option><option value="p">Pioneer</option><option value="m">Modern</option>
+          <option value="l">Legacy</option><option value="v">Vintage</option><option value="c">Commander</option>
+          <option value="u">Pauper</option><option value="x">Pauper Commander</option><option value="e">PreDH</option>
+          <option value="r">Premodern</option><option value="o">Oathbreaker</option><option value="b">Brawl</option>
+          <option value="h">Historic</option><option value="t">Timeless</option><option value="n">Penny Dreadful</option>
+          <option value="d">Duel Commander</option><option value="z">Old School</option>
+        </select></label>
+      <label>Acabado
+        <select id="a-acabado"><option value="">Cualquiera</option></select></label>
+      <label>Variante / marco
+        <select id="a-variante"><option value="">Cualquiera</option></select></label>
+      <fieldset>
+        <legend>Rareza</legend>
+        <div class="checks">
+          <label><input type="checkbox" name="a-rar" value="common"> Común</label>
+          <label><input type="checkbox" name="a-rar" value="uncommon"> Infrecuente</label>
+          <label><input type="checkbox" name="a-rar" value="rare"> Rara</label>
+          <label><input type="checkbox" name="a-rar" value="mythic"> Mítica</label>
+          <label><input type="checkbox" name="a-rar" value="special"> Especial</label>
+        </div>
+      </fieldset>
+      <label>Precio (CLP)
+        <span class="adv-row"><input id="a-pmin" type="number" min="0" step="100" inputmode="numeric" placeholder="Desde">
+        <input id="a-pmax" type="number" min="0" step="100" inputmode="numeric" placeholder="Hasta"></span></label>
+      <label>Artista
+        <input id="a-artista" type="search" placeholder="ej: Rebecca Guay" autocomplete="off"></label>
+      <label>Disponibles al menos
+        <input id="a-cant" type="number" min="1" inputmode="numeric" placeholder="ej: 4"></label>
+      <div class="adv-actions adv-wide">
+        <button id="adv-clear" type="button">Limpiar búsqueda avanzada</button>
+      </div>
     </section>
 
     <p id="status" class="status">Cargando stock…</p>
@@ -113,7 +201,7 @@
     Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
   </footer>
 
-  <script src="config.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="config.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

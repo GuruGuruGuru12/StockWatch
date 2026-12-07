@@ -36,7 +36,26 @@ USER_AGENT = "catalogo-stock-sync/1.0 (lectura diaria de la tienda propia)"
 COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
             "foil", "precio", "cantidad", "imagen", "notas", "sku",
             # Datos de Scryfall, para que la página no tenga que pedirlos (ahorra memoria):
-            "img", "tipo", "colores", "rareza", "edicion_nombre"]
+            "img", "tipo", "colores", "rareza", "edicion_nombre",
+            # Para la búsqueda avanzada:
+            "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto"]
+
+# Formatos de la búsqueda avanzada: letra que se guarda en la columna "legal"
+FORMATOS = {"standard": "s", "pioneer": "p", "modern": "m", "legacy": "l", "vintage": "v",
+            "commander": "c", "pauper": "u", "premodern": "r", "oathbreaker": "o", "brawl": "b",
+            "historic": "h", "timeless": "t", "penny": "n", "duel": "d", "paupercommander": "x",
+            "oldschool": "z", "predh": "e"}
+
+# Foils especiales según los "promo_types" de Scryfall
+FOILS = {"surgefoil": "Surge Foil", "galaxyfoil": "Galaxy Foil", "textured": "Textured Foil",
+         "halofoil": "Halo Foil", "confettifoil": "Confetti Foil", "oilslick": "Oil Slick Foil",
+         "rainbowfoil": "Rainbow Foil", "stepandcompleat": "Step-and-Compleat Foil",
+         "doublerainbow": "Double Rainbow Foil", "gilded": "Gilded Foil", "fracturefoil": "Fracture Foil",
+         "ripplefoil": "Ripple Foil", "raisedfoil": "Raised Foil", "neonink": "Neon Ink Foil",
+         "silverfoil": "Silver Foil", "dragonscalefoil": "Dragonscale Foil", "singularityfoil": "Singularity Foil",
+         "cosmicfoil": "Cosmic Foil", "manafoil": "Mana Foil", "firstplacefoil": "First Place Foil",
+         "chocobotrackfoil": "Chocobo Track Foil", "invisibleink": "Invisible Ink Foil",
+         "headliner": "Headliner Foil", "draculaseries": "Dracula Foil", "sunmoonfoil": "Sun & Moon Foil"}
 
 SCRYFALL = "https://api.scryfall.com/cards/collection"
 IMG_PREFIJO = "https://cards.scryfall.io/normal/"  # se guarda solo lo que sigue, ej: front/e/8/<id>.jpg?123
@@ -121,6 +140,8 @@ def a_fila(it):
     slug_foil = m.group("foil") or (m.group("acabado") or "nonfoil") != "nonfoil"
     foil = "si" if (("foil" in acabado and "non" not in acabado) or slug_foil) else "no"
     notas = "Foil Etched" if "etched" in acabado else ""
+    acab = "Etched Foil" if ("etched" in acabado or m.group("acabado") in ("etched", "foil-etched")) \
+        else "Foil" if foil == "si" else "Normal"
     return {
         "juego": "MTG",
         "nombre": " ".join(it["titulo"].split()),
@@ -134,6 +155,7 @@ def a_fila(it):
         "imagen": "",   # el catálogo pone la imagen de Scryfall a partir de edición + número
         "notas": notas,
         "sku": f"SCRY-{pid.group(1)}" if pid else "",
+        "acabado": acab,
     }
 
 
@@ -202,7 +224,38 @@ def completar_scryfall(filas):
             colores = c.get("colors")
             if colores is None:
                 colores = sorted({x for f in c.get("card_faces", []) for x in f.get("colors", [])})
+            caras = c.get("card_faces") or [c]
+            def unir(campo):
+                return " // ".join(x.get(campo, "") for x in caras if x.get(campo))
+            leg = c.get("legalities") or {}
+            variantes = []
+            if c.get("border_color") == "borderless":
+                variantes.append("Borderless")
+            efectos = c.get("frame_effects") or []
+            if "showcase" in efectos:
+                variantes.append("Showcase")
+            if "extendedart" in efectos:
+                variantes.append("Extended Art")
+            if c.get("full_art"):
+                variantes.append("Full Art")
+            if c.get("frame") in ("1993", "1997"):
+                variantes.append("Marco antiguo")
+            if c.get("promo"):
+                variantes.append("Promo")
+            if "serialized" in (c.get("promo_types") or []):
+                variantes.append("Serializada")
+            especial = next((FOILS[t] for t in (c.get("promo_types") or []) if t in FOILS), "")
+            pt = caras[0].get("power"), caras[0].get("toughness")
             claves[(c["set"].lower(), c["collector_number"].lower())] = {
+                "foil_especial": especial,
+                "cmc": ("%g" % c["cmc"]) if c.get("cmc") is not None else "",
+                "mana": c.get("mana_cost") or unir("mana_cost"),
+                "ci": "".join(c.get("color_identity") or []) or "C",
+                "legal": "".join(l for f, l in FORMATOS.items() if leg.get(f) in ("legal", "restricted")),
+                "pt": f"{pt[0]}/{pt[1]}" if pt[0] is not None else "",
+                "variante": ",".join(variantes),
+                "artista": c.get("artist") or unir("artist"),
+                "texto": (c.get("oracle_text") or unir("oracle_text")).replace("\n", " "),
                 "img": url[len(IMG_PREFIJO):] if url.startswith(IMG_PREFIJO) else "",
                 "tipo": c.get("type_line") or cara.get("type_line", ""),
                 "colores": "".join(colores) or "C",
@@ -214,6 +267,10 @@ def completar_scryfall(filas):
     for f in filas:
         info = claves.get((f.get("edicion", "").lower(), f.get("numero", "").lower()))
         if info:
+            info = dict(info)
+            especial = info.pop("foil_especial", "")
+            if especial and f.get("acabado") == "Foil":
+                f["acabado"] = especial   # ej: una publicación foil de una impresión Surge Foil
             f.update(info)
             ok += 1
     print(f"Scryfall completó {ok} de {len(filas)} filas")
