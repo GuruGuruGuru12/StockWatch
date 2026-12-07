@@ -14,7 +14,7 @@
   const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
   const COND_ORDER = ["NM", "LP", "MP", "HP", "DMG"];
   const COND_LABEL = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Dañada" };
-  const CACHE_KEY = "scryfall-cache-v2";
+  const CACHE_KEY = "scryfall-cache-v3";
   const CACHE_TTL = 24 * 3600 * 1000; // 1 día: así los precios de referencia se mantienen al día
   const CART_KEY = "pedido-v1";
 
@@ -120,11 +120,13 @@
     const uris = face.image_uris || {};
     let colors = card.colors;
     if (!colors && card.card_faces) colors = [...new Set(card.card_faces.flatMap((f) => f.colors || []))];
+    const p = card.prices || {};
     return {
-      img: uris.normal || "", imgLarge: uris.large || uris.normal || "",
+      img: uris.normal || "", imgLarge: uris.large && uris.large !== uris.normal ? uris.large : "",
       setName: card.set_name, tipo: card.type_line || face.type_line || "",
-      colores: colors || [], rareza: card.rarity, scryUrl: card.scryfall_uri, nombre: card.name,
-      usd: card.prices || {},
+      colores: colors || [], rareza: card.rarity, nombre: card.name,
+      usd: { usd: p.usd, usd_foil: p.usd_foil, usd_etched: p.usd_etched },
+      scryUrl: `https://scryfall.com/card/${card.set}/${encodeURIComponent(card.collector_number)}`,
     };
   }
 
@@ -158,18 +160,29 @@
         console.warn("No se pudo consultar Scryfall:", e);
         break; // sin conexión con Scryfall: se muestran las cartas sin imagen
       }
+      applyInfo(list, cache);
       onProgress && onProgress();
       if (i + 75 < ids.length) await new Promise((r) => setTimeout(r, 120)); // respeta el límite de Scryfall
     }
     saveCache(cache);
+    applyInfo(list, cache, true);
+  }
+
+  function applyInfo(list, cache, avisar) {
+    let avisos = 0;
     for (const it of list) {
-      if (it.juego !== "MTG") continue;
+      if (it.juego !== "MTG" || it.scryOk) continue;
       const info = cache.d[idKey(identifierFor(it))];
-      if (!info || info.notFound) { console.warn(`Scryfall no encontró: ${it.nombre} (${it.set} ${it.numero})`); continue; }
-      if (info.nombre && front(info.nombre) !== front(it.nombre))
+      if (!info || info.notFound) {
+        if (avisar && info && avisos++ < 30) console.warn(`Scryfall no encontró: ${it.nombre} (${it.set} ${it.numero})`);
+        continue;
+      }
+      it.scryOk = true;
+      // Solo se avisa en cartas en inglés: las en español/japonés tienen otro nombre a propósito.
+      if (avisar && it.idioma === "EN" && info.nombre && front(info.nombre) !== front(it.nombre) && avisos++ < 30)
         console.warn(`Revisa edición/número de "${it.nombre}": Scryfall indica "${info.nombre}".`);
       Object.assign(it, {
-        img: it.imagen || info.img, imgLarge: it.imagen || info.imgLarge, setName: info.setName,
+        img: it.imagen || info.img, imgLarge: it.imagen || info.imgLarge || info.img, setName: info.setName,
         tipo: info.tipo, colores: info.colores, rareza: info.rareza, scryUrl: info.scryUrl,
       });
       const p = info.usd || {};
@@ -256,14 +269,48 @@
     return el("div", { class: "noimg" }, it.nombre);
   }
 
-  function render() {
-    const list = visibleItems();
+  // Se dibujan las cartas de a POR_TANDA: con miles de publicaciones, dibujarlas todas
+  // de una vez (con sus imágenes) deja el navegador lentísimo.
+  const POR_TANDA = 60;
+  let mostradas = POR_TANDA;
+  let ultimaLista = [];
+  let masObserver = null;
+
+  // reset = true cuando cambia la búsqueda o un filtro (vuelve a las primeras cartas)
+  function render(reset = true) {
+    if (reset) mostradas = POR_TANDA;
+    ultimaLista = visibleItems();
+    const list = ultimaLista;
     const grid = $("#grid");
-    grid.replaceChildren(...list.map(cardTile));
+    grid.replaceChildren(...list.slice(0, mostradas).map(cardTile));
     const total = items.filter((i) => i.cantidad > 0).length;
     $("#status").textContent = list.length
       ? `${list.length} de ${total} publicaciones`
       : items.length ? "No hay cartas que coincidan con tu búsqueda." : "Todavía no hay cartas en el stock.";
+    botonMas();
+  }
+
+  function mostrarMas() {
+    const desde = mostradas;
+    mostradas += POR_TANDA;
+    $("#grid").append(...ultimaLista.slice(desde, mostradas).map(cardTile));
+    botonMas();
+  }
+
+  function botonMas() {
+    let btn = $("#mas");
+    if (!btn) {
+      btn = el("button", { id: "mas", class: "more-btn", type: "button", onclick: mostrarMas }, "");
+      $("#grid").after(btn);
+      if ("IntersectionObserver" in window) {
+        masObserver = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !btn.hidden) mostrarMas(); },
+          { rootMargin: "600px" });
+        masObserver.observe(btn);
+      }
+    }
+    const quedan = ultimaLista.length - mostradas;
+    btn.hidden = quedan <= 0;
+    btn.textContent = `Mostrar más (${Math.max(0, quedan)} restantes)`;
   }
 
   function cardTile(it) {
@@ -314,11 +361,16 @@
     $("#detail").showModal();
   }
 
+  let nombresHechos = "";
   function refresh() {
-    render();
+    render(false);
     if (deckEntries.length) renderDeck();
     const names = [...new Set(items.filter((i) => i.cantidad > 0).map((i) => i.nombre))].sort();
-    $("#names").replaceChildren(...names.map((n) => el("option", { value: n })));
+    const firma = names.length + "|" + names[0] + "|" + names[names.length - 1];
+    if (firma !== nombresHechos) {
+      nombresHechos = firma;
+      $("#names").replaceChildren(...names.map((n) => el("option", { value: n })));
+    }
   }
 
   function showView(v) {
@@ -582,7 +634,9 @@
     buildFilterOptions();
     render();
     renderCart();
-    await enrich(items, refresh);
+    // Mientras llegan los datos de Scryfall solo se actualizan las cartas visibles, cada ~2 s.
+    let ultimo = 0;
+    await enrich(items, () => { const t = Date.now(); if (t - ultimo > 2000) { ultimo = t; render(false); } });
     buildFilterOptions();
     refresh();
   }
