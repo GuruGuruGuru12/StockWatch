@@ -699,7 +699,7 @@
   // ------------------------------------------------------------------ Init
   // ------------------------------------------------------------- Ajustes
   // ajustes.json lo escribe el panel de administrador. Nunca lo toca la sincronización con Scry.
-  let AJ = { precios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} };
+  let AJ = { precios: {}, cambios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} };
   async function loadAjustes() {
     if (!CFG.ajustesUrl) return;
     try {
@@ -709,6 +709,19 @@
     const t = AJ.tienda || {};
     for (const k of ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"]) if (t[k] != null && t[k] !== "") CFG[k] = t[k];
   }
+  // Cambios hechos a mano en el panel sobre cartas de Scry (stock, edición, condición, etc.)
+  const CAMPOS_SCRYFALL = ["img", "tipo", "colores", "rareza", "edicion_nombre", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto"];
+  function aplicarCambios(r) {
+    const c = (AJ.cambios || {})[r.sku];
+    if (!c) return r;
+    const out = Object.assign({}, r, c);
+    // Si cambió la impresión, los datos de Scryfall del CSV ya no sirven: la página los busca de nuevo.
+    if ((c.edicion != null && c.edicion !== r.edicion) || (c.numero != null && c.numero !== r.numero) ||
+        (c.nombre != null && !out.edicion)) for (const k of CAMPOS_SCRYFALL) out[k] = "";
+    if (c.acabado != null) out.foil = c.acabado === "Normal" ? "no" : "si";
+    return out;
+  }
+
   function applyAjustes(list) {
     const ocultas = new Set(AJ.ocultas || []);
     const dest = new Set(AJ.destacadas || []);
@@ -776,7 +789,7 @@
         : CFG.stockUrl + (CFG.stockUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
-      items = applyAjustes(parseCSV(await res.text()).filter((r) => r.nombre).map(normalizeRow));
+      items = applyAjustes(parseCSV(await res.text()).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";

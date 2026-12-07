@@ -63,7 +63,7 @@
       sha = null;
       AJ = {};
     }
-    AJ = Object.assign({ precios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} }, AJ);
+    AJ = Object.assign({ precios: {}, cambios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} }, AJ);
     original = JSON.stringify(AJ);
   }
 
@@ -151,17 +151,27 @@
   async function cargarStock() {
     $("#q-status").textContent = "Cargando stock…";
     const res = await fetch((CFG.stockUrl || "stock.csv") + "?_=" + Date.now(), { cache: "no-store" });
-    stock = parseCSV(await res.text()).filter((r) => r.nombre).map((r) => ({
-      sku: r.sku, nombre: r.nombre, edicion: (r.edicion || "").toLowerCase(), numero: r.numero, idioma: r.idioma,
-      cond: r.condicion, acabado: r.acabado || (/^s/i.test(r.foil) ? "Foil" : "Normal"),
-      cantidad: parseInt(r.cantidad, 10) || 0, precio: parseInt(r.precio, 10) || 0, busca: norm(`${r.nombre} ${r.edicion} ${r.sku}`),
-    })).filter((r) => r.sku);
+    stock = parseCSV(await res.text()).filter((r) => r.nombre && r.sku).map((r) => {
+      r.acabado = r.acabado || (/^s/i.test(r.foil) ? "Foil" : "Normal");
+      r.edicion = (r.edicion || "").toLowerCase();
+      return r;
+    });
+  }
+
+  // Vista de una carta: fila original de Scry + cambios hechos a mano
+  const CAMPOS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion", "acabado", "cantidad", "imagen", "notas"];
+  function vista(raw, extra) {
+    const r = extra ? raw : Object.assign({}, raw, AJ.cambios[raw.sku] || {});
+    return {
+      raw, extra, sku: r.sku, nombre: r.nombre, edicion: r.edicion || "", numero: r.numero, idioma: r.idioma, cond: r.condicion,
+      acabado: r.acabado || (/^s/i.test(r.foil) ? "Foil" : "Normal"), cantidad: parseInt(r.cantidad, 10) || 0,
+      precio: parseInt(raw.precio, 10) || 0, editada: !extra && !!AJ.cambios[raw.sku],
+      busca: norm(`${r.nombre} ${raw.nombre} ${r.edicion} ${r.sku}`),
+    };
   }
 
   function todas() {
-    const extras = AJ.extra.map((r) => ({ ...r, extra: true, cond: r.condicion, edicion: r.edicion || "",
-      cantidad: parseInt(r.cantidad, 10) || 0, precio: parseInt(r.precio, 10) || 0, busca: norm(`${r.nombre} ${r.edicion} ${r.sku}`) }));
-    return stock.concat(extras);
+    return stock.map((r) => vista(r, false)).concat(AJ.extra.map((r) => vista(r, true)));
   }
 
   function renderFilas() {
@@ -169,7 +179,7 @@
     const dest = new Set(AJ.destacadas), ocul = new Set(AJ.ocultas);
     const lista = todas().filter((r) =>
       (!q || r.busca.includes(q)) &&
-      (!filtro || (filtro === "precio" && AJ.precios[r.sku] != null) || (filtro === "destacada" && dest.has(r.sku)) ||
+      (!filtro || (filtro === "precio" && AJ.precios[r.sku] != null) || (filtro === "editada" && r.editada) || (filtro === "destacada" && dest.has(r.sku)) ||
         (filtro === "oculta" && ocul.has(r.sku)) || (filtro === "extra" && r.extra)));
     $("#q-status").textContent = lista.length > MAX_FILAS
       ? `${lista.length} coincidencias: se muestran las primeras ${MAX_FILAS}. Escribe más para afinar.`
@@ -177,7 +187,7 @@
     $("#filas").replaceChildren(...lista.slice(0, MAX_FILAS).map((r) => {
       const precioWeb = AJ.precios[r.sku];
       return el("tr", { class: ocul.has(r.sku) ? "adm-oculta" : null },
-        el("td", {}, el("b", {}, r.nombre), el("br"), el("small", {}, r.sku + (r.extra ? " · agregada a mano" : ""))),
+        el("td", {}, el("b", {}, r.nombre), el("br"), el("small", {}, r.sku + (r.extra ? " · agregada a mano" : r.editada ? " · editada" : ""))),
         el("td", {}, [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado].filter(Boolean).join(" · ")),
         el("td", {}, String(r.cantidad)),
         el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
@@ -192,11 +202,59 @@
         el("td", {}, el("input", { type: "checkbox", checked: dest.has(r.sku), "aria-label": "Destacada",
           onchange: (e) => { toggle(AJ.destacadas, r.sku, e.target.checked); marcarCambios(); } })),
         el("td", {}, el("input", { type: "checkbox", checked: ocul.has(r.sku), "aria-label": "Ocultar",
-          onchange: (e) => { toggle(AJ.ocultas, r.sku, e.target.checked); marcarCambios(); renderFilas(); } }))
+          onchange: (e) => { toggle(AJ.ocultas, r.sku, e.target.checked); marcarCambios(); renderFilas(); } })),
+        el("td", {}, el("button", { type: "button", class: "adm-secondary", onclick: () => abrirEditor(r) }, "Editar"))
       );
     }));
   }
   function toggle(arr, v, on) { const i = arr.indexOf(v); if (on && i < 0) arr.push(v); if (!on && i >= 0) arr.splice(i, 1); }
+
+  // ------------------------------------------------------------ Editor de carta
+  let editando = null;
+  function abrirEditor(v) {
+    editando = v;
+    const f = $("#form-edit");
+    const actual = v.extra ? v.raw : Object.assign({}, v.raw, AJ.cambios[v.sku] || {});
+    for (const k of CAMPOS) f.elements[k].value = actual[k] ?? "";
+    f.elements.acabado.value = v.acabado;
+    f.elements.condicion.value = actual.condicion || "NM";
+    f.elements.precio.value = v.extra ? (v.raw.precio || "") : (AJ.precios[v.sku] ?? "");
+    f.elements.precio.placeholder = v.extra ? "" : (v.precio ? String(v.precio) : "");
+    $("#edit-titulo").textContent = `Editar: ${v.nombre}`;
+    $("#edit-reset").hidden = v.extra || (!AJ.cambios[v.sku] && AJ.precios[v.sku] == null);
+    $("#edit-aviso").textContent = v.extra
+      ? "Carta agregada a mano."
+      : "Los datos vienen de Scry. Lo que cambies aquí se mantiene aunque Scry se actualice. " +
+        "Ojo: si cambias la cantidad, esta carta deja de seguir el stock de Scry hasta que uses \"Volver a los datos de Scry\".";
+    $("#editor").showModal();
+  }
+  function aplicarEditor(ev) {
+    ev.preventDefault();
+    const v = editando, f = $("#form-edit");
+    const d = {};
+    for (const k of CAMPOS) d[k] = f.elements[k].value.trim();
+    d.edicion = d.edicion.toLowerCase();
+    d.juego = (d.juego || "MTG").toUpperCase();
+    const precio = f.elements.precio.value.trim();
+    if (v.extra) {
+      Object.assign(v.raw, d, { precio, foil: d.acabado === "Normal" ? "no" : "si" });
+    } else {
+      const base = v.raw, cambio = {};
+      for (const k of CAMPOS) if (String(base[k] ?? "") !== d[k]) cambio[k] = d[k];
+      if (Object.keys(cambio).length) AJ.cambios[v.sku] = cambio; else delete AJ.cambios[v.sku];
+      if (precio === "") delete AJ.precios[v.sku]; else AJ.precios[v.sku] = parseInt(precio, 10);
+    }
+    $("#editor").close();
+    renderFilas(); renderExtras(); marcarCambios();
+    $("#save-msg").textContent = "Cambio listo. Presiona \"Guardar cambios\" para publicarlo.";
+  }
+  function resetEditor() {
+    delete AJ.cambios[editando.sku];
+    delete AJ.precios[editando.sku];
+    $("#editor").close();
+    renderFilas(); marcarCambios();
+    $("#save-msg").textContent = "La carta vuelve a los datos de Scry al guardar.";
+  }
 
   // ------------------------------------------------------------ Cartas extra
   function renderExtras() {
@@ -255,6 +313,9 @@
     $("#q-filtro").addEventListener("change", renderFilas);
     $("#form-extra").addEventListener("submit", agregarExtra);
     $("#form-tienda").addEventListener("input", marcarCambios);
+    $("#form-edit").addEventListener("submit", aplicarEditor);
+    $("#edit-cancel").addEventListener("click", () => $("#editor").close());
+    $("#edit-reset").addEventListener("click", resetEditor);
     for (const b of document.querySelectorAll(".adm-bar .tabs button")) b.addEventListener("click", () => {
       for (const x of document.querySelectorAll(".adm-bar .tabs button")) x.classList.toggle("active", x === b);
       for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;

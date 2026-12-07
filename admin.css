@@ -27,3 +27,10 @@
 .adm-oculta { opacity: .5; }
 .adm-list { list-style: none; padding: 0; display: grid; gap: 8px; }
 .adm-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.adm-secondary { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 12px; }
+.adm-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; width: min(760px, 94vw); }
+.adm-dialog::backdrop { background: rgba(0,0,0,.6); }
+.adm-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); margin: 8px 0; }
+.adm-dialog input, .adm-dialog select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; width: 100%; }
+.adm-dialog-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.adm-spacer { flex: 1; }

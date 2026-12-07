@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
   <link rel="stylesheet" href="styles.css?v=6">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
   <header class="top">
@@ -69,6 +69,7 @@
           <select id="q-filtro" aria-label="Mostrar">
             <option value="">Todas</option>
             <option value="precio">Con precio cambiado</option>
+            <option value="editada">Editadas a mano</option>
             <option value="destacada">Destacadas</option>
             <option value="oculta">Ocultas</option>
             <option value="extra">Agregadas a mano</option>
@@ -77,7 +78,7 @@
         <p id="q-status" class="status"></p>
         <div class="adm-table-wrap">
           <table class="adm-table">
-            <thead><tr><th>Carta</th><th>Detalle</th><th>Disp.</th><th>Precio Scry</th><th>Precio web</th><th>Destacada</th><th>Ocultar</th></tr></thead>
+            <thead><tr><th>Carta</th><th>Detalle</th><th>Disp.</th><th>Precio Scry</th><th>Precio web</th><th>Destacada</th><th>Ocultar</th><th></th></tr></thead>
             <tbody id="filas"></tbody>
           </table>
         </div>
@@ -120,7 +121,31 @@
     </section>
   </main>
 
+  <dialog id="editor" class="adm-dialog">
+    <form id="form-edit" class="adm-grid" method="dialog">
+      <h2 class="adm-wide" id="edit-titulo">Editar carta</h2>
+      <p class="adm-wide adm-note" id="edit-aviso"></p>
+      <label>Juego <input name="juego"></label>
+      <label>Nombre <input name="nombre" required></label>
+      <label>Edición (código, ej: neo) <input name="edicion"></label>
+      <label>Número de colección <input name="numero"></label>
+      <label>Idioma <select name="idioma"><option>EN</option><option>ES</option><option>JA</option><option>PT</option><option>DE</option><option>FR</option><option>IT</option><option>KO</option><option>RU</option><option>ZHS</option><option>ZHT</option></select></label>
+      <label>Condición <select name="condicion"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></label>
+      <label>Acabado <select name="acabado"><option>Normal</option><option>Foil</option><option>Etched Foil</option><option>Surge Foil</option><option>Galaxy Foil</option><option>Textured Foil</option><option>Halo Foil</option><option>Confetti Foil</option><option>Oil Slick Foil</option><option>Rainbow Foil</option><option>Otro foil</option></select></label>
+      <label>Precio web (CLP; vacío = el de Scry) <input name="precio" type="number" min="0" step="100"></label>
+      <label>Cantidad disponible <input name="cantidad" type="number" min="0" required></label>
+      <label class="adm-wide">Imagen propia (URL, opcional) <input name="imagen" type="url"></label>
+      <label class="adm-wide">Notas <input name="notas"></label>
+      <div class="adm-wide adm-dialog-actions">
+        <button type="button" id="edit-reset" class="adm-secondary">Volver a los datos de Scry</button>
+        <span class="adm-spacer"></span>
+        <button type="button" id="edit-cancel" class="adm-secondary">Cancelar</button>
+        <button type="submit" class="adm-primary">Aplicar</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="config.js?v=6"></script>
-  <script src="admin.js?v=1"></script>
+  <script src="admin.js?v=2"></script>
 </body>
 </html>
