@@ -726,7 +726,7 @@
           el("form", { class: "cuenta-form", onsubmit: async (e) => {
             e.preventDefault(); msg.textContent = "Enviando código…";
             try { await C.pedirCodigo(input.value); correoLogin = input.value.trim(); pintarCuenta(); }
-            catch (err) { msg.textContent = err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo e intenta de nuevo."; }
+            catch (err) { msg.textContent = err.captcha ? "No pudimos comprobar que no eres un robot. Intenta de nuevo." : err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo e intenta de nuevo."; }
           } }, el("label", {}, "Correo", input), el("button", { class: "add-btn", type: "submit" }, "Enviarme el código")),
           msg);
       } else {

@@ -48,11 +48,59 @@
     return sesion.access_token;
   }
 
+  // ---- Cloudflare Turnstile (anti-bots). Casi siempre pasa sola; si Cloudflare duda,
+  // aparece una casilla para marcar. Solo se pide al enviar el código (Supabase lo exige ahí).
+  const SITEKEY = SB.turnstile || "";
+  let tsCarga = null;
+  function cargarTurnstile() {
+    if (window.turnstile) return Promise.resolve();
+    if (!tsCarga) tsCarga = new Promise((ok, mal) => {
+      const s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = () => ok();
+      s.onerror = () => { tsCarga = null; mal(Object.assign(new Error("No se pudo cargar la verificación"), { captcha: true })); };
+      document.head.append(s);
+    });
+    return tsCarga;
+  }
+  async function captcha() {
+    if (!SITEKEY) return null;
+    await cargarTurnstile();
+    return new Promise((ok, mal) => {
+      const caja = document.createElement("div");
+      caja.className = "ts-caja";
+      // justo bajo el formulario del correo (o dentro del diálogo abierto)
+      const a = document.activeElement;
+      const ancla = a && a.closest && a.closest("form, #paso-correo");
+      if (ancla) ancla.after(caja);
+      else ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(caja);
+      let id = null, listo = false;
+      const fin = (f, v) => {
+        if (listo) return; listo = true; clearTimeout(reloj);
+        try { window.turnstile.remove(id); } catch { /* */ }
+        caja.remove(); f(v);
+      };
+      const falla = () => fin(mal, Object.assign(new Error("Verificación anti-bots fallida"), { captcha: true }));
+      const reloj = setTimeout(falla, 120000);
+      id = window.turnstile.render(caja, {
+        sitekey: SITEKEY, appearance: "interaction-only", language: "es", theme: "dark",
+        callback: (t) => fin(ok, t), "error-callback": falla, "expired-callback": falla, "timeout-callback": falla,
+      });
+    });
+  }
+
   window.Cuenta = {
     activo,
     get sesion() { return sesion; },
     // 1) Pide el código: Supabase envía un correo con 8 dígitos (crea la cuenta si no existe).
-    pedirCodigo: (email) => llamar("/auth/v1/otp", { method: "POST", auth: false, body: { email: email.trim().toLowerCase(), create_user: true } }),
+    //    Si config.js trae la clave de Cloudflare Turnstile, primero se pasa la verificación anti-bots.
+    async pedirCodigo(email) {
+      const t = await captcha();
+      const body = { email: email.trim().toLowerCase(), create_user: true };
+      if (t) body.gotrue_meta_security = { captcha_token: t };
+      return llamar("/auth/v1/otp", { method: "POST", auth: false, body });
+    },
     // 2) Verifica el código y deja la sesión iniciada en este dispositivo.
     async verificar(email, codigo) {
       const s = await llamar("/auth/v1/verify", { method: "POST", auth: false,

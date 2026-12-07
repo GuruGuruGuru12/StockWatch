@@ -370,3 +370,6 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
 .card-acciones .deseo-btn:hover { background: var(--panel-2); }
 .card-acciones .add-btn { flex: 1; min-width: 0; }
 .card-acciones .deseo-btn { position: static; flex: none; width: 38px; height: auto; min-height: 36px; border-radius: 10px; }
+/* Verificación anti-bots (solo se ve si Cloudflare pide marcar la casilla) */
+.ts-caja { display: flex; justify-content: center; margin: 10px 0; }
+.ts-caja:empty { margin: 0; }

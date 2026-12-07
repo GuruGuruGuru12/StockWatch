@@ -152,7 +152,7 @@
       $("#paso-correo").hidden = true; $("#paso-codigo").hidden = false;
       $("#login-msg").textContent = `Enviamos un código a ${correo}.`;
       $("#codigo").focus();
-    } catch (e) { $("#login-msg").textContent = e.status === 429 ? "Espera un minuto antes de pedir otro código." : "No se pudo enviar el código."; }
+    } catch (e) { $("#login-msg").textContent = e.captcha ? "No se pudo pasar la verificación anti-bots. Intenta de nuevo." : e.status === 429 ? "Espera un minuto antes de pedir otro código." : "No se pudo enviar el código."; }
   }
   async function verificarCodigo() {
     $("#login-msg").textContent = "Verificando…";

@@ -38,7 +38,7 @@
         $("#mc-login-msg").textContent = `Enviamos un código a ${correo}. Si no llega, revisa spam.`;
         $("#mc-codigo").focus();
       } catch (err) {
-        $("#mc-login-msg").textContent = err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo.";
+        $("#mc-login-msg").textContent = err.captcha ? "No pudimos comprobar que no eres un robot. Intenta de nuevo." : err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo.";
       }
     });
     $("#mc-paso2").addEventListener("submit", async (e) => {

@@ -30,6 +30,8 @@ window.TIENDA = {
     anonKey: "sb_publishable_Gr9kmEmTFyiyWKyQlhqXpQ_fTFA1u1v",
     // Largo del código que envía Supabase (Authentication > Providers > Email > Email OTP Length).
     digitos: 8,
+    // Clave pública (Site Key) de Cloudflare Turnstile: protege el envío de códigos contra bots.
+    turnstile: "0x4AAAAAAGk1XWvXzWPlmI87",
   },
 
   // Texto que se agrega al final de cada pedido de WhatsApp.
