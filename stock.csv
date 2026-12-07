@@ -1,0 +1,12 @@
+juego,nombre,edicion,numero,idioma,condicion,foil,precio,cantidad,imagen,notas
+MTG,Lightning Bolt,2x2,117,EN,NM,no,1500,8,,
+MTG,Lightning Bolt,2x2,117,EN,NM,si,6000,1,,
+MTG,Sol Ring,cmm,410,EN,LP,no,2500,4,,
+MTG,Counterspell,mh2,267,EN,NM,no,1800,3,,Arte retro
+MTG,Llanowar Elves,dom,168,ES,NM,no,,12,,Precio automático (USD × tasa)
+MTG,"Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",neo,141,EN,NM,no,32000,1,,
+MTG,The One Ring,ltr,246,EN,NM,no,45000,1,,
+MTG,Thoughtseize,2xm,109,EN,MP,no,9000,2,,
+MTG,Swords to Plowshares,sta,10,JP,NM,si,15000,1,,Arte japonés
+MTG,Path to Exile,2xm,25,EN,NM,no,2500,0,,
+MTG,"Ragavan, Nimble Pilferer",,,EN,NM,no,60000,1,,Sin edición: se busca por nombre

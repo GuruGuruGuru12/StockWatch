@@ -1,0 +1,593 @@
+/* Catálogo de cartas con pedido por WhatsApp.
+ * Sin servidor: lee el stock desde un CSV (archivo local o Google Sheets publicado),
+ * completa imágenes y datos con la API pública de Scryfall y arma el pedido en el navegador.
+ */
+(function () {
+  "use strict";
+
+  const CFG = Object.assign(
+    { nombre: "Catálogo", lema: "", whatsapp: "", stockUrl: "stock.csv", notaPedido: "", mostrarAgotadas: false,
+      tasaUSD: 0, redondeo: 100, aviso: "", redes: [] },
+    window.TIENDA || {}
+  );
+
+  const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+  const COND_ORDER = ["NM", "LP", "MP", "HP", "DMG"];
+  const COND_LABEL = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Dañada" };
+  const CACHE_KEY = "scryfall-cache-v2";
+  const CACHE_TTL = 24 * 3600 * 1000; // 1 día: así los precios de referencia se mantienen al día
+  const CART_KEY = "pedido-v1";
+
+  const $ = (sel) => document.querySelector(sel);
+  const money = (n) => (n > 0 ? CLP.format(n) : "A consultar");
+  const front = (n) => norm(String(n).split(/\s+\/\/?\s+/)[0]);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null) n.append(kid);
+    return n;
+  };
+
+  let items = [];          // stock normalizado
+  let cart = loadCart();   // { sku: cantidad }
+
+  // ------------------------------------------------------------------ CSV
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", q = false;
+    text = text.replace(/^﻿/, "");
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); rows.push(row); row = []; field = "";
+      } else field += c;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    const nonEmpty = rows.filter((r) => r.some((x) => x.trim() !== ""));
+    if (!nonEmpty.length) return [];
+    const head = nonEmpty[0].map((h) => norm(h));
+    return nonEmpty.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
+  }
+
+  // minúsculas y sin tildes, para cabeceras y búsquedas
+  function norm(s) {
+    return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  }
+
+  function toInt(s) {
+    const n = parseInt(String(s || "").replace(/[^\d-]/g, ""), 10);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function normalizeRow(r, idx) {
+    const juego = (r.juego || "MTG").trim().toUpperCase();
+    const foilRaw = norm(r.foil);
+    const foil = ["si", "sí", "s", "yes", "y", "1", "true", "foil", "x"].includes(foilRaw);
+    const cond = (r.condicion || "NM").toUpperCase();
+    const set = (r.edicion || "").toLowerCase();
+    const numero = (r.numero || "").trim();
+    const idioma = (r.idioma || "EN").toUpperCase();
+    const sku = r.sku || [juego, set || norm(r.nombre).replace(/\W+/g, "-"), numero, idioma, cond, foil ? "F" : "N"].join("-");
+    return {
+      idx, sku, juego, nombre: r.nombre || "", set, numero, idioma, cond, foil,
+      precio: toInt(r.precio), precioRef: false, usd: null, cantidad: Math.max(0, toInt(r.cantidad)),
+      imagen: r.imagen || "", notas: r.notas || "",
+      // completados por Scryfall
+      img: r.imagen || "", imgLarge: r.imagen || "", setName: "", tipo: "", colores: null, rareza: "", scryUrl: "",
+    };
+  }
+
+  // ------------------------------------------------------------- Scryfall
+  function loadCache() {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
+      return c && c.t && Date.now() - c.t < CACHE_TTL ? c : { t: Date.now(), d: {} };
+    } catch { return { t: Date.now(), d: {} }; }
+  }
+  function saveCache(c) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch { /* sin espacio: no pasa nada */ }
+  }
+
+  function identifierFor(it) {
+    if (it.set && it.numero) return { set: it.set, collector_number: it.numero };
+    if (it.set) return { name: it.nombre, set: it.set };
+    return { name: it.nombre };
+  }
+  function idKey(id) {
+    return id.collector_number != null ? `${id.set}|${id.collector_number}`.toLowerCase()
+      : id.set ? `${norm(id.name)}|${id.set}` : norm(id.name);
+  }
+  function cardKeys(card) {
+    const names = [card.name];
+    if (card.name.includes(" // ")) names.push(card.name.split(" // ")[0]);
+    const keys = [`${card.set}|${card.collector_number}`.toLowerCase()];
+    for (const n of names) keys.push(`${norm(n)}|${card.set}`, norm(n));
+    return keys;
+  }
+  function slim(card) {
+    const face = card.image_uris ? card : (card.card_faces && card.card_faces[0]) || {};
+    const uris = face.image_uris || {};
+    let colors = card.colors;
+    if (!colors && card.card_faces) colors = [...new Set(card.card_faces.flatMap((f) => f.colors || []))];
+    return {
+      img: uris.normal || "", imgLarge: uris.large || uris.normal || "",
+      setName: card.set_name, tipo: card.type_line || face.type_line || "",
+      colores: colors || [], rareza: card.rarity, scryUrl: card.scryfall_uri, nombre: card.name,
+      usd: card.prices || {},
+    };
+  }
+
+  async function enrich(list, onProgress) {
+    const cache = loadCache();
+    const pending = new Map(); // key -> identifier
+    for (const it of list) {
+      if (it.juego !== "MTG") continue;
+      const id = identifierFor(it);
+      const k = idKey(id);
+      if (!cache.d[k] && !pending.has(k)) pending.set(k, id);
+    }
+    const ids = [...pending.values()];
+    for (let i = 0; i < ids.length; i += 75) {
+      const batch = ids.slice(i, i + 75);
+      try {
+        const res = await fetch("https://api.scryfall.com/cards/collection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ identifiers: batch }),
+        });
+        if (!res.ok) throw new Error("Scryfall " + res.status);
+        const json = await res.json();
+        const found = new Map();
+        for (const card of json.data || []) for (const k of cardKeys(card)) found.set(k, slim(card));
+        for (const id of batch) {
+          const k = idKey(id);
+          cache.d[k] = found.get(k) || { notFound: true };
+        }
+      } catch (e) {
+        console.warn("No se pudo consultar Scryfall:", e);
+        break; // sin conexión con Scryfall: se muestran las cartas sin imagen
+      }
+      onProgress && onProgress();
+      if (i + 75 < ids.length) await new Promise((r) => setTimeout(r, 120)); // respeta el límite de Scryfall
+    }
+    saveCache(cache);
+    for (const it of list) {
+      if (it.juego !== "MTG") continue;
+      const info = cache.d[idKey(identifierFor(it))];
+      if (!info || info.notFound) { console.warn(`Scryfall no encontró: ${it.nombre} (${it.set} ${it.numero})`); continue; }
+      if (info.nombre && front(info.nombre) !== front(it.nombre))
+        console.warn(`Revisa edición/número de "${it.nombre}": Scryfall indica "${info.nombre}".`);
+      Object.assign(it, {
+        img: it.imagen || info.img, imgLarge: it.imagen || info.imgLarge, setName: info.setName,
+        tipo: info.tipo, colores: info.colores, rareza: info.rareza, scryUrl: info.scryUrl,
+      });
+      const p = info.usd || {};
+      const usd = parseFloat(it.foil ? (p.usd_foil || p.usd_etched) : (p.usd || p.usd_foil)) || null;
+      it.usd = usd;
+      // Sin precio en la planilla: se calcula con el precio de referencia en USD × tasa de config.js
+      if ((!it.precio || it.precioRef) && usd && CFG.tasaUSD > 0) {
+        const step = Math.max(1, CFG.redondeo || 1);
+        it.precio = Math.ceil((usd * CFG.tasaUSD) / step) * step;
+        it.precioRef = true;
+      }
+    }
+  }
+
+  // --------------------------------------------------------------- Filtros
+  function fillSelect(sel, values, labelFn = (v) => v) {
+    const keep = sel.options[0], prev = sel.value;
+    sel.replaceChildren(keep, ...values.map((v) => el("option", { value: v }, labelFn(v))));
+    sel.value = values.includes(prev) ? prev : "";
+  }
+
+  function buildFilterOptions() {
+    const uniq = (arr) => [...new Set(arr.filter(Boolean))];
+    const games = uniq(items.map((i) => i.juego)).sort();
+    fillSelect($("#f-game"), games);
+    $("#f-game").hidden = games.length < 2;
+    const sets = new Map();
+    for (const i of items) if (i.set) sets.set(i.set, i.setName || i.set.toUpperCase());
+    const setList = [...sets.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    fillSelect($("#f-set"), setList.map((s) => s[0]), (v) => `${sets.get(v)} (${v.toUpperCase()})`);
+    fillSelect($("#f-cond"), uniq(items.map((i) => i.cond)).sort((a, b) => COND_ORDER.indexOf(a) - COND_ORDER.indexOf(b)));
+    fillSelect($("#f-lang"), uniq(items.map((i) => i.idioma)).sort());
+  }
+
+  function currentFilters() {
+    return {
+      text: norm($("#f-text").value), game: $("#f-game").value, set: $("#f-set").value,
+      cond: $("#f-cond").value, lang: $("#f-lang").value, foil: $("#f-foil").value,
+      color: $("#f-color").value, sort: $("#f-sort").value,
+    };
+  }
+
+  function matchesColor(it, c) {
+    if (!c) return true;
+    const cols = it.colores;
+    if (!cols) return false;
+    if (c === "M") return cols.length > 1;
+    if (c === "C") return cols.length === 0;
+    return cols.includes(c);
+  }
+
+  function visibleItems() {
+    const f = currentFilters();
+    const out = items.filter((it) =>
+      (CFG.mostrarAgotadas || it.cantidad > 0) &&
+      (!f.text || norm(it.nombre).includes(f.text)) &&
+      (!f.game || it.juego === f.game) &&
+      (!f.set || it.set === f.set) &&
+      (!f.cond || it.cond === f.cond) &&
+      (!f.lang || it.idioma === f.lang) &&
+      (!f.foil || (f.foil === "si") === it.foil) &&
+      matchesColor(it, f.color)
+    );
+    const byName = (a, b) => a.nombre.localeCompare(b.nombre, "es") || a.precio - b.precio;
+    if (f.sort === "precio-asc") out.sort((a, b) => a.precio - b.precio || byName(a, b));
+    else if (f.sort === "precio-desc") out.sort((a, b) => b.precio - a.precio || byName(a, b));
+    else out.sort(byName);
+    return out;
+  }
+
+  // ---------------------------------------------------------------- Render
+  function tags(it) {
+    return el("div", { class: "tags" },
+      el("span", { class: "tag cond-" + it.cond.toLowerCase(), title: COND_LABEL[it.cond] || it.cond }, it.cond),
+      el("span", { class: "tag" }, it.idioma),
+      it.foil ? el("span", { class: "tag foil" }, "Foil") : null,
+      it.set ? el("span", { class: "tag muted", title: it.setName }, it.set.toUpperCase() + (it.numero ? " #" + it.numero : "")) : null
+    );
+  }
+
+  function imageFor(it, large) {
+    const src = large ? it.imgLarge : it.img;
+    if (src) return el("img", { src, alt: it.nombre, loading: "lazy", class: it.foil ? "foil-img" : null });
+    return el("div", { class: "noimg" }, it.nombre);
+  }
+
+  function render() {
+    const list = visibleItems();
+    const grid = $("#grid");
+    grid.replaceChildren(...list.map(cardTile));
+    const total = items.filter((i) => i.cantidad > 0).length;
+    $("#status").textContent = list.length
+      ? `${list.length} de ${total} publicaciones`
+      : items.length ? "No hay cartas que coincidan con tu búsqueda." : "Todavía no hay cartas en el stock.";
+  }
+
+  function cardTile(it) {
+    const inCart = cart[it.sku] || 0;
+    const left = it.cantidad - inCart;
+    return el("article", { class: "card" + (it.cantidad ? "" : " soldout") },
+      el("button", { class: "card-img", type: "button", onclick: () => openDetail(it), "aria-label": "Ver " + it.nombre },
+        imageFor(it)),
+      el("div", { class: "card-body" },
+        el("h3", {}, it.nombre),
+        tags(it),
+        el("div", { class: "card-buy" },
+          el("span", { class: "price" }, money(it.precio)),
+          el("span", { class: "stock" }, it.cantidad ? `${it.cantidad} disp.` : "Agotada")
+        ),
+        el("button", {
+          class: "add-btn", type: "button", disabled: left <= 0,
+          onclick: () => addToCart(it.sku),
+        }, left <= 0 ? (it.cantidad ? "Todo en tu pedido" : "Agotada") : inCart ? `Agregar otra (${inCart})` : "Agregar al pedido")
+      )
+    );
+  }
+
+  function openDetail(it) {
+    const body = $("#detail-body");
+    body.replaceChildren(
+      el("div", { class: "detail-grid" },
+        el("div", { class: "detail-img" }, imageFor(it, true)),
+        el("div", {},
+          el("h2", {}, it.nombre),
+          it.tipo ? el("p", { class: "muted" }, it.tipo) : null,
+          tags(it),
+          el("dl", {},
+            it.setName ? [el("dt", {}, "Edición"), el("dd", {}, `${it.setName} (${it.set.toUpperCase()})`)] : null,
+            el("dt", {}, "Condición"), el("dd", {}, COND_LABEL[it.cond] || it.cond),
+            el("dt", {}, "Idioma"), el("dd", {}, it.idioma),
+            it.rareza ? [el("dt", {}, "Rareza"), el("dd", {}, it.rareza)] : null,
+            el("dt", {}, "Disponibles"), el("dd", {}, String(it.cantidad)),
+            it.notas ? [el("dt", {}, "Notas"), el("dd", {}, it.notas)] : null
+          ),
+          el("p", { class: "price big" }, money(it.precio)),
+          el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
+            onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al pedido"),
+          it.scryUrl ? el("p", {}, el("a", { href: it.scryUrl, target: "_blank", rel: "noopener" }, "Ver en Scryfall")) : null
+        )
+      )
+    );
+    $("#detail").showModal();
+  }
+
+  function refresh() {
+    render();
+    if (deckEntries.length) renderDeck();
+    const names = [...new Set(items.filter((i) => i.cantidad > 0).map((i) => i.nombre))].sort();
+    $("#names").replaceChildren(...names.map((n) => el("option", { value: n })));
+  }
+
+  function showView(v) {
+    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.view === v);
+    $("#view-catalogo").hidden = v !== "catalogo";
+    $("#view-lista").hidden = v !== "lista";
+  }
+
+  // ----------------------------------------------------------- Lista de mazo
+  // Acepta listas de Moxfield, Manabox, Archidekt o texto simple:
+  //   4 Lightning Bolt | 4x Lightning Bolt | 1 Sol Ring (CMM) 410 *F* | Fable of the Mirror-Breaker
+  let deckEntries = [];
+
+  function parseDeckList(text) {
+    const merged = new Map();
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      let line = raw.trim();
+      if (!line || line.startsWith("//") || line.startsWith("#")) continue;
+      if (/^(deck|mazo|sideboard|commander|comandante|maybeboard|companion|main(board)?)\b.*:?$/i.test(line) && !/^\d/.test(line)) continue;
+      line = line.replace(/^SB:\s*/i, "");
+      let qty = 1;
+      const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
+      if (m) { qty = parseInt(m[1], 10); line = m[2]; }
+      const foil = /\*[FE]\*/i.test(line);
+      line = line.replace(/\s+\*[A-Z]+\*/gi, "").trim();
+      let set = "", num = "";
+      const sm = line.match(/^(.*?)\s+[(\[]([A-Za-z0-9]{2,6})[)\]](?:\s+(\S+))?$/);
+      if (sm) { line = sm[1]; set = sm[2].toLowerCase(); num = sm[3] || ""; }
+      const key = front(line);
+      if (!key || qty <= 0) continue;
+      const prev = merged.get(key);
+      if (prev) prev.qty += qty;
+      else merged.set(key, { key, name: line.split(/\s+\/\/?\s+/)[0].trim(), qty, set, num, foil });
+    }
+    return [...merged.values()];
+  }
+
+  // Publicaciones en stock para una línea: primero la edición pedida, luego la más barata.
+  function deckMatches(entry) {
+    return items
+      .filter((it) => it.cantidad > 0 && front(it.nombre) === entry.key)
+      .sort((a, b) =>
+        (b.set === entry.set) - (a.set === entry.set) ||
+        (entry.foil ? b.foil - a.foil : a.foil - b.foil) ||
+        (a.precio || 1e12) - (b.precio || 1e12));
+  }
+
+  function addDeckToCart() {
+    for (const e of deckEntries) {
+      let need = e.qty - deckMatches(e).reduce((s, it) => s + (cart[it.sku] || 0), 0);
+      for (const it of deckMatches(e)) {
+        if (need <= 0) break;
+        const room = it.cantidad - (cart[it.sku] || 0);
+        const take = Math.min(room, need);
+        if (take > 0) { cart[it.sku] = (cart[it.sku] || 0) + take; need -= take; }
+      }
+    }
+    saveCart(); renderCart(); refresh(); bump(); openCart(true);
+  }
+
+  function renderDeck() {
+    const box = $("#deck-results");
+    if (!deckEntries.length) {
+      box.replaceChildren(el("p", { class: "status" }, "Pega una lista y presiona Buscar."));
+      return;
+    }
+    const rows = deckEntries.map((e) => {
+      const m = deckMatches(e);
+      return { e, m, have: Math.min(e.qty, m.reduce((s, it) => s + it.cantidad, 0)) };
+    });
+    const found = rows.filter((r) => r.have > 0);
+    const missing = rows.filter((r) => r.have < r.e.qty);
+    const wanted = rows.reduce((s, r) => s + r.e.qty, 0);
+    const have = rows.reduce((s, r) => s + r.have, 0);
+    const missingText = missing.map((r) => `${r.e.qty - r.have} ${r.e.name}`).join("\n");
+
+    box.replaceChildren(
+      el("div", { class: "deck-summary" },
+        el("p", {}, el("strong", {}, `Tenemos ${have} de ${wanted} cartas`), ` de tu lista (${found.length} de ${rows.length} nombres).`),
+        found.length ? el("button", { class: "wa-btn", type: "button", onclick: addDeckToCart }, "Agregar todo lo disponible al pedido") : null
+      ),
+      found.length ? el("div", { class: "deck-list" }, ...found.map(({ e, m, have }) =>
+        el("article", { class: "deck-row" + (have < e.qty ? " partial" : "") },
+          el("button", { class: "deck-thumb", type: "button", onclick: () => openDetail(m[0]), "aria-label": "Ver " + m[0].nombre }, imageFor(m[0])),
+          el("div", { class: "deck-info" },
+            el("h3", {}, m[0].nombre),
+            el("p", { class: "muted" }, `Pides ${e.qty} · Tenemos ${m.reduce((s, it) => s + it.cantidad, 0)}`),
+            el("ul", { class: "printings" }, ...m.map((it) => {
+              const inCart = cart[it.sku] || 0;
+              return el("li", {},
+                el("span", {}, describe(it)),
+                el("span", { class: "muted" }, `${it.cantidad} disp.`),
+                el("strong", { class: "price" }, money(it.precio)),
+                el("button", { class: "add-btn small", type: "button", disabled: inCart >= it.cantidad,
+                  onclick: () => addToCart(it.sku) }, inCart ? `+1 (${inCart})` : "Agregar"));
+            }))
+          )
+        ))) : null,
+      missing.length ? el("div", { class: "deck-missing" },
+        el("h3", {}, `No tenemos (${missing.reduce((s, r) => s + r.e.qty - r.have, 0)})`),
+        el("pre", {}, missingText),
+        el("button", { class: "link-btn", type: "button", onclick: (ev) => copyText(missingText, ev.currentTarget) }, "Copiar faltantes")
+      ) : null
+    );
+  }
+
+  // ---------------------------------------------------------------- Pedido
+  function loadCart() {
+    try { return JSON.parse(localStorage.getItem(CART_KEY) || "{}") || {}; } catch { return {}; }
+  }
+  function saveCart() {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
+  }
+  const bySku = (sku) => items.find((i) => i.sku === sku);
+
+  // ajusta el pedido guardado al stock actual (por si cambió desde la última visita)
+  function reconcileCart() {
+    for (const sku of Object.keys(cart)) {
+      const it = bySku(sku);
+      if (!it || it.cantidad <= 0) delete cart[sku];
+      else cart[sku] = Math.min(cart[sku], it.cantidad);
+    }
+    saveCart();
+  }
+
+  function addToCart(sku, delta = 1) {
+    const it = bySku(sku);
+    if (!it) return;
+    const n = Math.max(0, Math.min(it.cantidad, (cart[sku] || 0) + delta));
+    if (n) cart[sku] = n; else delete cart[sku];
+    saveCart();
+    renderCart();
+    refresh();
+    if (delta > 0) bump();
+  }
+
+  function bump() {
+    const b = $("#cart-btn");
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+  }
+
+  function cartLines() {
+    return Object.entries(cart).map(([sku, qty]) => ({ it: bySku(sku), qty })).filter((l) => l.it);
+  }
+
+  function renderCart() {
+    const lines = cartLines();
+    const count = lines.reduce((s, l) => s + l.qty, 0);
+    const total = lines.reduce((s, l) => s + l.qty * l.it.precio, 0);
+    $("#cart-count").textContent = count;
+    const unpriced = lines.some((l) => !l.it.precio);
+    $("#cart-total").textContent = CLP.format(total) + (unpriced ? " + cartas a consultar" : "");
+    $("#copy-order").disabled = $("#dl-order").disabled = !count;
+    $("#send-wa").disabled = !count;
+    $("#cart-items").replaceChildren(...(lines.length ? lines.map(({ it, qty }) =>
+      el("li", {},
+        el("div", { class: "ci-name" }, el("strong", {}, it.nombre), el("small", {}, describe(it))),
+        el("div", { class: "ci-qty" },
+          el("button", { type: "button", "aria-label": "Quitar uno", onclick: () => addToCart(it.sku, -1) }, "−"),
+          el("span", {}, String(qty)),
+          el("button", { type: "button", "aria-label": "Agregar uno", disabled: qty >= it.cantidad, onclick: () => addToCart(it.sku, 1) }, "+")
+        ),
+        el("span", { class: "ci-price" }, money(qty * it.precio))
+      )) : [el("li", { class: "empty" }, "Tu pedido está vacío.")]));
+  }
+
+  function describe(it) {
+    return [it.set && `${it.set.toUpperCase()}${it.numero ? " #" + it.numero : ""}`, it.cond, it.idioma, it.foil && "Foil"]
+      .filter(Boolean).join(" · ");
+  }
+
+  function orderText() {
+    const lines = cartLines();
+    const total = lines.reduce((s, l) => s + l.qty * l.it.precio, 0);
+    const unpriced = lines.some((l) => !l.it.precio);
+    const name = $("#buyer-name").value.trim();
+    const ship = $("#buyer-ship").value.trim();
+    return [
+      `Hola ${CFG.nombre}! Quiero hacer este pedido:`,
+      "",
+      ...lines.map(({ it, qty }) => `• ${qty} x ${it.nombre} (${describe(it)}): ${it.precio ? CLP.format(it.precio) + " c/u" : "precio a consultar"}`),
+      "",
+      `Total: ${CLP.format(total)}${unpriced ? " + cartas a consultar" : ""}`,
+      name && `Nombre: ${name}`,
+      ship && `Entrega: ${ship}`,
+    ].filter((l) => typeof l === "string").join("\n");
+  }
+
+  async function copyText(text, btn) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text;
+      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    const old = btn.textContent; btn.textContent = "¡Copiado!"; setTimeout(() => (btn.textContent = old), 1500);
+  }
+
+  function downloadOrder() {
+    const a = el("a", { href: URL.createObjectURL(new Blob([orderText()], { type: "text/plain;charset=utf-8" })),
+      download: `pedido-${new Date().toISOString().slice(0, 10)}.txt` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function sendWhatsApp() {
+    if (!cartLines().length) return;
+    const msg = orderText();
+    const phone = String(CFG.whatsapp).replace(/\D/g, "");
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  }
+
+  function openCart(open) {
+    $("#cart").classList.toggle("open", open);
+    $("#cart").setAttribute("aria-hidden", String(!open));
+    $("#backdrop").hidden = !open;
+  }
+
+  // ------------------------------------------------------------------ Init
+  async function init() {
+    document.title = `${CFG.nombre} · Catálogo`;
+    $("#store-name").textContent = CFG.nombre;
+    $("#store-tagline").textContent = CFG.lema;
+    $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
+    if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }
+    $("#socials").replaceChildren(...(CFG.redes || []).filter((r) => r && r.url)
+      .map((r) => el("a", { href: r.url, target: "_blank", rel: "noopener" }, r.nombre || "Redes")));
+
+    let deb;
+    $("#f-text").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 150); });
+    for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
+      $(id).addEventListener("change", render);
+    $("#cart-btn").addEventListener("click", () => openCart(true));
+    $("#cart-close").addEventListener("click", () => openCart(false));
+    $("#backdrop").addEventListener("click", () => openCart(false));
+    $("#cart-clear").addEventListener("click", () => { cart = {}; saveCart(); renderCart(); refresh(); });
+    $("#copy-order").addEventListener("click", (e) => copyText(orderText(), e.currentTarget));
+    $("#dl-order").addEventListener("click", downloadOrder);
+    for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => showView(b.dataset.view));
+    $("#deck-search").addEventListener("click", () => { deckEntries = parseDeckList($("#deck-text").value); renderDeck(); });
+    $("#deck-text").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#deck-search").click();
+    });
+    $("#send-wa").addEventListener("click", sendWhatsApp);
+    $("#detail").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#detail").close();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") openCart(false); });
+
+    try {
+      const url = CFG.stockUrl.startsWith("data:") ? CFG.stockUrl
+        : CFG.stockUrl + (CFG.stockUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      items = parseCSV(await res.text()).filter((r) => r.nombre).map(normalizeRow);
+    } catch (e) {
+      console.error(e);
+      $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";
+      return;
+    }
+    reconcileCart();
+    buildFilterOptions();
+    render();
+    renderCart();
+    await enrich(items, refresh);
+    buildFilterOptions();
+    refresh();
+  }
+
+  // Exportado solo para pruebas
+  window.__catalogo = { parseCSV, normalizeRow, norm, idKey, identifierFor, cardKeys, parseDeckList };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

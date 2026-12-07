@@ -1,0 +1,34 @@
+# Actualiza stock.csv desde tu tienda en marketplace.scry.cl.
+# Pon el nombre de tu tienda en Settings > Secrets and variables > Actions > Variables
+# como SCRY_TIENDA (ej: si tu tienda es marketplace.scry.cl/mi-tienda, el valor es mi-tienda).
+name: Sincronizar stock desde Scry
+
+on:
+  workflow_dispatch:          # botón "Run workflow" para correrlo a mano
+  # Lectura diaria (Scry está al tanto mientras prepara su API):
+  schedule:
+    - cron: "0 10 * * *"    # todos los días 07:00 en Chile (10:00 UTC)
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Leer tienda y generar stock.csv
+        env:
+          SCRY_TIENDA: ${{ vars.SCRY_TIENDA }}
+        run: python sync_scry.py --salida stock.csv --extra stock-extra.csv
+      - name: Guardar cambios
+        run: |
+          if git diff --quiet -- stock.csv; then echo "Sin cambios"; exit 0; fi
+          git config user.name "sync-scry"
+          git config user.email "sync-scry@users.noreply.github.com"
+          git add stock.csv
+          git commit -m "Stock actualizado desde Scry"
+          git push

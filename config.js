@@ -1,0 +1,39 @@
+// =====================================================================
+//  CONFIGURACIÓN DE LA TIENDA: lo único que necesitas editar.
+// =====================================================================
+window.TIENDA = {
+  // Nombre que aparece arriba en la página y en el mensaje de WhatsApp.
+  nombre: "Mi Tienda TCG",
+  lema: "Cartas sueltas de Magic: The Gathering en Chile",
+
+  // Tu número de WhatsApp con código de país, sin "+", espacios ni guiones.
+  // Ejemplo Chile: 56912345678
+  whatsapp: "56900000000",
+
+  // De dónde se lee el stock:
+  //  - "stock.csv" para usar el archivo que está junto a la página, o
+  //  - el enlace CSV de tu Google Sheets publicado
+  //    (Archivo > Compartir > Publicar en la Web > formato CSV).
+  stockUrl: "stock.csv",
+
+  // Texto que se agrega al final de cada pedido de WhatsApp.
+  notaPedido: "Pago por transferencia. Envío por Starken/Chilexpress o retiro a coordinar.",
+
+  // Aviso destacado arriba del catálogo (déjalo en "" para no mostrar nada).
+  aviso: "Confirmamos edición, idioma y foil de cada carta antes de cerrar la venta.",
+
+  // Enlaces a tus redes, se muestran arriba a la derecha.
+  redes: [
+    // { nombre: "Instagram", url: "https://instagram.com/tu_tienda" },
+    // { nombre: "Facebook", url: "https://facebook.com/tu_tienda" },
+  ],
+
+  // Precio automático: si dejas "precio" vacío en la planilla, se calcula con el
+  // precio de referencia en USD de Scryfall × esta tasa, redondeado hacia arriba.
+  // Pon 0 para desactivarlo (las cartas sin precio dirán "A consultar").
+  tasaUSD: 700,
+  redondeo: 100,
+
+  // Mostrar cartas con cantidad 0 como "Agotada" (true) u ocultarlas (false).
+  mostrarAgotadas: false,
+};

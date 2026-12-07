@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo de cartas</title>
+  <meta name="description" content="Catálogo de cartas sueltas de Magic: The Gathering. Pide por WhatsApp.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <h1 id="store-name">Catálogo</h1>
+        <p id="store-tagline"></p>
+      </div>
+      <nav id="socials" class="socials" aria-label="Redes sociales"></nav>
+      <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido">
+        Pedido <span id="cart-count" class="badge">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <p id="notice" class="notice" hidden></p>
+    <nav class="tabs" aria-label="Secciones">
+      <button type="button" data-view="catalogo" class="active">Catálogo</button>
+      <button type="button" data-view="lista">Buscar por lista de mazo</button>
+    </nav>
+
+    <div id="view-catalogo">
+    <section class="filters" aria-label="Filtros">
+      <input id="f-text" type="search" list="names" placeholder="Buscar carta por nombre…" autocomplete="off">
+      <datalist id="names"></datalist>
+      <select id="f-game" aria-label="Juego"><option value="">Todos los juegos</option></select>
+      <select id="f-set" aria-label="Edición"><option value="">Todas las ediciones</option></select>
+      <select id="f-cond" aria-label="Condición"><option value="">Toda condición</option></select>
+      <select id="f-lang" aria-label="Idioma"><option value="">Todo idioma</option></select>
+      <select id="f-foil" aria-label="Foil">
+        <option value="">Foil y normal</option>
+        <option value="si">Solo foil</option>
+        <option value="no">Solo normal</option>
+      </select>
+      <select id="f-color" aria-label="Color">
+        <option value="">Todos los colores</option>
+        <option value="W">Blanco</option><option value="U">Azul</option>
+        <option value="B">Negro</option><option value="R">Rojo</option>
+        <option value="G">Verde</option><option value="M">Multicolor</option>
+        <option value="C">Incoloro</option>
+      </select>
+      <select id="f-sort" aria-label="Ordenar">
+        <option value="nombre">Nombre A-Z</option>
+        <option value="precio-asc">Precio menor a mayor</option>
+        <option value="precio-desc">Precio mayor a menor</option>
+      </select>
+    </section>
+
+    <p id="status" class="status">Cargando stock…</p>
+    <section id="grid" class="grid" aria-live="polite"></section>
+    </div>
+
+    <div id="view-lista" hidden>
+      <section class="deck-input">
+        <label for="deck-text"><strong>Pega tu lista</strong> y te mostramos qué tenemos en stock. Sirve el formato de Moxfield, Manabox, Archidekt o texto simple.</label>
+        <textarea id="deck-text" rows="9" spellcheck="false" placeholder="4 Lightning Bolt&#10;1 Sol Ring (CMM) 410&#10;2x Counterspell&#10;Thoughtseize"></textarea>
+        <button id="deck-search" type="button" class="add-btn">Buscar en el stock</button>
+      </section>
+      <section id="deck-results" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <!-- Detalle de carta -->
+  <dialog id="detail" class="detail">
+    <button class="close" type="button" data-close aria-label="Cerrar">×</button>
+    <div id="detail-body"></div>
+  </dialog>
+
+  <!-- Pedido -->
+  <aside id="cart" class="cart" aria-hidden="true">
+    <div class="cart-head">
+      <h2>Tu pedido</h2>
+      <button class="close" type="button" id="cart-close" aria-label="Cerrar">×</button>
+    </div>
+    <ul id="cart-items" class="cart-items"></ul>
+    <div class="cart-foot">
+      <p class="total">Total: <strong id="cart-total">$0</strong></p>
+      <label>Tu nombre <input id="buyer-name" type="text" autocomplete="name"></label>
+      <label>Comuna / forma de entrega <input id="buyer-ship" type="text" placeholder="Ej: Providencia, retiro"></label>
+      <button id="send-wa" class="wa-btn" type="button">Enviar pedido por WhatsApp</button>
+      <div class="cart-tools">
+        <button id="copy-order" class="link-btn" type="button">Copiar pedido</button>
+        <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
+        <button id="cart-clear" class="link-btn" type="button">Vaciar pedido</button>
+      </div>
+      <p class="fine">Al enviar se abre WhatsApp con tu pedido. Confirmamos stock y te enviamos los datos de transferencia.</p>
+    </div>
+  </aside>
+  <div id="backdrop" class="backdrop" hidden></div>
+
+  <footer class="foot">
+    Imágenes y datos de cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
+    Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

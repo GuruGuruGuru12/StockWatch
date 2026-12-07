@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""
+Lee las publicaciones de TU tienda en marketplace.scry.cl y genera stock.csv
+con el formato que usa el catálogo (app.js).
+
+Uso:
+  python sync_scry.py <tienda> [--salida stock.csv] [--extra stock-extra.csv]
+  python sync_scry.py --html pagina.html            (prueba con un HTML guardado)
+
+- <tienda> es el nombre en la URL: marketplace.scry.cl/<tienda>
+- Lee las páginas una por una, con pausa entre ellas, y se identifica.
+- Si algo falla (bloqueo, página rara, 0 cartas, caída brusca del total),
+  NO toca el stock.csv anterior y termina con error.
+- stock-extra.csv (opcional) se agrega al final: útil para cartas de otros
+  TCG o cosas que no publicas en Scry.
+
+Solo usa la biblioteca estándar de Python 3.9+.
+"""
+import argparse
+import csv
+import io
+import os
+import re
+import sys
+import time
+import urllib.request
+from html.parser import HTMLParser
+
+BASE = "https://marketplace.scry.cl"
+POR_PAGINA = 50            # Scry pagina de 50 en 50: /<tienda>/pagina/50, /pagina/100...
+PAUSA_SEG = 4              # pausa entre páginas, para no cargar el sitio
+MAX_PAGINAS = 400          # tope de seguridad (= 20.000 publicaciones)
+CAIDA_MAXIMA = 0.5         # si el total cae más de 50% vs. el CSV anterior, no se sobrescribe
+USER_AGENT = "catalogo-stock-sync/1.0 (lectura diaria de la tienda propia)"
+
+COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
+            "foil", "precio", "cantidad", "imagen", "notas", "sku"]
+
+# Scry usa NM/EX/VG/G; el catálogo usa NM/LP/MP/HP/DMG.
+CONDICION = {"nm": "NM", "ex": "LP", "vg": "MP", "g": "HP", "p": "DMG"}
+
+# slug: <nombre>-<edicion>-<numero>-<idioma>-<condicion>[-f]
+# (The List usa números como "KTK-1": abzan-battle-priest-plst-KTK-1-en-nm)
+SLUG_RE = re.compile(
+    r"^(?P<nombre>.+)-(?P<set>[a-z0-9]{2,6})-(?P<num>(?:[A-Z][A-Z0-9]{1,4}-)?[A-Za-z0-9★]+)-"
+    r"(?P<lang>[a-z]{2,3})-(?P<cond>nm|ex|vg|g|p)(?P<foil>-f|-fe|-e)?$")
+
+
+class TiendaParser(HTMLParser):
+    """Extrae cada <div class="store-listing-card"> de una página de tienda."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.items = []
+        self.cur = None
+        self.depth = 0          # profundidad de <div> dentro de la tarjeta
+        self.campo = None       # qué texto estamos leyendo
+        self.paginas = set()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        cls = a.get("class", "") or ""
+        if tag == "a" and "/pagina/" in (a.get("href") or ""):
+            m = re.search(r"/pagina/(\d+)", a["href"])
+            if m:
+                self.paginas.add(int(m.group(1)))
+        if self.cur is None:
+            if tag == "div" and "store-listing-card" in cls.split():
+                self.cur = {"href": "", "titulo": "", "stock": "", "precio": "",
+                            "idioma": "", "acabado": "", "img": ""}
+                self.depth = 1
+            return
+        if tag == "div":
+            self.depth += 1
+        if tag == "a" and not self.cur["href"] and "publicacion=" in (a.get("href") or ""):
+            self.cur["href"] = a["href"]
+        if tag == "img" and not self.cur["img"] and "card-img-top" in cls:
+            self.cur["img"] = a.get("src", "")
+        if tag == "img" and "/flags/" in (a.get("src") or ""):
+            self.cur["idioma"] = (a.get("alt") or "").strip()
+        if tag == "p" and "store-listing-title" in cls:
+            self.campo = "titulo"
+        elif tag == "span" and "js-store-stock" in cls:
+            self.campo = "stock"
+        elif tag == "span" and "store-listing-price" in cls:
+            self.campo = "precio"
+        elif tag == "span" and "store-card-finish-pill" in cls:
+            self.campo = "acabado"
+
+    def handle_endtag(self, tag):
+        if self.cur is None:
+            return
+        if tag in ("p", "span"):
+            self.campo = None
+        if tag == "div":
+            self.depth -= 1
+            if self.depth == 0:
+                self.items.append(self.cur)
+                self.cur = None
+
+    def handle_data(self, data):
+        if self.cur is not None and self.campo:
+            self.cur[self.campo] += data
+
+
+def a_fila(it):
+    """Convierte una tarjeta de Scry en una fila del catálogo (o None si no se entiende)."""
+    slug = it["href"].split("?")[0].split("#")[0].rstrip("/").split("/")[-1]
+    m = SLUG_RE.match(slug)
+    if not m:
+        print(f"  aviso: no entendí la publicación {slug!r}, se omite", file=sys.stderr)
+        return None
+    pid = re.search(r"publicacion=(\d+)", it["href"])
+    acabado = it["acabado"].strip().lower()
+    foil = "si" if ("foil" in acabado or m.group("foil")) else "no"
+    notas = "Foil Etched" if "etched" in acabado else ""
+    return {
+        "juego": "MTG",
+        "nombre": " ".join(it["titulo"].split()),
+        "edicion": m.group("set"),
+        "numero": m.group("num"),
+        "idioma": (it["idioma"] or m.group("lang")).upper(),
+        "condicion": CONDICION[m.group("cond")],
+        "foil": foil,
+        "precio": re.sub(r"\D", "", it["precio"]),
+        "cantidad": re.sub(r"\D", "", it["stock"]) or "0",
+        "imagen": "",   # el catálogo pone la imagen de Scryfall a partir de edición + número
+        "notas": notas,
+        "sku": f"SCRY-{pid.group(1)}" if pid else "",
+    }
+
+
+def parsear(html):
+    p = TiendaParser()
+    p.feed(html)
+    filas = [f for f in (a_fila(i) for i in p.items) if f]
+    return filas, p.paginas, len(p.items)
+
+
+def descargar(url):
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT,
+                                               "Accept-Language": "es-CL,es"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def leer_tienda(tienda):
+    filas, vistos = [], set()
+    offset = 0
+    for n in range(MAX_PAGINAS):
+        url = f"{BASE}/{tienda}" + (f"/pagina/{offset}" if offset else "")
+        print(f"Leyendo {url}")
+        html = descargar(url)
+        nuevas, paginas, tarjetas = parsear(html)
+        if n == 0 and tarjetas == 0:
+            raise SystemExit("La primera página no trae publicaciones: ¿nombre de tienda "
+                             "correcto, o Scry mostró un desafío anti-bots? No se cambia nada.")
+        nuevas = [f for f in nuevas if f["sku"] not in vistos]
+        if not nuevas:
+            break
+        vistos.update(f["sku"] for f in nuevas)
+        filas.extend(nuevas)
+        siguientes = [p for p in paginas if p > offset]
+        if not siguientes:
+            break
+        offset = min(siguientes)
+        time.sleep(PAUSA_SEG)
+    return filas
+
+
+def contar_filas(path):
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            return sum(1 for _ in csv.DictReader(f))
+    except FileNotFoundError:
+        return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tienda", nargs="?", default=os.environ.get("SCRY_TIENDA"))
+    ap.add_argument("--salida", default="stock.csv")
+    ap.add_argument("--extra", default="stock-extra.csv")
+    ap.add_argument("--html", help="probar con un HTML guardado en vez de descargar")
+    ap.add_argument("--forzar", action="store_true", help="escribir aunque el total caiga mucho")
+    args = ap.parse_args()
+
+    if args.html:
+        with open(args.html, encoding="utf-8") as f:
+            filas, _, _ = parsear(f.read())
+    elif args.tienda:
+        filas = leer_tienda(args.tienda.strip().strip("/").split("/")[-1])
+    else:
+        ap.error("indica la tienda (o define SCRY_TIENDA)")
+
+    if not filas:
+        raise SystemExit("0 cartas leídas: no se cambia stock.csv.")
+
+    anterior = contar_filas(args.salida)
+    if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
+        raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
+                         "Parece una lectura incompleta: no se cambia stock.csv (usa --forzar si es real).")
+
+    extra = []
+    if os.path.exists(args.extra):
+        with open(args.extra, newline="", encoding="utf-8") as f:
+            extra = list(csv.DictReader(f))
+
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=COLUMNAS, extrasaction="ignore", lineterminator="\n")
+    w.writeheader()
+    w.writerows(filas)
+    w.writerows(extra)
+    tmp = args.salida + ".tmp"
+    with open(tmp, "w", newline="", encoding="utf-8") as f:
+        f.write(buf.getvalue())
+    os.replace(tmp, args.salida)
+    print(f"Listo: {len(filas)} publicaciones de Scry + {len(extra)} extra → {args.salida}")
+
+
+if __name__ == "__main__":
+    main()
