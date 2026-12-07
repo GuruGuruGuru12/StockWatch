@@ -68,6 +68,7 @@
         <nav class="tabs" aria-label="Secciones del panel">
           <button type="button" data-tab="cartas" class="active">Cartas</button>
           <button type="button" data-tab="agregar">Agregar carta</button>
+          <button type="button" data-tab="importar">Importar</button>
           <button type="button" data-tab="tienda">Tienda</button>
           <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos</button>
           <button type="button" data-tab="usuarios" data-solo-supa hidden>Usuarios</button>
@@ -150,6 +151,39 @@
         <p class="adm-note">Cartas que tus clientes marcaron como deseadas, de la más pedida a la menos. Útil para saber qué comprar.</p>
       </div>
 
+      <div data-panel="importar" hidden>
+        <div class="adm-card adm-imp">
+          <h2>Importar cartas</h2>
+          <p class="adm-note">Sube un archivo o pega el texto. Formatos: CSV de ManaBox, Moxfield, Archidekt o de esta tienda
+            (y cualquier CSV con columnas de nombre y cantidad), XML de Cockatrice o MTGO, y listas de texto como
+            <code>4 Lightning Bolt (2XM) 117 *F*</code>. Las cartas entran como "agregadas a mano".</p>
+          <label>Archivo <input id="imp-archivo" type="file" accept=".csv,.tsv,.txt,.xml,.cod,.dek,text/csv,text/plain,application/xml,text/xml"></label>
+          <label>o pega aquí <textarea id="imp-texto" rows="7" placeholder="4 Lightning Bolt (2XM) 117 *F*&#10;1 Sol Ring (CMM) 410"></textarea></label>
+          <div class="adm-grid adm-imp-ops">
+            <label>Precio para las que no traen precio (CLP)
+              <input id="imp-precio" type="number" min="0" step="100" placeholder="vacío = precio automático (USD × tasa)"></label>
+            <label>Si la carta ya está en tu stock de Scry
+              <select id="imp-scry"><option value="omitir">No importarla</option><option value="agregar">Importarla igual (queda duplicada)</option></select></label>
+            <label>Si ya la habías agregado a mano
+              <select id="imp-extra"><option value="sumar">Sumar la cantidad</option><option value="reemplazar">Reemplazar la cantidad</option><option value="omitir">No importarla</option></select></label>
+          </div>
+          <button id="imp-leer" class="adm-primary" type="button">Ver vista previa</button>
+          <p id="imp-msg" class="adm-msg"></p>
+        </div>
+        <div id="imp-preview" hidden>
+          <div class="adm-imp-bar">
+            <span id="imp-resumen"></span>
+            <button id="imp-aplicar" class="adm-primary" type="button">Agregar a la lista</button>
+          </div>
+          <div class="adm-table-wrap">
+            <table class="adm-table">
+              <thead><tr><th><input id="imp-todas" type="checkbox" checked aria-label="Seleccionar todas"></th><th>Carta</th><th>Edición</th><th>Idioma</th><th>Cond.</th><th>Acabado</th><th>Cant.</th><th>Precio</th><th>Estado</th></tr></thead>
+              <tbody id="imp-filas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <div data-panel="tienda" hidden>
         <form id="form-tienda" class="adm-card adm-grid">
           <h2 class="adm-wide">Textos y datos de la tienda</h2>
@@ -190,6 +224,7 @@
 
   <script src="config.js?v=10"></script>
   <script src="cuenta.js?v=1"></script>
-  <script src="admin.js?v=4"></script>
+  <script src="importar.js?v=1"></script>
+  <script src="admin.js?v=5"></script>
 </body>
 </html>

@@ -39,3 +39,11 @@
 .adm-pedido select, .adm-list select { margin-left: auto; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
 .adm-pedido small { color: var(--muted); }
 #paso-codigo .adm-secondary { margin-left: 8px; }
+.adm-imp { max-width: none; }
+.adm-imp textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; font-family: Consolas, Menlo, monospace; font-size: .85rem; }
+.adm-imp code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+.adm-imp-ops { margin: 4px 0 10px; }
+.adm-imp-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 10px; }
+.adm-cant { width: 70px; }
+.adm-ok { color: #8fdcab; }
+.adm-warn { color: #f0c27b; }

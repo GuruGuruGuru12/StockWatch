@@ -405,6 +405,103 @@
     $("#save-msg").textContent = "Carta agregada a la lista. Presiona \"Guardar cambios\" para publicarla.";
   }
 
+  // ------------------------------------------------------------ Importar
+  let impFilas = [];
+  const foilDe = (a) => (a && a !== "Normal" ? "F" : "N");
+  const claveImp = (r) => (r.edicion && r.numero
+    ? [r.edicion.toLowerCase(), norm(r.numero), r.idioma, r.condicion, foilDe(r.acabado)]
+    : [norm(r.nombre), r.edicion || "", r.idioma, r.condicion, foilDe(r.acabado)]).join("|");
+  async function impLeer() {
+    const f = $("#imp-archivo").files[0];
+    let texto = $("#imp-texto").value, nombre = "";
+    if (f) {
+      if (f.size > 20 * 1024 * 1024) { $("#imp-msg").textContent = "El archivo es muy grande (máximo 20 MB)."; return; }
+      texto = await f.text(); nombre = f.name;
+    }
+    if (!texto.trim()) { $("#imp-msg").textContent = "Sube un archivo o pega una lista."; return; }
+    let res;
+    try { res = window.ImportadorCartas.leer(texto, nombre); }
+    catch (e) { $("#imp-msg").textContent = "No se pudo leer: " + e.message; return; }
+    if (!res.filas.length) { $("#imp-msg").textContent = `Leí el archivo como ${res.formato}, pero no encontré cartas. ¿Tiene una columna de nombre?`; return; }
+    // Duplicados contra Scry (por impresión o por nombre) y contra las agregadas a mano
+    const enScry = new Map(), enExtra = new Map();
+    for (const r of stock) {
+      const base = { nombre: r.nombre, edicion: r.edicion, numero: r.numero, idioma: (r.idioma || "EN").toUpperCase(), condicion: r.condicion, acabado: r.acabado };
+      enScry.set(claveImp(base), r);
+      if (r.nombre_en) enScry.set(claveImp({ ...base, nombre: r.nombre_en, edicion: "", numero: "" }), r);
+      enScry.set(claveImp({ ...base, edicion: "", numero: "" }), r);
+    }
+    for (const r of AJ.extra) enExtra.set(claveImp(r), r);
+    impFilas = res.filas.map((r) => {
+      const k = claveImp(r);
+      const scry = enScry.get(k), extra = enExtra.get(k);
+      return { ...r, incluir: true, scry, extra };
+    });
+    $("#imp-msg").textContent = `Formato detectado: ${res.formato}. ${impFilas.length} cartas distintas.`;
+    impPintar();
+  }
+  function impEstado(r) {
+    if (r.extra) return { txt: `Ya agregada a mano (${r.extra.cantidad})`, cls: "adm-warn" };
+    if (r.scry) return { txt: `Ya en Scry (${r.scry.cantidad} disp.)`, cls: "adm-warn" };
+    return { txt: "Nueva", cls: "adm-ok" };
+  }
+  function impPintar() {
+    $("#imp-preview").hidden = false;
+    const MAX = 500;
+    $("#imp-filas").replaceChildren(...impFilas.slice(0, MAX).map((r) => {
+      const e = impEstado(r);
+      return el("tr", { class: r.incluir ? null : "adm-oculta" },
+        el("td", {}, el("input", { type: "checkbox", checked: r.incluir, "aria-label": "Incluir", onchange: (ev) => { r.incluir = ev.target.checked; impResumen(); ev.target.closest("tr").classList.toggle("adm-oculta", !r.incluir); } })),
+        el("td", {}, el("b", {}, r.nombre)),
+        el("td", {}, r.edicion ? `${r.edicion.toUpperCase()}${r.numero ? " #" + r.numero : ""}` : "—"),
+        el("td", {}, r.idioma), el("td", {}, r.condicion), el("td", {}, r.acabado),
+        el("td", {}, el("input", { type: "number", min: "1", class: "adm-precio adm-cant", value: r.cantidad, "aria-label": "Cantidad",
+          onchange: (ev) => { r.cantidad = Math.max(1, parseInt(ev.target.value, 10) || 1); impResumen(); } })),
+        el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.precio, placeholder: "auto", "aria-label": "Precio",
+          onchange: (ev) => { r.precio = ev.target.value.trim(); } })),
+        el("td", { class: e.cls }, e.txt));
+    }));
+    if (impFilas.length > MAX) $("#imp-filas").append(el("tr", {}, el("td", { colspan: "9", class: "adm-note" }, `Se muestran ${MAX} de ${impFilas.length}; las demás también se importan.`)));
+    impResumen();
+  }
+  function impResumen() {
+    const sel = impFilas.filter((r) => r.incluir);
+    const scry = $("#imp-scry").value, extra = $("#imp-extra").value;
+    const n = sel.filter((r) => !(r.scry && !r.extra && scry === "omitir") && !(r.extra && extra === "omitir"));
+    const unidades = n.reduce((t, r) => t + r.cantidad, 0);
+    $("#imp-resumen").textContent = `${n.length} cartas (${unidades} unidades) se van a agregar` +
+      (sel.length - n.length ? ` · ${sel.length - n.length} se omiten por estar repetidas` : "");
+    $("#imp-aplicar").disabled = !n.length;
+  }
+  function impAplicar() {
+    const scry = $("#imp-scry").value, modoExtra = $("#imp-extra").value;
+    const precioDef = $("#imp-precio").value.trim();
+    let nuevas = 0, actualizadas = 0;
+    const ahora = new Date().toISOString();
+    for (const r of impFilas) {
+      if (!r.incluir) continue;
+      if (r.extra) {
+        if (modoExtra === "omitir") continue;
+        const cant = modoExtra === "sumar" ? (parseInt(r.extra.cantidad, 10) || 0) + r.cantidad : r.cantidad;
+        r.extra.cantidad = String(cant);
+        if (r.precio) r.extra.precio = r.precio;
+        actualizadas++;
+        continue;
+      }
+      if (r.scry && scry === "omitir") continue;
+      AJ.extra.push({
+        juego: "MTG", nombre: r.nombre, edicion: r.edicion, numero: r.numero, idioma: r.idioma, condicion: r.condicion,
+        foil: r.acabado === "Normal" ? "no" : "si", acabado: r.acabado, precio: r.precio || precioDef, cantidad: String(r.cantidad),
+        imagen: r.imagen || "", notas: r.notas || "", sku: "EXTRA-" + Date.now().toString(36) + "-" + (nuevas + actualizadas).toString(36), fecha: ahora,
+      });
+      nuevas++;
+    }
+    impFilas = [];
+    $("#imp-preview").hidden = true; $("#imp-texto").value = ""; $("#imp-archivo").value = "";
+    renderExtras(); renderFilas(); marcarCambios();
+    $("#imp-msg").textContent = `Listo: ${nuevas} cartas nuevas y ${actualizadas} actualizadas. Presiona "Guardar cambios" para publicarlas.`;
+  }
+
   // ------------------------------------------------------------ Tienda
   const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"];
   function llenarTienda() {
@@ -449,6 +546,11 @@
     $("#form-extra").addEventListener("submit", agregarExtra);
     $("#form-tienda").addEventListener("input", marcarCambios);
     $("#form-edit").addEventListener("submit", aplicarEditor);
+    $("#imp-leer").addEventListener("click", impLeer);
+    $("#imp-aplicar").addEventListener("click", impAplicar);
+    $("#imp-scry").addEventListener("change", () => impFilas.length && impResumen());
+    $("#imp-extra").addEventListener("change", () => impFilas.length && impResumen());
+    $("#imp-todas").addEventListener("change", (e) => { for (const r of impFilas) r.incluir = e.target.checked; impPintar(); });
     $("#edit-cancel").addEventListener("click", () => $("#editor").close());
     $("#edit-reset").addEventListener("click", resetEditor);
     for (const b of document.querySelectorAll(".adm-bar .tabs button")) b.addEventListener("click", () => {
