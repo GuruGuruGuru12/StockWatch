@@ -345,3 +345,15 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
   .otp-cajas span { flex: 1 1 0; min-width: 0; width: auto; max-width: 40px; }
 }
 @media (max-width: 520px) { .brand h1 { white-space: normal; line-height: 1.1; } .brand > div { min-width: 0; } }
+
+/* Cómo comprar */
+.como { max-width: 820px; }
+.como h2 { font-family: var(--serif); color: var(--accent); margin: 6px 0 4px; }
+.como-pasos { list-style: none; counter-reset: paso; padding: 0; margin: 18px 0; display: grid; gap: 12px; }
+.como-pasos li { counter-increment: paso; position: relative; padding: 14px 16px 14px 64px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; gap: 4px; }
+.como-pasos li::before { content: counter(paso); position: absolute; left: 16px; top: 14px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--accent); color: var(--accent-ink); }
+.como-pasos b { font-size: 1.05rem; }
+.como-pasos span { color: var(--muted); }
+.como-cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.como-cta .wa-btn { text-decoration: none; display: inline-flex; align-items: center; width: auto; }
+.foot-como { color: var(--accent); font-weight: 600; }

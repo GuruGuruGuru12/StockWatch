@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
   <header class="top">
@@ -39,6 +39,7 @@
     <nav class="tabs" aria-label="Secciones">
       <button type="button" data-view="catalogo" class="active">Catálogo</button>
       <button type="button" data-view="lista">Buscar por lista de mazo</button>
+      <button type="button" data-view="como">Cómo comprar</button>
     </nav>
 
     <div id="view-catalogo">
@@ -176,6 +177,25 @@
     <section id="grid" class="grid" aria-live="polite"></section>
     </div>
 
+    <div id="view-como" class="como" hidden>
+      <h2>Cómo comprar</h2>
+      <p class="muted">Compras directo conmigo por WhatsApp, sin registrarte ni pagar en la página.</p>
+      <ol class="como-pasos">
+        <li><b>Busca tus cartas</b>
+          <span>Usa el catálogo, la búsqueda avanzada o pega tu lista de mazo en "Buscar por lista de mazo" para ver lo que tengo de una vez.</span></li>
+        <li><b>Arma tu pedido</b>
+          <span>Toca "Agregar" en cada carta. En el botón "Pedido" de arriba puedes revisar las cantidades y el total.</span></li>
+        <li><b>Envíame la lista por WhatsApp</b>
+          <span>Pon tu nombre y comuna y toca "Enviar pedido por WhatsApp". Se abre WhatsApp con la lista de cartas lista para mandar. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
+        <li><b>Pago y entrega</b>
+          <span id="como-pago">Te confirmo el stock y el total, te envío los datos de transferencia y coordinamos la entrega o el envío.</span></li>
+      </ol>
+      <div class="como-cta">
+        <button type="button" class="add-btn" data-ir="catalogo">Ver el catálogo</button>
+        <a id="como-wa" class="wa-btn" target="_blank" rel="noopener" hidden>Escribir por WhatsApp</a>
+      </div>
+    </div>
+
     <div id="view-lista" hidden>
       <section class="deck-input">
         <label for="deck-text"><strong>Pega tu lista</strong> y te mostramos qué tenemos en stock. Sirve el formato de Moxfield, Manabox, Archidekt o texto simple.</label>
@@ -215,6 +235,7 @@
   <div id="backdrop" class="backdrop" hidden></div>
 
   <footer class="foot">
+    <a href="#como-comprar" class="foot-como">¿Cómo comprar?</a><br>
     Imágenes y datos de cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
     Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
   </footer>
@@ -226,6 +247,6 @@
 
   <script src="config.js?v=11"></script>
   <script src="cuenta.js?v=5"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

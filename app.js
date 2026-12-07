@@ -487,6 +487,8 @@
     for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.view === v);
     $("#view-catalogo").hidden = v !== "catalogo";
     $("#view-lista").hidden = v !== "lista";
+    $("#view-como").hidden = v !== "como";
+    if (v === "como") $(".tabs").scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   // ----------------------------------------------------------- Lista de mazo
@@ -836,7 +838,7 @@
       } catch (e) { console.warn("Sin ajustes.json:", e); }
     }
     const t = AJ.tienda || {};
-    for (const k of ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"]) if (t[k] != null && t[k] !== "") CFG[k] = t[k];
+    for (const k of ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio"]) if (t[k] != null && t[k] !== "") CFG[k] = t[k];
   }
   // Cambios hechos a mano en el panel sobre cartas de Scry (stock, edición, condición, etc.)
   const CAMPOS_SCRYFALL = ["img", "tipo", "colores", "rareza", "edicion_nombre", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto"];
@@ -878,6 +880,8 @@
     document.title = `${CFG.nombre} · Catálogo`;
     window.pintarMarca($("#store-name"), CFG.nombre);
     $("#store-tagline").textContent = CFG.lema;
+    if (CFG.pagoEnvio) $("#como-pago").textContent = CFG.pagoEnvio;
+    if (CFG.whatsapp) { const w = $("#como-wa"); w.href = `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}`; w.hidden = false; }
     $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
     if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }
     $("#socials").replaceChildren(...(CFG.redes || []).filter((r) => r && r.url)
@@ -908,6 +912,9 @@
     $("#copy-order").addEventListener("click", (e) => copyText(orderText(), e.currentTarget));
     $("#dl-order").addEventListener("click", downloadOrder);
     for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => showView(b.dataset.view));
+    for (const b of document.querySelectorAll("[data-ir]")) b.addEventListener("click", () => showView(b.dataset.ir));
+    const irComo = () => { if (location.hash === "#como-comprar") showView("como"); };
+    window.addEventListener("hashchange", irComo); irComo();
     $("#deck-search").addEventListener("click", () => { deckEntries = parseDeckList($("#deck-text").value); renderDeck(); });
     $("#deck-text").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#deck-search").click();

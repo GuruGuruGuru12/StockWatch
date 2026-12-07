@@ -47,3 +47,4 @@
 .adm-cant { width: 70px; }
 .adm-ok { color: #8fdcab; }
 .adm-warn { color: #f0c27b; }
+#form-tienda textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; resize: vertical; }

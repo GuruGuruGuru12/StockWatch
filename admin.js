@@ -503,10 +503,10 @@
   }
 
   // ------------------------------------------------------------ Tienda
-  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"];
+  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio"];
   function llenarTienda() {
     const f = $("#form-tienda");
-    for (const k of CAMPOS_TIENDA) { f.elements[k].value = AJ.tienda[k] ?? ""; f.elements[k].placeholder = CFG[k] != null ? String(CFG[k]) : ""; }
+    for (const k of CAMPOS_TIENDA) { f.elements[k].value = AJ.tienda[k] ?? ""; if (CFG[k] != null) f.elements[k].placeholder = String(CFG[k]); }
   }
   function leerTienda() {
     const f = $("#form-tienda"); const t = {};
