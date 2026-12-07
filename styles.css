@@ -344,3 +344,4 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
   .otp-cajas { width: 100%; }
   .otp-cajas span { flex: 1 1 0; min-width: 0; width: auto; max-width: 40px; }
 }
+@media (max-width: 520px) { .brand h1 { white-space: normal; line-height: 1.1; } .brand > div { min-width: 0; } }
