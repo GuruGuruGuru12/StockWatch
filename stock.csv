@@ -279,6 +279,7 @@ MTG,Ant-Man's Army,msh,161,EN,NM,no,300,1,,,SCRY-99307
 MTG,Antagonize,snc,100,EN,NM,no,300,2,,,SCRY-76535
 MTG,Anteojos de la noche,clb,74,ES,NM,no,300,1,,,SCRY-215747
 MTG,Anthropede,dsk,167,EN,NM,no,300,1,,,SCRY-60708
+MTG,Anticipar,bfz,69,ES,NM,no,300,2,,,SCRY-189786
 MTG,Anticipate,m20,45,EN,NM,no,300,1,,,SCRY-215779
 MTG,Anticognition,znr,45,EN,NM,no,300,3,,,SCRY-68565
 MTG,Antiquities on the Loose,sos,7,EN,NM,si,420,1,,,SCRY-338541
@@ -341,6 +342,7 @@ MTG,Arcane Flight,dom,43,EN,NM,no,300,1,,,SCRY-60804
 MTG,Arcane Infusion,mid,210,EN,NM,no,300,1,,,SCRY-60943
 MTG,Arcane Infusion,mid,210,ES,NM,no,300,1,,,SCRY-339104
 MTG,Arcane Investigator,afr,46,EN,NM,no,300,2,,,SCRY-60705
+MTG,Arcane Laboratory,plst,7ED-60,EN,NM,no,840,1,,,SCRY-343457
 MTG,Arcane Subtraction,stx,36,EN,NM,no,300,1,,,SCRY-83951
 MTG,Arcanist's Owl,eld,206,ES,NM,no,300,1,,,SCRY-305967
 MTG,Arcanist's Owl,nec,135,EN,NM,no,300,1,,,SCRY-61004
@@ -547,6 +549,7 @@ MTG,Axgard Braggart,khm,1,EN,NM,no,300,2,,,SCRY-61999
 MTG,Axgard Cavalry,fdn,189,EN,NM,no,300,3,,,SCRY-60569
 MTG,"Ayara, First of Locthwain",eld,75,EN,NM,no,6790,1,,,SCRY-390356
 MTG,"Ayli, Eternal Pilgrim",plst,OGW-151,EN,NM,no,420,1,,,SCRY-407909
+MTG,Ayudante del artífice,dom,44,ES,NM,no,300,1,,,SCRY-390080
 MTG,"Azami, Lady of Scrolls",cmm,74,EN,NM,no,420,1,,,SCRY-215740
 MTG,Azorius Arrester,clu,54,EN,NM,no,300,5,,,SCRY-60673
 MTG,Azorius Cluestone,dgm,136,EN,NM,no,300,4,,,SCRY-83071
@@ -1653,6 +1656,7 @@ MTG,Craftwork Crusher,fra,127,EN,NM,no,300,1,,,SCRY-278634
 MTG,Cragsmasher Yeti,plst,MOM-333,EN,NM,no,300,1,,,SCRY-338847
 MTG,Cranial Archive,ktk,218,EN,NM,no,300,4,,,SCRY-112480
 MTG,Cranial Ram,mh3,180,EN,NM,no,300,2,,,SCRY-61912
+MTG,Crash Through,m21,140,EN,NM,no,330,1,,,SCRY-189543
 MTG,Crashing Footfalls,mh1,160,EN,NM,no,420,1,,,SCRY-399824
 MTG,Crashing Wave,tla,47,EN,NM,no,300,1,,,SCRY-61850
 MTG,Craterize,m13,126,ES,NM,no,300,1,,,SCRY-360357
@@ -2367,6 +2371,7 @@ MTG,"Eiganjo, Seat of the Empire",neo,268,EN,NM,no,10190,1,,,SCRY-343369
 MTG,Eject,fin,52,EN,NM,no,300,1,,,SCRY-83947
 MTG,Ejecutora gloriosa,mh2,14,ES,NM,no,300,1,,,SCRY-91787
 MTG,El monstruo Gitrog,soi,245,ES,NM,no,2120,2,,,SCRY-75535
+MTG,El monstruo Gitrog,soi,245,ES,NM,no,2120,1,,,SCRY-146204
 MTG,El robo del dios embaucador,khm,232,ES,NM,no,300,2,,,SCRY-91813
 MTG,El sueño de los fallecidos,thb,66,ES,NM,no,300,2,,,SCRY-215791
 MTG,Elder Auntie,ecl,133,EN,NM,no,300,1,,,SCRY-58793
@@ -3098,6 +3103,7 @@ MTG,Frilled Sandwalla,m20,340,EN,NM,no,300,1,,,SCRY-83558
 MTG,Frilled Sea Serpent,m20,61,EN,NM,no,300,2,,,SCRY-83915
 MTG,Frilled Sparkshooter,blb,136,EN,NM,no,300,1,,,SCRY-59559
 MTG,Frillscare Mentor,iko,121,EN,NM,no,300,1,,,SCRY-359935
+MTG,Frogify,plst,2XM-52,EN,NM,no,300,1,,,SCRY-339006
 MTG,Frogify,2xm,52,EN,NM,no,330,5,,,SCRY-84058
 MTG,Frogmite,mm2,215,EN,NM,no,300,1,,,SCRY-112544
 MTG,Frolicking Familiar // Blow Off Steam,woe,226,ES,NM,no,300,2,,,SCRY-305646
@@ -3529,6 +3535,7 @@ MTG,Greenhouse // Rickety Gazebo,dsk,181,EN,NM,no,300,1,,,SCRY-382894
 MTG,Greenwood Sentinel,m20,174,EN,NM,no,300,1,,,SCRY-59438
 MTG,Gremlin Infestation,aer,83,ES,NM,no,300,2,,,SCRY-338880
 MTG,Gremlin Tamer,dsk,215,EN,NM,no,300,2,,,SCRY-60997
+MTG,"Greta, Sweettooth Scourge",woe,205,ES,NM,no,330,1,,,SCRY-158167
 MTG,Grey Havens Navigator,ltr,53,EN,NM,no,300,4,,,SCRY-60166
 MTG,Griffin Aerie,m21,22,EN,NM,no,300,1,,,SCRY-91673
 MTG,Griffin Protector,dmu,18,EN,NM,no,300,2,,,SCRY-58850
@@ -4163,6 +4170,7 @@ MTG,Irreverent Revelers,thb,143,EN,NM,no,300,1,,,SCRY-58648
 MTG,Isolation at Orthanc,ltr,57,EN,NM,no,300,2,,,SCRY-68568
 MTG,Isolation Zone,ogw,22,EN,NM,no,300,1,,,SCRY-84382
 MTG,It of the Horrid Swarm,inr,6,EN,NM,no,300,1,,,SCRY-83490
+MTG,It That Heralds the End,mh3,9,ES,NM,no,590,1,,,SCRY-158173
 MTG,It'll Quench Ya!,tla,58,ES,NM,no,300,1,,,SCRY-305597
 MTG,Item Shopkeep,fin,142,EN,NM,no,300,2,,,SCRY-59369
 MTG,Ithilien Kingfisher,ltr,58,EN,NM,no,300,2,,,SCRY-59593
@@ -4277,6 +4285,7 @@ MTG,Justiciar's Portal,rna,13,EN,NM,no,500,1,,,SCRY-84418
 MTG,Juvenile Mist Dragon,clb,79,EN,NM,no,330,1,,,SCRY-305612
 MTG,Kabira Outrider,znr,18,EN,NM,no,300,4,,,SCRY-68818
 MTG,Kabira Takedown // Kabira Plateau,znr,19,EN,NM,no,300,2,,,SCRY-61981
+MTG,Kabira Takedown // Kabira Plateau,znr,19,ES,NM,no,300,1,,,SCRY-390083
 MTG,"Kadena, Slinking Sorcerer",c19,45,EN,NM,si,840,1,,,SCRY-158928
 MTG,Kadena's Silencer,c19,8,EN,NM,no,500,1,,,SCRY-61193
 MTG,Kaito's Pursuit,neo,103,EN,NM,no,300,1,,,SCRY-60224
@@ -4939,6 +4948,7 @@ MTG,Maze Abomination,dgm,26,EN,NM,no,300,4,,,SCRY-82790
 MTG,Maze's Mantle,one,174,EN,NM,no,300,1,,,SCRY-58951
 MTG,"Mazirek, Kraul Death Priest",soc,319,EN,NM,no,670,1,,,SCRY-390395
 MTG,Meanders Guide,ecl,25,EN,NM,no,300,1,,,SCRY-59755
+MTG,Meat Locker // Drowned Diner,dsk,65,ES,NM,no,300,1,,,SCRY-189540
 MTG,Mecedor de cadenas,soi,81,ES,NM,no,420,1,,,SCRY-113129
 MTG,Mechan Assembler,eoe,63,EN,NM,no,330,4,,,SCRY-66077
 MTG,Mechan Navigator,eoe,64,EN,NM,no,300,1,,,SCRY-66038
@@ -4969,6 +4979,7 @@ MTG,"Meneldor, Swift Savior",ltr,62,EN,NM,no,300,2,,,SCRY-60180
 MTG,Mensajero del pensamiento,5dn,38,ES,NM,no,300,1,,,SCRY-116228
 MTG,Mental Journey,mh2,51,EN,NM,no,300,1,,,SCRY-59731
 MTG,Mental Modulation,eoe,67,EN,NM,no,300,4,,,SCRY-65995
+MTG,Mentor domatormentas,blb,234,ES,NM,no,670,1,,,SCRY-406119
 MTG,Mephitic Vapors,rvr,85,EN,NM,no,300,1,,,SCRY-58745
 MTG,Mer-Ek Nightblade,ima,97,EN,NM,no,300,1,,,SCRY-305751
 MTG,Mer-Ek Nightblade,ktk,79,ES,NM,no,300,1,,,SCRY-359827
@@ -5001,6 +5012,7 @@ MTG,Mesa Enchantress,dmr,14,EN,NM,no,1100,2,,,SCRY-215697
 MTG,Mesa Lynx,znr,28,EN,NM,no,300,1,,,SCRY-68609
 MTG,Mesa Unicorn,dom,27,EN,NM,no,300,1,,,SCRY-58885
 MTG,Mesteño de Pradorradiante,dft,5,ES,NM,si,420,1,,,SCRY-99371
+MTG,Metallic Rebuke,aer,39,EN,NM,no,330,4,,,SCRY-189541
 MTG,Metalspinner's Puzzleknot,kld,221,ES,NM,no,300,1,,,SCRY-360162
 MTG,Metalspinner's Puzzleknot,2xm,273,EN,NM,no,300,4,,,SCRY-83173
 MTG,Metamorphic Blast,otj,57,ES,NM,no,300,1,,,SCRY-360062
@@ -5269,6 +5281,7 @@ MTG,Mystic Skull // Mystic Monstrosity,mid,256,EN,NM,no,300,4,,,SCRY-59077
 MTG,Mystic Skyfish,m21,326,EN,NM,no,300,1,,,SCRY-59614
 MTG,Mystical Teachings,mm3,44,EN,NM,no,300,2,,,SCRY-338313
 MTG,Mystical Tether,otj,19,EN,NM,no,300,2,,,SCRY-59194
+MTG,Myth Realized,plst,2X2-22,EN,NM,no,300,1,,,SCRY-338942
 MTG,Nacatl salvaje,ala,152,ES,NM,no,840,1,,,SCRY-364840
 MTG,Nadie se queda atrás,bro,109,ES,NM,no,300,1,,,SCRY-203019
 MTG,Nadier's Nightblade,cmm,641,EN,NM,no,670,2,,,SCRY-215625
@@ -5356,6 +5369,7 @@ MTG,Nexo de polillas titilantes,dst,163,ES,MP,no,2370,3,,,SCRY-75589
 MTG,Nexus Wardens,thb,184,EN,NM,no,300,5,,,SCRY-69074
 MTG,Nezumi Bladeblesser,neo,318,EN,NM,no,300,1,,,SCRY-60249
 MTG,Nezumi Bladeblesser,neo,115,EN,NM,no,300,2,,,SCRY-68837
+MTG,Nezumi Linkbreaker,otj,96,ES,NM,no,420,1,,,SCRY-158177
 MTG,Nezumi Prowler,neo,344,JA,NM,si,420,1,,,SCRY-359862
 MTG,Niblis of the Urn,inr,35,EN,NM,no,300,1,,,SCRY-84252
 MTG,Nido custodiado,dtk,206,ES,NM,no,300,1,,,SCRY-83342
@@ -5519,6 +5533,7 @@ MTG,Oportunista argotiana,bro,167,ES,NM,no,300,1,,,SCRY-215659
 MTG,Opportunity,mm3,45,EN,NM,no,300,1,,,SCRY-360074
 MTG,Opt,tdc,158,EN,NM,no,300,1,,,SCRY-61509
 MTG,Opt,eld,59,EN,NM,no,330,5,,,SCRY-84093
+MTG,Opt,otc,104,ES,NM,no,330,1,,,SCRY-158169
 MTG,Optar,eld,59,ES,NM,no,330,3,,,SCRY-215792
 MTG,Optimistic Scavenger,dsk,21,EN,NM,no,300,2,,,SCRY-61665
 MTG,Oran-Rief Invoker,ddr,17,EN,NM,no,300,1,,,SCRY-92534
@@ -6162,6 +6177,7 @@ MTG,Rampaging Rendhorn,rvr,154,EN,NM,no,300,3,,,SCRY-58949
 MTG,Rampaging Soulrager,dsk,151,EN,NM,no,300,2,,,SCRY-59073
 MTG,Rampart Hunter,fra,60,EN,NM,no,300,1,,,SCRY-239635
 MTG,Ramunap Ruins,hou,181,EN,NM,no,590,1,,,SCRY-116313
+MTG,Ranácaro,mrd,172,ES,NM,no,300,1,,,SCRY-189539
 MTG,Rancid Rats,soi,130,EN,NM,no,330,2,,,SCRY-112649
 MTG,Random Encounter,fin,150,EN,NM,no,300,1,,,SCRY-83719
 MTG,Ranger's Firebrand,ltr,143,ES,NM,no,300,1,,,SCRY-382944
@@ -6505,6 +6521,7 @@ MTG,Roil Eruption,znr,155,EN,NM,no,300,4,,,SCRY-60193
 MTG,Roil Spout,bfz,219,ES,NM,no,300,1,,,SCRY-360112
 MTG,Roiling Canopy,fra,187,EN,NM,si,1270,1,,,SCRY-343450
 MTG,Roiling Dragonstorm,tdm,55,EN,NM,no,300,1,,,SCRY-61507
+MTG,Roiling Regrowth,znr,201,EN,NM,si,840,1,,,SCRY-390079
 MTG,Rolling Thunder,plst,BFZ-15,EN,NM,no,330,1,,,SCRY-91654
 MTG,Romper lazos,mh2,8,ES,NM,no,300,1,,,SCRY-92177
 MTG,"Rona, Disciple of Gix",dom,203,ES,NM,no,300,1,,,SCRY-339117
@@ -6528,6 +6545,7 @@ MTG,Rootborn Defenses,rvr,26,EN,NM,no,590,2,,,SCRY-84171
 MTG,Rootborn Defenses,clu,71,EN,NM,no,670,2,,,SCRY-59639
 MTG,Rootborn Defenses,rtr,19,EN,NM,no,670,1,,,SCRY-84218
 MTG,"Rootha, artista voluble",stx,227,ES,NM,no,300,1,,,SCRY-91757
+MTG,Roots of Wisdom,khm,190,ES,NM,no,300,1,,,SCRY-189808
 MTG,Roots of Wisdom,khm,190,EN,NM,no,300,1,,,SCRY-58533
 MTG,Rootwater Hunter,ddt,16,EN,NM,no,330,1,,,SCRY-168828
 MTG,Rope,mkm,173,ES,NM,no,300,1,,,SCRY-359755
@@ -7060,6 +7078,7 @@ MTG,Sidequest: Card Collection // Magicked Card,fin,73,ES,NM,no,300,1,,,SCRY-382
 MTG,Sidequest: Catch a Fish // Cooking Campsite,fin,31,EN,NM,no,300,1,,,SCRY-61151
 MTG,"Sidequest: Hunt the Mark // Yiazmat, Ultimate Mark",fin,119,EN,NM,no,300,1,,,SCRY-61584
 MTG,Sidequest: Raise a Chocobo // Black Chocobo,fin,201,EN,NM,no,300,1,,,SCRY-61811
+MTG,"Sidisi, tirana de la progenie",ktk,199,ES,NM,no,1520,1,,,SCRY-146286
 MTG,Sidisi's Faithful,dtk,74,EN,NM,no,300,2,,,SCRY-84000
 MTG,Siege Mastodon,m20,312,EN,NM,no,300,1,,,SCRY-84213
 MTG,Siege of Towers,rvr,123,EN,NM,no,300,1,,,SCRY-83825
@@ -7372,6 +7391,7 @@ MTG,Spike Jester,mm3,188,EN,NM,no,300,1,,,SCRY-305999
 MTG,Spiked Pit Trap,afr,251,EN,NM,no,300,3,,,SCRY-59078
 MTG,Spiked Ripsaw,vow,220,EN,NM,no,300,1,,,SCRY-69121
 MTG,Spiked Ripsaw,vow,220,ES,NM,no,300,1,,,SCRY-305667
+MTG,Spikefield Hazard // Spikefield Cave,znr,166,ES,NM,no,330,1,,,SCRY-158170
 MTG,Spikeshot Goblin,a25,152,EN,NM,no,330,1,,,SCRY-91668
 MTG,Spikewheel Acrobat,rna,118,EN,NM,no,300,3,,,SCRY-69001
 MTG,Spinal Centipede,grn,86,EN,NM,no,300,1,,,SCRY-68947
@@ -8069,6 +8089,7 @@ MTG,Timebender,tsr,93,EN,NM,no,300,1,,,SCRY-61220
 MTG,Timeline Culler,eoe,121,EN,NM,no,590,3,,,SCRY-82726
 MTG,Timeline Inquiry,msc,641,EN,NM,no,300,1,,,SCRY-108038
 MTG,Timely Hordemate,ktk,27,ES,NM,no,300,1,,,SCRY-305902
+MTG,Timely Interference,dmu,70,ES,NM,no,300,1,,,SCRY-189542
 MTG,Timid Shieldbearer,ecl,39,EN,NM,no,300,1,,,SCRY-58790
 MTG,Tin Street Dodger,rvr,128,EN,NM,no,300,1,,,SCRY-83741
 MTG,Tin Street Gossip,mkm,235,EN,NM,no,300,1,,,SCRY-60913
@@ -8079,6 +8100,7 @@ MTG,Tireless Hauler // Dire-Strain Brawler,mid,203,EN,NM,no,300,3,,,SCRY-59230
 MTG,Tireless Tracker,soi,233,EN,NM,no,420,1,,,SCRY-77467
 MTG,Tishana's Wayfinder,xln,211,EN,NM,no,300,1,,,SCRY-338693
 MTG,Tishana's Wayfinder,xln,211,ES,NM,no,300,4,,,SCRY-338727
+MTG,Titan's Presence,bfz,14,ES,NM,no,590,1,,,SCRY-158178
 MTG,Titan's Strength,2x2,128,EN,NM,no,300,1,,,SCRY-305816
 MTG,Titan's Strength,plst,THS-145,EN,NM,no,300,1,,,SCRY-338860
 MTG,"Titanbones, Towering Heart",fra,266,EN,NM,no,300,1,,,SCRY-239618
@@ -8483,6 +8505,7 @@ MTG,Veiled Shade,grn,88,EN,NM,no,300,1,,,SCRY-82747
 MTG,Veiling Oddity,tsr,95,EN,NM,no,300,1,,,SCRY-399837
 MTG,Velacometa,wwk,126,ES,NM,no,300,1,,,SCRY-146655
 MTG,Velo de Beyeen // Costa de Beyeen,znr,46,ES,NM,no,300,1,,,SCRY-91758
+MTG,Velo de piel de serpiente,tdm,159,ES,NM,no,500,1,,,SCRY-304773
 MTG,Velocidad de escapatoria,thb,132,ES,NM,no,300,4,,,SCRY-215633
 MTG,Velocidad sobrenatural,chk,197,ES,NM,si,420,1,,,SCRY-146644
 MTG,Veloheart Bike,dft,184,EN,NM,no,300,1,,,SCRY-83597
@@ -8602,6 +8625,7 @@ MTG,Vizier of the Scorpion,war,111,EN,NM,no,330,1,,,SCRY-338737
 MTG,Vizier of Tumbling Sands,akh,75,ES,NM,no,590,2,,,SCRY-338975
 MTG,Voda Sea Scavenger,dmu,74,EN,NM,no,300,1,,,SCRY-58733
 MTG,Vodalian Arcanist,m21,83,EN,NM,no,300,2,,,SCRY-59513
+MTG,"Vohar, profanador vodaliano",dmu,325,ES,NM,no,300,1,,,SCRY-390082
 MTG,Voice of the Blessed,inr,50,ES,NM,si,2970,1,,,SCRY-382864
 MTG,Voice of the Vermin,snc,163,EN,NM,no,300,1,,,SCRY-76525
 MTG,Void Beckoner,plst,IKO-104,EN,NM,no,300,1,,,SCRY-338774
@@ -8853,6 +8877,7 @@ MTG,Winterthorn Blessing,mid,251,EN,NM,no,300,1,,,SCRY-61888
 MTG,Wishcoin Crab,m21,86,EN,NM,no,300,1,,,SCRY-84080
 MTG,Wishful Merfolk,eld,73,EN,NM,no,300,1,,,SCRY-59679
 MTG,Witch-Maw Nephilim,gpt,138,EN,NM,no,1520,1,,,SCRY-60966
+MTG,Witch's Cottage,eld,249,ES,NM,no,500,3,,,SCRY-189538
 MTG,Witch's Cottage,eld,249,EN,NM,no,500,1,,,SCRY-338279
 MTG,Witch's Oven,eld,237,EN,NM,no,1100,1,,,SCRY-198794
 MTG,Witch's Web,vow,227,EN,NM,no,300,2,,,SCRY-61814
