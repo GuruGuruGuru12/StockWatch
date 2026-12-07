@@ -294,3 +294,28 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 a.brand { color: inherit; text-decoration: none; }
 a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center; }
 
+
+/* Código de acceso: una casilla por dígito */
+.otp { position: relative; display: inline-flex; align-self: flex-start; margin-top: 4px; }
+.otp-cajas { display: flex; gap: 8px; }
+.otp-cajas span {
+  width: 46px; height: 56px; display: grid; place-items: center;
+  font: 600 1.5rem var(--serif); color: var(--text);
+  background: var(--panel-2); border: 1.5px solid var(--line); border-radius: 12px;
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.25);
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.otp-cajas span:nth-child(3) { margin-right: 10px; }
+.otp-cajas span.llena { border-color: #5fa59b; }
+.otp-cajas span.activa { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(221,161,94,.25), inset 0 2px 6px rgba(0,0,0,.25); transform: translateY(-1px); }
+.otp-cajas span.activa:empty::after { content: ""; width: 2px; height: 26px; background: var(--accent); animation: otp-cursor 1s steps(1) infinite; }
+.otp.completa .otp-cajas span { border-color: var(--accent); }
+@keyframes otp-cursor { 50% { opacity: 0; } }
+.otp > input.otp-input:not([type=checkbox]) {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0;
+  border: 0; outline: none; background: transparent; box-shadow: none;
+  color: transparent; caret-color: transparent; font-size: 16px; letter-spacing: 0;
+  -webkit-text-fill-color: transparent; cursor: text;
+}
+.otp input.otp-input::selection { background: transparent; }
+@media (max-width: 420px) { .otp-cajas { gap: 6px; } .otp-cajas span { width: 40px; height: 50px; font-size: 1.3rem; } .otp-cajas span:nth-child(3) { margin-right: 6px; } }

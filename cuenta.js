@@ -73,3 +73,58 @@
     },
   };
 })();
+
+// Código de acceso con una casilla por dígito. El input real queda encima,
+// transparente, para que funcionen pegar el código y el autocompletado del celular.
+(function () {
+  const N = 6, MAX = 8;
+  function cajasCodigo(input) {
+    if (input.dataset.cajas) return;
+    input.dataset.cajas = "1";
+    const wrap = document.createElement("div");
+    wrap.className = "otp";
+    const cajas = document.createElement("div");
+    cajas.className = "otp-cajas";
+    cajas.setAttribute("aria-hidden", "true");
+    input.parentNode.insertBefore(wrap, input);
+    wrap.append(cajas, input);
+    input.classList.add("otp-input");
+    input.maxLength = MAX;
+    input.placeholder = "";
+    input.setAttribute("aria-label", "Código de 6 dígitos");
+    let enviado = "";
+    const alFinal = () => { try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* */ } };
+    function pintar(e) {
+      const v = input.value.replace(/\D/g, "").slice(0, MAX);
+      if (v !== input.value) input.value = v;
+      const n = Math.max(N, v.length);
+      while (cajas.children.length < n) cajas.append(document.createElement("span"));
+      while (cajas.children.length > n) cajas.lastChild.remove();
+      const foco = document.activeElement === input;
+      [...cajas.children].forEach((c, i) => {
+        c.textContent = v[i] || "";
+        c.classList.toggle("llena", !!v[i]);
+        c.classList.toggle("activa", foco && i === Math.min(v.length, n - 1));
+      });
+      wrap.classList.toggle("completa", v.length >= N);
+      // Al escribir el sexto dígito, entra solo (una vez por código).
+      if (e && e.type === "input" && v.length === N && enviado !== v) {
+        enviado = v;
+        if (input.form && input.form.requestSubmit) input.form.requestSubmit();
+        else input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      }
+    }
+    input.addEventListener("input", pintar);
+    input.addEventListener("focus", (e) => { pintar(e); setTimeout(alFinal); });
+    input.addEventListener("click", alFinal);
+    input.addEventListener("keyup", alFinal);
+    input.addEventListener("blur", pintar);
+    pintar();
+  }
+  const buscar = (raiz) => raiz.querySelectorAll && raiz.querySelectorAll('input[autocomplete="one-time-code"]').forEach(cajasCodigo);
+  buscar(document);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+    if (n.nodeType !== 1) return;
+    if (n.matches('input[autocomplete="one-time-code"]')) cajasCodigo(n); else buscar(n);
+  }))).observe(document.documentElement, { childList: true, subtree: true });
+})();
