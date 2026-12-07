@@ -357,3 +357,11 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
 .como-cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .como-cta .wa-btn { text-decoration: none; display: inline-flex; align-items: center; width: auto; }
 .foot-como { color: var(--accent); font-weight: 600; }
+.como-sub { font-family: var(--serif); color: var(--accent); margin: 22px 0 10px; font-size: 1.15rem; }
+.pagos { list-style: none; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.pagos li { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 3px; }
+.pagos li b { font-size: 1rem; }
+.pagos li small { color: var(--muted); font-size: .82rem; }
+.pago-ico { font-size: 1.5rem; margin-bottom: 4px; }
+.pagos li.pronto { opacity: .7; border-style: dashed; }
+.pagos li em { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: .7rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 2px 8px; }

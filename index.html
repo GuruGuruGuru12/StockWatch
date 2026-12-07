@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <header class="top">
@@ -188,8 +188,15 @@
         <li><b>Envíame la lista por WhatsApp</b>
           <span>Pon tu nombre y comuna y toca "Enviar pedido por WhatsApp". Se abre WhatsApp con la lista de cartas lista para mandar. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
         <li><b>Pago y entrega</b>
-          <span id="como-pago">Te confirmo el stock y el total, te envío los datos de transferencia y coordinamos la entrega o el envío.</span></li>
+          <span id="como-pago">Te confirmo el stock y el total, eliges cómo pagar y coordinamos la entrega o el envío.</span></li>
       </ol>
+      <h3 class="como-sub">Métodos de pago</h3>
+      <ul class="pagos">
+        <li><span class="pago-ico" aria-hidden="true">🏦</span><b>Transferencia</b><small>Te envío los datos al confirmar el pedido.</small></li>
+        <li><span class="pago-ico" aria-hidden="true">💵</span><b>Efectivo</b><small>Al momento de la entrega.</small></li>
+        <li class="pronto"><span class="pago-ico" aria-hidden="true">💳</span><b>Tarjeta con máquina</b><small>Débito y crédito en persona.</small><em>Próximamente</em></li>
+        <li class="pronto"><span class="pago-ico" aria-hidden="true">🌐</span><b>Portal de pago</b><small>Pago en línea desde la página.</small><em>Próximamente</em></li>
+      </ul>
       <div class="como-cta">
         <button type="button" class="add-btn" data-ir="catalogo">Ver el catálogo</button>
         <a id="como-wa" class="wa-btn" target="_blank" rel="noopener" hidden>Escribir por WhatsApp</a>
@@ -229,7 +236,7 @@
         <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
         <button id="cart-clear" class="link-btn" type="button">Vaciar pedido</button>
       </div>
-      <p class="fine">Al enviar se abre WhatsApp con tu pedido. Confirmamos stock y te enviamos los datos de transferencia.</p>
+      <p class="fine">Al enviar se abre WhatsApp con tu pedido. Confirmamos stock y coordinamos el pago (transferencia o efectivo).</p>
     </div>
   </aside>
   <div id="backdrop" class="backdrop" hidden></div>
