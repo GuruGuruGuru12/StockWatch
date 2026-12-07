@@ -719,7 +719,7 @@
         const input = el("input", { type: "email", required: true, autocomplete: "email", placeholder: "tu@correo.cl" });
         box.replaceChildren(
           el("h2", {}, "Entrar o crear cuenta"),
-          el("p", { class: "muted" }, "Te enviamos un código de 6 dígitos a tu correo. Sin contraseñas."),
+          el("p", { class: "muted" }, "Te enviamos un código de 8 dígitos a tu correo. Sin contraseñas."),
           el("form", { class: "cuenta-form", onsubmit: async (e) => {
             e.preventDefault(); msg.textContent = "Enviando código…";
             try { await C.pedirCodigo(input.value); correoLogin = input.value.trim(); pintarCuenta(); }

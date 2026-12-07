@@ -1,6 +1,6 @@
 # Cuentas con código por correo
 
-Clientes y administradores entran con su correo y un código de 6 dígitos (sin contraseñas).
+Clientes y administradores entran con su correo y un código de 8 dígitos (sin contraseñas).
 - **Clientes**: guardan nombre, teléfono, comuna y dirección; ven "Mis pedidos". Los pedidos que envían por
   WhatsApp con la sesión iniciada quedan registrados.
 - **Administradores**: entran a `admin.html`. Toda cuenta nueva es cliente; solo un administrador puede subir a

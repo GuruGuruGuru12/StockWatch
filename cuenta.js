@@ -51,7 +51,7 @@
   window.Cuenta = {
     activo,
     get sesion() { return sesion; },
-    // 1) Pide el código: Supabase envía un correo con 6 dígitos (crea la cuenta si no existe).
+    // 1) Pide el código: Supabase envía un correo con 8 dígitos (crea la cuenta si no existe).
     pedirCodigo: (email) => llamar("/auth/v1/otp", { method: "POST", auth: false, body: { email: email.trim().toLowerCase(), create_user: true } }),
     // 2) Verifica el código y deja la sesión iniciada en este dispositivo.
     async verificar(email, codigo) {
@@ -77,7 +77,7 @@
 // Código de acceso con una casilla por dígito. El input real queda encima,
 // transparente, para que funcionen pegar el código y el autocompletado del celular.
 (function () {
-  const N = 6, MAX = 8;
+  const N = Number((window.TIENDA && window.TIENDA.supabase && window.TIENDA.supabase.digitos) || 8), MAX = Math.max(N, 10);
   function cajasCodigo(input) {
     if (input.dataset.cajas) return;
     input.dataset.cajas = "1";
@@ -91,7 +91,7 @@
     input.classList.add("otp-input");
     input.maxLength = MAX;
     input.placeholder = "";
-    input.setAttribute("aria-label", "Código de 6 dígitos");
+    input.setAttribute("aria-label", `Código de ${N} dígitos`);
     let enviado = "";
     const alFinal = () => { try { input.setSelectionRange(input.value.length, input.value.length); } catch { /* */ } };
     function pintar(e) {
@@ -104,10 +104,11 @@
       [...cajas.children].forEach((c, i) => {
         c.textContent = v[i] || "";
         c.classList.toggle("llena", !!v[i]);
+        c.classList.toggle("corte", i === Math.ceil(N / 2) - 1);
         c.classList.toggle("activa", foco && i === Math.min(v.length, n - 1));
       });
       wrap.classList.toggle("completa", v.length >= N);
-      // Al escribir el sexto dígito, entra solo (una vez por código).
+      // Al escribir el último dígito, entra solo (una vez por código).
       if (e && e.type === "input" && v.length === N && enviado !== v) {
         enviado = v;
         if (input.form && input.form.requestSubmit) input.form.requestSubmit();

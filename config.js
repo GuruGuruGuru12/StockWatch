@@ -28,6 +28,8 @@ window.TIENDA = {
   supabase: {
     url: "https://bsregiypkftzynrcwmaj.supabase.co",
     anonKey: "sb_publishable_Gr9kmEmTFyiyWKyQlhqXpQ_fTFA1u1v",
+    // Largo del código que envía Supabase (Authentication > Providers > Email > Email OTP Length).
+    digitos: 8,
   },
 
   // Texto que se agrega al final de cada pedido de WhatsApp.
