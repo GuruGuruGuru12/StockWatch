@@ -26,8 +26,8 @@ window.TIENDA = {
   // Ambos datos están en Supabase > Project Settings > API. La clave "anon" es pública por diseño.
   // Mientras estén vacíos, el panel usa el token de GitHub y la tienda no muestra "Entrar".
   supabase: {
-    url: "",      // ej: "https://abcdefgh.supabase.co"
-    anonKey: "",  // ej: "eyJhbGciOi..."
+    url: "https://bsregiypkftzynrcwmaj.supabase.co",
+    anonKey: "sb_publishable_Gr9kmEmTFyiyWKyQlhqXpQ_fTFA1u1v",
   },
 
   // Texto que se agrega al final de cada pedido de WhatsApp.
