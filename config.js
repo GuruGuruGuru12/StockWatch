@@ -3,7 +3,7 @@
 // =====================================================================
 window.TIENDA = {
   // Nombre que aparece arriba en la página y en el mensaje de WhatsApp.
-  nombre: "Mi Tienda TCG",
+  nombre: "Juaco's MTG Shop",
   lema: "Cartas sueltas de Magic: The Gathering en Chile",
 
   // Tu número de WhatsApp con código de país, sin "+", espacios ni guiones.
