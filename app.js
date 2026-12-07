@@ -83,7 +83,7 @@
     const idioma = (r.idioma || "EN").toUpperCase();
     const sku = r.sku || [juego, set || norm(r.nombre).replace(/\W+/g, "-"), numero, idioma, cond, foil ? "F" : "N"].join("-");
     return {
-      idx, sku, juego, nombre: r.nombre || "", set, numero, idioma, cond, foil,
+      idx, sku, juego, nombre: r.nombre || "", nombreEn: r.nombre_en || "", set, numero, idioma, cond, foil,
       precio: toInt(r.precio), precioRef: false, usd: null, cantidad: Math.max(0, toInt(r.cantidad)),
       imagen: r.imagen || "", notas: r.notas || "",
       // completados por Scryfall
@@ -311,7 +311,7 @@
     $("#adv-toggle").textContent = n ? `Búsqueda avanzada (${n})` : "Búsqueda avanzada";
     const out = items.filter((it) =>
       (CFG.mostrarAgotadas || it.cantidad > 0) &&
-      (!f.text || norm(it.nombre).includes(f.text)) &&
+      (!f.text || norm(it.nombre).includes(f.text) || (it.nombreEn && norm(it.nombreEn).includes(f.text))) &&
       (!f.game || it.juego === f.game) &&
       (!f.set || it.set === f.set) &&
       (!f.cond || it.cond === f.cond) &&
@@ -418,6 +418,7 @@
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
     return el("article", { class: "card" + (it.cantidad ? "" : " soldout") },
+      corazon(it),
       el("button", { class: "card-img", type: "button", onclick: () => openDetail(it), "aria-label": "Ver " + it.nombre },
         imageFor(it)),
       el("div", { class: "card-body" },
@@ -447,8 +448,9 @@
       el("div", { class: "detail-grid" },
         el("div", { class: "detail-img" }, imageFor(it, true)),
         el("div", {},
-          el("h2", {}, it.nombre),
+          el("h2", {}, it.nombre, " ", corazon(it)),
           it.tipo ? el("p", { class: "muted" }, it.tipo) : null,
+          it.nombreEn && norm(it.nombreEn) !== norm(it.nombre) ? el("p", { class: "muted" }, "En inglés: " + it.nombreEn) : null,
           it.texto ? el("p", { class: "oracle" }, it.texto) : null,
           tags(it),
           el("dl", {},
@@ -731,7 +733,10 @@
           el("p", { class: "muted" }, `Enviamos un código a ${correoLogin}. Si no llega, revisa spam.`),
           el("form", { class: "cuenta-form", onsubmit: async (e) => {
             e.preventDefault(); msg.textContent = "Verificando…";
-            try { await C.verificar(correoLogin, input.value); correoLogin = ""; await pintarCuenta(); prellenar(); }
+            try {
+              await C.verificar(correoLogin, input.value); correoLogin = "";
+              $("#cuenta").close(); botonCuenta(); await cargarUsuario(); render(false);
+            }
             catch { msg.textContent = "Código incorrecto o vencido. Revisa o pide uno nuevo."; }
           } }, el("label", {}, "Código", input), el("button", { class: "add-btn", type: "submit" }, "Entrar")),
           el("button", { type: "button", class: "link-btn", onclick: () => { correoLogin = ""; pintarCuenta(); } }, "Usar otro correo o pedir otro código"),
@@ -739,43 +744,58 @@
       }
       return;
     }
-    box.replaceChildren(el("p", { class: "muted" }, "Cargando tu cuenta…"));
-    let p, pedidos;
-    try { [p, pedidos] = await Promise.all([C.perfil(), C.rest("pedidos?select=*&order=creado.desc&limit=30")]); }
-    catch { box.replaceChildren(el("p", {}, "Tu sesión venció."), el("button", { class: "add-btn", type: "button", onclick: async () => { await C.salir(); pintarCuenta(); } }, "Entrar de nuevo")); return; }
-    p = p || {};
-    const campo = (k, label, attrs = {}) => el("label", {}, label, el("input", { name: k, value: p[k] || "", ...attrs }));
-    const form = el("form", { class: "cuenta-form cuenta-grid", onsubmit: async (e) => {
-      e.preventDefault(); msg.textContent = "Guardando…";
-      const d = Object.fromEntries(new FormData(form).entries());
-      try { await C.rest(`perfiles?id=eq.${C.sesion.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: d }); msg.textContent = "Datos guardados."; Object.assign(perfilCache, d); prellenar(); }
-      catch { msg.textContent = "No se pudieron guardar tus datos."; }
-    } },
-      campo("nombre", "Nombre", { autocomplete: "name" }), campo("telefono", "Teléfono", { autocomplete: "tel", inputmode: "tel" }),
-      campo("comuna", "Comuna", { autocomplete: "address-level2" }), campo("direccion", "Dirección de envío", { autocomplete: "street-address" }),
-      el("button", { class: "add-btn", type: "submit" }, "Guardar mis datos"));
-    perfilCache = p;
-    box.replaceChildren(
-      el("h2", {}, "Mi cuenta"),
-      el("p", { class: "muted" }, C.sesion.email, p.rol === "admin" ? [" · ", el("a", { href: "admin.html" }, "Ir al panel")] : null),
-      form, msg,
-      el("h3", {}, "Mis pedidos"),
-      pedidos && pedidos.length ? el("ul", { class: "mis-pedidos" }, pedidos.map((x) => el("li", {},
-        el("div", {}, el("b", {}, `Pedido #${x.id}`), " · ", new Date(x.creado).toLocaleDateString("es-CL"),
-          el("span", { class: "estado estado-" + x.estado }, ESTADO[x.estado] || x.estado)),
-        el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre}`).join(", ")),
-        el("div", {}, "Total: ", CLP.format(x.total))
-      ))) : el("p", { class: "muted" }, "Aún no tienes pedidos. Los que envíes por WhatsApp con tu cuenta iniciada aparecen aquí."),
-      el("button", { type: "button", class: "link-btn", onclick: async () => { await C.salir(); pintarCuenta(); botonCuenta(); } }, "Cerrar sesión"));
-    botonCuenta();
+    location.href = "cuenta.html";  // con sesión: la página completa de Mi cuenta
   }
-  let perfilCache = null;
+  let perfilCache = null, dirPrincipal = null;
+  let deseadasSet = new Set();   // nombres normalizados que el cliente marcó con ♡
+  async function cargarUsuario() {
+    if (!C || !C.activo || !C.sesion) return;
+    try {
+      const [p, d, w] = await Promise.all([
+        C.perfil(),
+        C.rest("direcciones?select=*&principal=is.true&limit=1").catch(() => []),
+        C.rest("deseadas?select=nombre").catch(() => []),
+      ]);
+      perfilCache = p; dirPrincipal = d && d[0] || null;
+      deseadasSet = new Set((w || []).map((x) => norm(x.nombre)));
+      prellenar();
+    } catch { /* sesión vencida: se pedirá al entrar */ }
+  }
   function prellenar() {
-    const p = perfilCache;
-    if (!p) return;
-    if (!$("#buyer-name").value && p.nombre) $("#buyer-name").value = p.nombre;
-    const envio = [p.direccion, p.comuna].filter(Boolean).join(", ");
+    const p = perfilCache || {}, d = dirPrincipal;
+    const nombre = (d && d.nombre) || p.nombre;
+    if (!$("#buyer-name").value && nombre) $("#buyer-name").value = nombre;
+    const envio = d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ") : [p.direccion, p.comuna].filter(Boolean).join(", ");
     if (!$("#buyer-ship").value && envio) $("#buyer-ship").value = envio;
+  }
+  const nombreDeseo = (it) => it.nombreEn || it.nombre;
+  async function toggleDeseo(it, btn) {
+    if (!C || !C.activo) return;
+    if (!C.sesion) { abrirCuenta(); return; }
+    const n = nombreDeseo(it), k = norm(n);
+    try {
+      if (deseadasSet.has(k)) {
+        await C.rest(`deseadas?nombre=eq.${encodeURIComponent(n)}&edicion=eq.`, { method: "DELETE" });
+        deseadasSet.delete(k);
+      } else {
+        await C.rest("deseadas?on_conflict=usuario,nombre,edicion", { method: "POST", headers: { Prefer: "return=minimal,resolution=ignore-duplicates" }, body: { nombre: n } });
+        deseadasSet.add(k);
+      }
+      if (btn) pintarCorazon(btn, it);
+    } catch (e) { console.warn("No se pudo actualizar tus deseadas:", e); }
+  }
+  function pintarCorazon(btn, it) {
+    const on = deseadasSet.has(norm(nombreDeseo(it)));
+    btn.textContent = on ? "♥" : "♡";
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.title = on ? "Quitar de mis cartas deseadas" : "Agregar a mis cartas deseadas";
+  }
+  function corazon(it) {
+    if (!C || !C.activo) return null;
+    const b = el("button", { type: "button", class: "deseo-btn", onclick: (e) => { e.stopPropagation(); toggleDeseo(it, b); } });
+    pintarCorazon(b, it);
+    return b;
   }
   function botonCuenta() {
     const b = $("#cuenta-btn");
@@ -788,7 +808,7 @@
     botonCuenta();
     $("#cuenta-btn").addEventListener("click", abrirCuenta);
     $("#cuenta").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#cuenta").close(); });
-    if (C.sesion) { try { perfilCache = await C.perfil(); prellenar(); } catch { /* sesión vencida: se pedirá al abrir */ } }
+    if (C.sesion) { await cargarUsuario(); render(false); }
   }
 
   function openCart(open) {
@@ -910,6 +930,8 @@
       return;
     }
     reconcileCart();
+    const h = /^#buscar=(.+)$/.exec(location.hash);
+    if (h) { $("#f-text").value = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); }
     initCuenta();
     buildFilterOptions();
     render();

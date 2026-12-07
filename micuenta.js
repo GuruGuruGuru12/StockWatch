@@ -1,0 +1,277 @@
+/* Página "Mi cuenta" del cliente: pedidos actuales y anteriores, cartas deseadas y direcciones. */
+(function () {
+  "use strict";
+  const CFG = window.TIENDA || {};
+  const C = window.Cuenta;
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+    return n;
+  };
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+  const fecha = (d) => new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
+  const msg = (t) => { $("#mc-msg").textContent = t; };
+
+  const PASOS = ["pendiente", "confirmado", "pagado", "enviado", "entregado"];
+  const ETIQUETA = { pendiente: "Pendiente", confirmado: "Confirmado", pagado: "Pagado", enviado: "Enviado", entregado: "Entregado", cancelado: "Cancelado" };
+  const ACTUALES = new Set(["pendiente", "confirmado", "pagado", "enviado"]);
+
+  // ------------------------------------------------------------ Login
+  let correo = "";
+  function initLogin() {
+    $("#mc-login").hidden = false;
+    $("#mc-paso1").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      correo = $("#mc-email").value.trim();
+      $("#mc-login-msg").textContent = "Enviando código…";
+      try {
+        await C.pedirCodigo(correo);
+        $("#mc-paso1").hidden = true; $("#mc-paso2").hidden = false;
+        $("#mc-login-msg").textContent = `Enviamos un código a ${correo}. Si no llega, revisa spam.`;
+        $("#mc-codigo").focus();
+      } catch (err) {
+        $("#mc-login-msg").textContent = err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo.";
+      }
+    });
+    $("#mc-paso2").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("#mc-login-msg").textContent = "Verificando…";
+      try { await C.verificar(correo, $("#mc-codigo").value); $("#mc-login").hidden = true; iniciar(); }
+      catch { $("#mc-login-msg").textContent = "Código incorrecto o vencido. Revisa o pide uno nuevo."; }
+    });
+    $("#mc-otro").addEventListener("click", () => { $("#mc-paso1").hidden = false; $("#mc-paso2").hidden = true; $("#mc-login-msg").textContent = ""; });
+  }
+
+  // ------------------------------------------------------------ Stock (para cartas deseadas)
+  // Se lee solo nombre, nombre en inglés, edición, cantidad y precio: suficiente para decir si la tenemos.
+  let stockPromesa = null;
+  function stock() {
+    if (!stockPromesa) stockPromesa = fetch((CFG.stockUrl || "stock.csv") + "?_=" + Date.now(), { cache: "no-store" })
+      .then((r) => r.text()).then(indexarStock).catch(() => new Map());
+    return stockPromesa;
+  }
+  function filasCSV(text) {
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+  function indexarStock(text) {
+    const rows = filasCSV(text.replace(/^﻿/, ""));
+    const head = rows.shift().map(norm);
+    const ix = (k) => head.indexOf(k);
+    const iN = ix("nombre"), iE = ix("nombre_en"), iS = ix("edicion"), iC = ix("cantidad"), iP = ix("precio");
+    const mapa = new Map(); // nombre normalizado -> [{edicion, cantidad, precio}]
+    for (const r of rows) {
+      const cant = parseInt(r[iC], 10) || 0;
+      if (!cant) continue;
+      const it = { edicion: (r[iS] || "").toLowerCase(), cantidad: cant, precio: parseInt(r[iP], 10) || 0 };
+      for (const n of new Set([norm(r[iN]), iE >= 0 && norm(r[iE]), iE >= 0 && norm((r[iE] || "").split(" // ")[0])].filter(Boolean))) {
+        if (!mapa.has(n)) mapa.set(n, []);
+        mapa.get(n).push(it);
+      }
+    }
+    return mapa;
+  }
+
+  // ------------------------------------------------------------ Datos
+  let perfil = null, pedidos = [], deseadas = [], dirs = [];
+
+  async function iniciar() {
+    $("#mc-app").hidden = false;
+    msg("Cargando tu cuenta…");
+    try {
+      [perfil, pedidos, deseadas, dirs] = await Promise.all([
+        C.perfil(),
+        C.rest("pedidos?select=*&order=creado.desc&limit=200"),
+        C.rest("deseadas?select=*&order=creado.desc"),
+        C.rest("direcciones?select=*&order=principal.desc,creado.asc"),
+      ]);
+    } catch (e) {
+      if (e.status === 401) { await C.salir(); $("#mc-app").hidden = true; initLogin(); return; }
+      msg(e.status === 404 ? "Falta activar las direcciones y cartas deseadas en la base de datos (el administrador debe correr supabase/02-mi-cuenta.sql)." : "No se pudo cargar tu cuenta. Recarga la página.");
+      return;
+    }
+    msg("");
+    perfil = perfil || {};
+    $("#mc-saludo").textContent = perfil.nombre ? `Hola, ${perfil.nombre.split(" ")[0]}` : "Hola";
+    $("#mc-email-txt").textContent = C.sesion.email;
+    $("#mc-admin").hidden = perfil.rol !== "admin";
+    const f = $("#mc-datos");
+    f.elements.nombre.value = perfil.nombre || "";
+    f.elements.telefono.value = perfil.telefono || "";
+    pintarPedidos(); pintarDeseadas(); pintarDirs();
+    const tab = (location.hash || "").slice(1);
+    if (tab) mostrarTab(tab);
+  }
+
+  // ------------------------------------------------------------ Pedidos
+  function pedidoItem(p) {
+    const actual = ACTUALES.has(p.estado);
+    const paso = PASOS.indexOf(p.estado);
+    return el("li", { class: "mc-card mc-pedido" },
+      el("div", { class: "mc-pedido-head" },
+        el("b", {}, `Pedido #${p.id}`), el("span", { class: "muted" }, fecha(p.creado)),
+        el("span", { class: "estado estado-" + p.estado }, ETIQUETA[p.estado] || p.estado),
+        el("b", { class: "mc-total" }, CLP.format(p.total))),
+      actual ? el("ol", { class: "mc-pasos", "aria-label": "Avance del pedido" },
+        PASOS.map((s, i) => el("li", { class: i <= paso ? "hecho" : null }, ETIQUETA[s]))) : null,
+      el("ul", { class: "mc-items" }, p.items.map((i) => el("li", {},
+        el("span", {}, `${i.cantidad} × ${i.nombre}`), el("small", { class: "muted" }, i.detalle || ""),
+        el("span", {}, i.precio ? CLP.format(i.precio * i.cantidad) : "a consultar")))),
+      p.comuna ? el("p", { class: "muted mc-envio" }, "Entrega: ", p.comuna) : null);
+  }
+  function pintarPedidos() {
+    const act = pedidos.filter((p) => ACTUALES.has(p.estado)), ant = pedidos.filter((p) => !ACTUALES.has(p.estado));
+    $("#n-actuales").textContent = act.length || "";
+    $("#n-anteriores").textContent = ant.length || "";
+    $("#mc-actuales").replaceChildren(...(act.length ? act.map(pedidoItem)
+      : [el("li", { class: "muted mc-vacio" }, "No tienes pedidos en curso. Los pedidos que envíes por WhatsApp con tu sesión iniciada aparecen aquí.")]));
+    $("#mc-anteriores").replaceChildren(...(ant.length ? ant.map(pedidoItem)
+      : [el("li", { class: "muted mc-vacio" }, "Todavía no tienes pedidos entregados o cancelados.")]));
+  }
+
+  // ------------------------------------------------------------ Deseadas
+  async function pintarDeseadas() {
+    $("#n-deseadas").textContent = deseadas.length || "";
+    if (!deseadas.length) {
+      $("#mc-deseadas").replaceChildren(el("li", { class: "muted mc-vacio" }, "Aún no agregas cartas deseadas."));
+      return;
+    }
+    $("#mc-deseadas").replaceChildren(...deseadas.map((d) => fila(d, null)));
+    const mapa = await stock();
+    $("#mc-deseadas").replaceChildren(...deseadas.map((d) => fila(d, mapa)));
+  }
+  function fila(d, mapa) {
+    let estado = el("span", { class: "muted" }, "Revisando stock…");
+    if (mapa) {
+      const hay = (mapa.get(norm(d.nombre)) || []).filter((x) => !d.edicion || x.edicion === d.edicion.toLowerCase());
+      if (hay.length) {
+        const unidades = hay.reduce((s, x) => s + x.cantidad, 0);
+        const conPrecio = hay.filter((x) => x.precio).map((x) => x.precio);
+        estado = el("a", { class: "mc-disp", href: `./#buscar=${encodeURIComponent(d.nombre)}` },
+          `¡Disponible! ${unidades} ${unidades === 1 ? "unidad" : "unidades"}`,
+          conPrecio.length ? ` desde ${CLP.format(Math.min(...conPrecio))}` : "", " · Ver en la tienda");
+      } else estado = el("span", { class: "muted" }, "Sin stock por ahora");
+    }
+    return el("li", { class: "mc-card mc-deseada" },
+      el("div", {}, el("b", {}, d.nombre), d.edicion ? el("span", { class: "tag" }, d.edicion.toUpperCase()) : null,
+        d.nota ? el("small", { class: "muted" }, " · " + d.nota) : null),
+      estado,
+      el("button", { type: "button", class: "link-btn", onclick: () => quitarDeseada(d) }, "Quitar"));
+  }
+  async function agregarDeseada(e) {
+    e.preventDefault();
+    const f = e.target;
+    const d = { nombre: f.elements.nombre.value.trim(), edicion: f.elements.edicion.value.trim().toLowerCase(), nota: f.elements.nota.value.trim() };
+    if (!d.nombre) return;
+    try {
+      const r = await C.rest("deseadas", { method: "POST", headers: { Prefer: "return=representation" }, body: d });
+      deseadas.unshift(r[0]); f.reset(); pintarDeseadas(); msg("Carta agregada a tus deseadas.");
+    } catch (err) { msg(err.status === 409 ? "Esa carta ya está en tus deseadas." : "No se pudo agregar la carta."); }
+  }
+  async function quitarDeseada(d) {
+    try { await C.rest(`deseadas?id=eq.${d.id}`, { method: "DELETE" }); deseadas = deseadas.filter((x) => x.id !== d.id); pintarDeseadas(); }
+    catch { msg("No se pudo quitar la carta."); }
+  }
+
+  // ------------------------------------------------------------ Direcciones
+  function pintarDirs() {
+    $("#n-direcciones").textContent = dirs.length || "";
+    $("#mc-dirs").replaceChildren(...(dirs.length ? dirs.map((d) => el("li", { class: "mc-card mc-dir" + (d.principal ? " principal" : "") },
+      el("div", {},
+        el("b", {}, d.alias || "Dirección"), d.principal ? el("span", { class: "tag" }, "Principal") : null,
+        el("p", {}, d.direccion, d.comuna ? `, ${d.comuna}` : "", d.region ? `, ${d.region}` : ""),
+        el("small", { class: "muted" }, [d.nombre, d.telefono, d.notas].filter(Boolean).join(" · "))),
+      el("div", { class: "mc-dir-acc" },
+        d.principal ? null : el("button", { type: "button", class: "link-btn", onclick: () => hacerPrincipal(d) }, "Hacer principal"),
+        el("button", { type: "button", class: "link-btn", onclick: () => editarDir(d) }, "Editar"),
+        el("button", { type: "button", class: "link-btn", onclick: () => borrarDir(d) }, "Eliminar"))
+    )) : [el("li", { class: "muted mc-vacio" }, "Agrega una dirección para que tus pedidos se llenen solos.")]));
+  }
+  function editarDir(d) {
+    const f = $("#mc-dir-form");
+    for (const k of ["id", "alias", "nombre", "direccion", "comuna", "region", "telefono", "notas"]) f.elements[k].value = d[k] ?? "";
+    f.elements.principal.checked = !!d.principal;
+    $("#mc-dir-titulo").textContent = "Editar dirección";
+    $("#mc-dir-cancel").hidden = false;
+    f.scrollIntoView({ behavior: "smooth" });
+  }
+  function limpiarDir() {
+    const f = $("#mc-dir-form"); f.reset(); f.elements.id.value = "";
+    $("#mc-dir-titulo").textContent = "Agregar dirección"; $("#mc-dir-cancel").hidden = true;
+  }
+  async function guardarDir(e) {
+    e.preventDefault();
+    const f = e.target;
+    const d = {};
+    for (const k of ["alias", "nombre", "direccion", "comuna", "region", "telefono", "notas"]) d[k] = f.elements[k].value.trim();
+    const principal = f.elements.principal.checked || !dirs.length;
+    const id = f.elements.id.value;
+    try {
+      const r = id
+        ? await C.rest(`direcciones?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: d })
+        : await C.rest("direcciones", { method: "POST", headers: { Prefer: "return=representation" }, body: d });
+      if (principal) await C.rest("rpc/direccion_principal", { method: "POST", body: { dir_id: r[0].id } });
+      dirs = await C.rest("direcciones?select=*&order=principal.desc,creado.asc");
+      limpiarDir(); pintarDirs(); msg("Dirección guardada.");
+    } catch { msg("No se pudo guardar la dirección. Revisa que la dirección tenga al menos 3 caracteres."); }
+  }
+  async function hacerPrincipal(d) {
+    try { await C.rest("rpc/direccion_principal", { method: "POST", body: { dir_id: d.id } }); dirs = await C.rest("direcciones?select=*&order=principal.desc,creado.asc"); pintarDirs(); }
+    catch { msg("No se pudo cambiar la dirección principal."); }
+  }
+  // Eliminar sin diálogos del navegador: el primer clic pide confirmar.
+  let porBorrar = null;
+  async function borrarDir(d) {
+    if (porBorrar !== d.id) { porBorrar = d.id; msg(`Presiona "Eliminar" otra vez para borrar "${d.alias || d.direccion}".`); setTimeout(() => { porBorrar = null; }, 5000); return; }
+    try { await C.rest(`direcciones?id=eq.${d.id}`, { method: "DELETE" }); dirs = dirs.filter((x) => x.id !== d.id); pintarDirs(); msg("Dirección eliminada."); }
+    catch { msg("No se pudo eliminar la dirección."); }
+  }
+
+  // ------------------------------------------------------------ Mis datos
+  async function guardarDatos(e) {
+    e.preventDefault();
+    const f = e.target;
+    const d = { nombre: f.elements.nombre.value.trim(), telefono: f.elements.telefono.value.trim() };
+    try { await C.rest(`perfiles?id=eq.${C.sesion.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: d }); perfil = { ...perfil, ...d }; msg("Datos guardados."); }
+    catch { msg("No se pudieron guardar tus datos."); }
+  }
+
+  // ------------------------------------------------------------ Pestañas
+  function mostrarTab(t) {
+    const b = document.querySelector(`.mc-tabs button[data-tab="${t}"]`);
+    if (!b) return;
+    for (const x of document.querySelectorAll(".mc-tabs button")) x.classList.toggle("active", x === b);
+    for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== t;
+    history.replaceState(null, "", "#" + t);
+    msg("");
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (CFG.nombre) $("#store-name").textContent = CFG.nombre;
+    if (!C || !C.activo) { $("#mc-msg").textContent = "Las cuentas todavía no están activadas en esta tienda."; $("#mc-app").hidden = false; return; }
+    for (const b of document.querySelectorAll(".mc-tabs button")) b.addEventListener("click", () => mostrarTab(b.dataset.tab));
+    $("#mc-des-form").addEventListener("submit", agregarDeseada);
+    $("#mc-dir-form").addEventListener("submit", guardarDir);
+    $("#mc-dir-cancel").addEventListener("click", limpiarDir);
+    $("#mc-datos").addEventListener("submit", guardarDatos);
+    $("#mc-salir").addEventListener("click", async () => { await C.salir(); location.href = "./"; });
+    if (C.sesion) iniciar(); else initLogin();
+  });
+})();

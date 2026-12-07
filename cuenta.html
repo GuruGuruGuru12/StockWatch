@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Mi cuenta · Juaco's MTG Shop</title>
+  <meta name="theme-color" content="#23403d">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
+  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="micuenta.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./">
+        <img class="brand-logo" src="img/logo.webp" width="56" height="56" alt="">
+        <div><h1 id="store-name">Juaco's MTG Shop</h1><p>Mi cuenta</p></div>
+      </a>
+      <a class="cuenta-btn" href="./">← Volver a la tienda</a>
+    </div>
+  </header>
+
+  <main class="mc">
+    <section id="mc-login" class="mc-card mc-login" hidden>
+      <h2>Entrar o crear cuenta</h2>
+      <p class="muted">Te enviamos un código de 6 dígitos a tu correo. Sin contraseñas.</p>
+      <form id="mc-paso1" class="cuenta-form">
+        <label>Correo <input id="mc-email" type="email" required autocomplete="email" placeholder="tu@correo.cl"></label>
+        <button class="add-btn" type="submit">Enviarme el código</button>
+      </form>
+      <form id="mc-paso2" class="cuenta-form" hidden>
+        <label>Código <input id="mc-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456"></label>
+        <button class="add-btn" type="submit">Entrar</button>
+        <button id="mc-otro" class="link-btn" type="button">Usar otro correo o pedir otro código</button>
+      </form>
+      <p id="mc-login-msg" class="cuenta-msg" role="status"></p>
+    </section>
+
+    <div id="mc-app" hidden>
+      <div class="mc-hola">
+        <div><h2 id="mc-saludo">Hola</h2><p class="muted" id="mc-email-txt"></p></div>
+        <div class="mc-hola-acc"><a id="mc-admin" href="admin.html" hidden>Panel de administrador</a>
+          <button id="mc-salir" class="link-btn" type="button">Cerrar sesión</button></div>
+      </div>
+      <nav class="tabs mc-tabs" aria-label="Secciones de mi cuenta">
+        <button type="button" data-tab="actuales" class="active">Pedidos actuales <span class="mc-n" id="n-actuales"></span></button>
+        <button type="button" data-tab="anteriores">Pedidos anteriores <span class="mc-n" id="n-anteriores"></span></button>
+        <button type="button" data-tab="deseadas">Cartas deseadas <span class="mc-n" id="n-deseadas"></span></button>
+        <button type="button" data-tab="direcciones">Direcciones <span class="mc-n" id="n-direcciones"></span></button>
+        <button type="button" data-tab="datos">Mis datos</button>
+      </nav>
+
+      <section data-panel="actuales">
+        <ul id="mc-actuales" class="mc-pedidos"></ul>
+      </section>
+      <section data-panel="anteriores" hidden>
+        <ul id="mc-anteriores" class="mc-pedidos"></ul>
+      </section>
+
+      <section data-panel="deseadas" hidden>
+        <form id="mc-des-form" class="mc-card mc-inline">
+          <label class="mc-grow">Carta (nombre en inglés o español)<input name="nombre" required maxlength="160" placeholder="ej: Sol Ring"></label>
+          <label>Edición (opcional)<input name="edicion" maxlength="10" placeholder="ej: cmm"></label>
+          <label class="mc-grow">Nota (opcional)<input name="nota" maxlength="200" placeholder="ej: solo foil, NM"></label>
+          <button class="add-btn" type="submit">Agregar</button>
+        </form>
+        <p class="muted mc-tip">Te mostramos si la tenemos en stock. También puedes agregar cartas con el ♡ en la tienda.</p>
+        <ul id="mc-deseadas" class="mc-deseadas"></ul>
+      </section>
+
+      <section data-panel="direcciones" hidden>
+        <ul id="mc-dirs" class="mc-dirs"></ul>
+        <form id="mc-dir-form" class="mc-card cuenta-form cuenta-grid">
+          <h3 class="mc-wide" id="mc-dir-titulo">Agregar dirección</h3>
+          <input type="hidden" name="id">
+          <label>Nombre de la dirección<input name="alias" maxlength="40" placeholder="ej: Casa, Trabajo"></label>
+          <label>Quién recibe<input name="nombre" maxlength="120" autocomplete="name"></label>
+          <label class="mc-wide">Dirección<input name="direccion" required minlength="3" maxlength="200" autocomplete="street-address" placeholder="Calle, número, depto."></label>
+          <label>Comuna<input name="comuna" maxlength="80" autocomplete="address-level2"></label>
+          <label>Región<input name="region" maxlength="80" autocomplete="address-level1"></label>
+          <label>Teléfono<input name="telefono" maxlength="30" autocomplete="tel" inputmode="tel"></label>
+          <label>Indicaciones<input name="notas" maxlength="200" placeholder="ej: dejar en conserjería"></label>
+          <label class="mc-check mc-wide"><input type="checkbox" name="principal"> Usar como dirección principal para mis pedidos</label>
+          <div class="mc-wide mc-acc"><button class="add-btn" type="submit">Guardar dirección</button>
+            <button id="mc-dir-cancel" class="link-btn" type="button" hidden>Cancelar edición</button></div>
+        </form>
+      </section>
+
+      <section data-panel="datos" hidden>
+        <form id="mc-datos" class="mc-card cuenta-form cuenta-grid">
+          <label>Nombre<input name="nombre" autocomplete="name"></label>
+          <label>Teléfono<input name="telefono" autocomplete="tel" inputmode="tel"></label>
+          <button class="add-btn" type="submit">Guardar mis datos</button>
+        </form>
+      </section>
+      <p id="mc-msg" class="cuenta-msg" role="status"></p>
+    </div>
+  </main>
+
+  <script src="config.js?v=10"></script>
+  <script src="cuenta.js?v=1"></script>
+  <script src="micuenta.js?v=1"></script>
+</body>
+</html>

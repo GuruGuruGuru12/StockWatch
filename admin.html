@@ -7,7 +7,7 @@
   <title>Administrador · Catálogo</title>
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=10">
   <link rel="stylesheet" href="admin.css?v=2">
 </head>
 <body>
@@ -71,6 +71,7 @@
           <button type="button" data-tab="tienda">Tienda</button>
           <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos</button>
           <button type="button" data-tab="usuarios" data-solo-supa hidden>Usuarios</button>
+          <button type="button" data-tab="deseadas" data-solo-supa hidden>Más deseadas</button>
         </nav>
         <div class="adm-save">
           <span id="pendientes" class="adm-msg"></span>
@@ -143,6 +144,12 @@
         <p class="adm-note">Toda cuenta nueva es cliente. Solo quien marques como administrador puede entrar a este panel.</p>
       </div>
 
+      <div data-panel="deseadas" hidden>
+        <p id="d-status" class="status"></p>
+        <ul id="deseadas" class="adm-list"></ul>
+        <p class="adm-note">Cartas que tus clientes marcaron como deseadas, de la más pedida a la menos. Útil para saber qué comprar.</p>
+      </div>
+
       <div data-panel="tienda" hidden>
         <form id="form-tienda" class="adm-card adm-grid">
           <h2 class="adm-wide">Textos y datos de la tienda</h2>
@@ -181,8 +188,8 @@
     </form>
   </dialog>
 
-  <script src="config.js?v=9"></script>
+  <script src="config.js?v=10"></script>
   <script src="cuenta.js?v=1"></script>
-  <script src="admin.js?v=3"></script>
+  <script src="admin.js?v=4"></script>
 </body>
 </html>

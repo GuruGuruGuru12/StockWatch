@@ -227,6 +227,21 @@
     } catch { $("#u-status").textContent = "No se pudieron cargar las cuentas."; }
   }
 
+  async function renderDeseadas() {
+    $("#d-status").textContent = "Cargando…";
+    try {
+      const ds = await C.rest("deseadas?select=nombre,edicion");
+      const cuenta = new Map();
+      for (const d of ds) { const k = d.nombre.trim(); cuenta.set(k, (cuenta.get(k) || 0) + 1); }
+      const enStock = new Set(stock.filter((r) => (parseInt(r.cantidad, 10) || 0) > 0).flatMap((r) => [norm(r.nombre), norm(r.nombre_en)]));
+      const lista = [...cuenta.entries()].sort((a, b) => b[1] - a[1]);
+      $("#d-status").textContent = `${ds.length} deseos de ${lista.length} cartas distintas`;
+      $("#deseadas").replaceChildren(...lista.slice(0, 300).map(([n, c]) => el("li", {},
+        el("span", {}, el("b", {}, n), ` · ${c} ${c === 1 ? "cliente" : "clientes"}`),
+        el("span", { class: "adm-note" }, enStock.has(norm(n)) ? "En stock" : "Sin stock"))));
+    } catch { $("#d-status").textContent = "No se pudieron cargar (¿se corrió supabase/02-mi-cuenta.sql?)."; }
+  }
+
   function salir() {
     if (hayCambios() && !confirmarSalida()) return;
     sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
@@ -441,6 +456,7 @@
       for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
       if (b.dataset.tab === "pedidos") renderPedidos();
       if (b.dataset.tab === "usuarios") renderUsuarios();
+      if (b.dataset.tab === "deseadas") renderDeseadas();
     });
     window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
     if (SUPA) { if (C.sesion) entrarSupa(); return; }

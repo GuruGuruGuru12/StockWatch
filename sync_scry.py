@@ -38,7 +38,7 @@ COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
             # Datos de Scryfall, para que la página no tenga que pedirlos (ahorra memoria):
             "img", "tipo", "colores", "rareza", "edicion_nombre",
             # Para la búsqueda avanzada:
-            "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto"]
+            "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto", "nombre_en"]
 
 # Formatos de la búsqueda avanzada: letra que se guarda en la columna "legal"
 FORMATOS = {"standard": "s", "pioneer": "p", "modern": "m", "legacy": "l", "vintage": "v",
@@ -248,6 +248,7 @@ def completar_scryfall(filas):
             pt = caras[0].get("power"), caras[0].get("toughness")
             claves[(c["set"].lower(), c["collector_number"].lower())] = {
                 "foil_especial": especial,
+                "nombre_en": c.get("name", ""),  # nombre en inglés (para cartas deseadas y búsquedas)
                 "cmc": ("%g" % c["cmc"]) if c.get("cmc") is not None else "",
                 "mana": c.get("mana_cost") or unir("mana_cost"),
                 "ci": "".join(c.get("color_identity") or []) or "C",
