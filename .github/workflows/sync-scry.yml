@@ -1,9 +1,12 @@
 # Actualiza stock.csv desde tu tienda en marketplace.scry.cl.
-# Pon el nombre de tu tienda en Settings > Secrets and variables > Actions > Variables
-# como SCRY_TIENDA (ej: si tu tienda es marketplace.scry.cl/mi-tienda, el valor es mi-tienda).
+# Tienda: juaco-s-mtg-shop. Para cambiarla sin tocar este archivo, crea la variable SCRY_TIENDA
+# en Settings > Secrets and variables > Actions > Variables.
 name: Sincronizar stock desde Scry
 
 on:
+  push:                       # también corre al cambiar el script o este archivo
+    branches: [main]
+    paths: [sync_scry.py, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
   # Lectura diaria (Scry está al tanto mientras prepara su API):
   schedule:
@@ -22,7 +25,7 @@ jobs:
           python-version: "3.12"
       - name: Leer tienda y generar stock.csv
         env:
-          SCRY_TIENDA: ${{ vars.SCRY_TIENDA }}
+          SCRY_TIENDA: ${{ vars.SCRY_TIENDA || 'juaco-s-mtg-shop' }}
         run: python sync_scry.py --salida stock.csv --extra stock-extra.csv
       - name: Guardar cambios
         run: |
