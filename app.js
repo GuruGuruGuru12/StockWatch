@@ -17,6 +17,7 @@
   const CACHE_KEY = "scryfall-cache-v3";
   const CACHE_TTL = 24 * 3600 * 1000; // 1 día: así los precios de referencia se mantienen al día
   const CART_KEY = "pedido-v1";
+  const SCRY_IMG = "https://cards.scryfall.io/";
 
   const $ = (sel) => document.querySelector(sel);
   const money = (n) => (n > 0 ? CLP.format(n) : "A consultar");
@@ -85,6 +86,14 @@
       imagen: r.imagen || "", notas: r.notas || "",
       // completados por Scryfall
       img: r.imagen || "", imgLarge: r.imagen || "", setName: "", tipo: "", colores: null, rareza: "", scryUrl: "",
+      ...(r.img && juego === "MTG" ? {
+        // La Action diaria ya trajo estos datos de Scryfall: la página no necesita pedirlos.
+        scryOk: true,
+        img: r.imagen || SCRY_IMG + "normal/" + r.img, imgLarge: r.imagen || SCRY_IMG + "large/" + r.img,
+        setName: r.edicion_nombre || "", tipo: r.tipo || "", rareza: r.rareza || "",
+        colores: r.colores === "C" ? [] : (r.colores || "").split(""),
+        scryUrl: set && numero ? `https://scryfall.com/card/${set}/${encodeURIComponent(numero)}` : "",
+      } : {}),
     };
   }
 
@@ -131,10 +140,11 @@
   }
 
   async function enrich(list, onProgress) {
+    if (list.every((it) => it.juego !== "MTG" || it.scryOk)) return; // todo vino en el CSV
     const cache = loadCache();
     const pending = new Map(); // key -> identifier
     for (const it of list) {
-      if (it.juego !== "MTG") continue;
+      if (it.juego !== "MTG" || it.scryOk) continue;
       const id = identifierFor(it);
       const k = idKey(id);
       if (!cache.d[k] && !pending.has(k)) pending.set(k, id);
@@ -264,53 +274,46 @@
   }
 
   function imageFor(it, large) {
-    const src = large ? it.imgLarge : it.img;
-    if (src) return el("img", { src, alt: it.nombre, loading: "lazy", class: it.foil ? "foil-img" : null });
+    let src = large ? it.imgLarge : it.img;
+    if (!large && src.startsWith(SCRY_IMG + "normal/")) src = SCRY_IMG + "small/" + src.slice(SCRY_IMG.length + 7);
+    if (src) return el("img", { src, alt: it.nombre, loading: "lazy", decoding: "async", class: it.foil ? "foil-img" : null });
     return el("div", { class: "noimg" }, it.nombre);
   }
 
-  // Se dibujan las cartas de a POR_TANDA: con miles de publicaciones, dibujarlas todas
-  // de una vez (con sus imágenes) deja el navegador lentísimo.
-  const POR_TANDA = 60;
-  let mostradas = POR_TANDA;
-  let ultimaLista = [];
-  let masObserver = null;
+  // Las cartas se muestran por páginas de POR_PAGINA. Cada página reemplaza a la anterior,
+  // así la memoria no crece aunque el cliente recorra todo el stock.
+  const POR_PAGINA = 48;
+  let pagina = 0;
 
-  // reset = true cuando cambia la búsqueda o un filtro (vuelve a las primeras cartas)
+  // reset = true cuando cambia la búsqueda o un filtro (vuelve a la primera página)
   function render(reset = true) {
-    if (reset) mostradas = POR_TANDA;
-    ultimaLista = visibleItems();
-    const list = ultimaLista;
-    const grid = $("#grid");
-    grid.replaceChildren(...list.slice(0, mostradas).map(cardTile));
+    if (reset) pagina = 0;
+    const list = visibleItems();
+    const paginas = Math.max(1, Math.ceil(list.length / POR_PAGINA));
+    pagina = Math.min(pagina, paginas - 1);
+    $("#grid").replaceChildren(...list.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(cardTile));
     const total = items.filter((i) => i.cantidad > 0).length;
     $("#status").textContent = list.length
       ? `${list.length} de ${total} publicaciones`
       : items.length ? "No hay cartas que coincidan con tu búsqueda." : "Todavía no hay cartas en el stock.";
-    botonMas();
+    paginador(paginas);
   }
 
-  function mostrarMas() {
-    const desde = mostradas;
-    mostradas += POR_TANDA;
-    $("#grid").append(...ultimaLista.slice(desde, mostradas).map(cardTile));
-    botonMas();
+  function irA(p) {
+    pagina = p;
+    render(false);
+    $("#status").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function botonMas() {
-    let btn = $("#mas");
-    if (!btn) {
-      btn = el("button", { id: "mas", class: "more-btn", type: "button", onclick: mostrarMas }, "");
-      $("#grid").after(btn);
-      if ("IntersectionObserver" in window) {
-        masObserver = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && !btn.hidden) mostrarMas(); },
-          { rootMargin: "600px" });
-        masObserver.observe(btn);
-      }
-    }
-    const quedan = ultimaLista.length - mostradas;
-    btn.hidden = quedan <= 0;
-    btn.textContent = `Mostrar más (${Math.max(0, quedan)} restantes)`;
+  function paginador(paginas) {
+    let nav = $("#paginas");
+    if (!nav) { nav = el("nav", { id: "paginas", class: "pager", "aria-label": "Páginas" }); $("#grid").after(nav); }
+    nav.hidden = paginas <= 1;
+    nav.replaceChildren(
+      el("button", { type: "button", disabled: pagina === 0, onclick: () => irA(pagina - 1) }, "← Anterior"),
+      el("span", {}, `Página ${pagina + 1} de ${paginas}`),
+      el("button", { type: "button", disabled: pagina >= paginas - 1, onclick: () => irA(pagina + 1) }, "Siguiente →")
+    );
   }
 
   function cardTile(it) {
@@ -361,16 +364,9 @@
     $("#detail").showModal();
   }
 
-  let nombresHechos = "";
   function refresh() {
     render(false);
     if (deckEntries.length) renderDeck();
-    const names = [...new Set(items.filter((i) => i.cantidad > 0).map((i) => i.nombre))].sort();
-    const firma = names.length + "|" + names[0] + "|" + names[names.length - 1];
-    if (firma !== nombresHechos) {
-      nombresHechos = firma;
-      $("#names").replaceChildren(...names.map((n) => el("option", { value: n })));
-    }
   }
 
   function showView(v) {

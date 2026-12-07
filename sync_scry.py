@@ -34,7 +34,12 @@ CAIDA_MAXIMA = 0.5         # si el total cae más de 50% vs. el CSV anterior, no
 USER_AGENT = "catalogo-stock-sync/1.0 (lectura diaria de la tienda propia)"
 
 COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
-            "foil", "precio", "cantidad", "imagen", "notas", "sku"]
+            "foil", "precio", "cantidad", "imagen", "notas", "sku",
+            # Datos de Scryfall, para que la página no tenga que pedirlos (ahorra memoria):
+            "img", "tipo", "colores", "rareza", "edicion_nombre"]
+
+SCRYFALL = "https://api.scryfall.com/cards/collection"
+IMG_PREFIJO = "https://cards.scryfall.io/normal/"  # se guarda solo lo que sigue, ej: front/e/8/<id>.jpg?123
 
 # Scry usa NM/EX/VG/G; el catálogo usa NM/LP/MP/HP/DMG.
 CONDICION = {"nm": "NM", "ex": "LP", "vg": "MP", "g": "HP", "p": "DMG"}
@@ -170,6 +175,50 @@ def leer_tienda(tienda):
     return filas
 
 
+def completar_scryfall(filas):
+    """Agrega imagen, tipo, colores, rareza y nombre de la edición desde Scryfall.
+    Si Scryfall falla, las filas quedan sin esos datos y la página los busca sola."""
+    import json
+    claves = {}
+    for f in filas:
+        if f.get("juego", "MTG") == "MTG" and f.get("edicion") and f.get("numero"):
+            claves.setdefault((f["edicion"].lower(), f["numero"].lower()), None)
+    ids = list(claves)
+    print(f"Consultando Scryfall: {len(ids)} impresiones distintas")
+    for i in range(0, len(ids), 75):
+        lote = [{"set": s, "collector_number": n} for s, n in ids[i:i + 75]]
+        req = urllib.request.Request(SCRYFALL, data=json.dumps({"identifiers": lote}).encode(),
+                                     headers={"User-Agent": USER_AGENT, "Accept": "application/json",
+                                              "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                datos = json.load(r)
+        except Exception as e:  # noqa: BLE001 - sin Scryfall se sigue igual
+            print(f"  aviso: Scryfall falló ({e}); la página completará lo que falte", file=sys.stderr)
+            break
+        for c in datos.get("data", []):
+            cara = c if c.get("image_uris") else (c.get("card_faces") or [{}])[0]
+            url = (cara.get("image_uris") or {}).get("normal", "")
+            colores = c.get("colors")
+            if colores is None:
+                colores = sorted({x for f in c.get("card_faces", []) for x in f.get("colors", [])})
+            claves[(c["set"].lower(), c["collector_number"].lower())] = {
+                "img": url[len(IMG_PREFIJO):] if url.startswith(IMG_PREFIJO) else "",
+                "tipo": c.get("type_line") or cara.get("type_line", ""),
+                "colores": "".join(colores) or "C",
+                "rareza": c.get("rarity", ""),
+                "edicion_nombre": c.get("set_name", ""),
+            }
+        time.sleep(0.15)  # Scryfall pide no más de ~10 consultas por segundo
+    ok = 0
+    for f in filas:
+        info = claves.get((f.get("edicion", "").lower(), f.get("numero", "").lower()))
+        if info:
+            f.update(info)
+            ok += 1
+    print(f"Scryfall completó {ok} de {len(filas)} filas")
+
+
 def contar_filas(path):
     try:
         with open(path, newline="", encoding="utf-8") as f:
@@ -202,6 +251,9 @@ def main():
     if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
                          "Parece una lectura incompleta: no se cambia stock.csv (usa --forzar si es real).")
+
+    if not args.html:
+        completar_scryfall(filas)
 
     extra = []
     if os.path.exists(args.extra):
