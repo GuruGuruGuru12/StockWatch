@@ -14,7 +14,9 @@
   const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
   const COND_ORDER = ["NM", "LP", "MP", "HP", "DMG"];
   const COND_LABEL = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Dañada" };
-  const CACHE_KEY = "scryfall-cache-v3";
+  const CACHE_KEY = "scryfall-cache-v4";
+  // Borra cachés antiguas (podían pesar varios MB)
+  try { ["scryfall-cache-v1", "scryfall-cache-v2", "scryfall-cache-v3"].forEach((k) => localStorage.removeItem(k)); } catch { /* nada */ }
   const CACHE_TTL = 24 * 3600 * 1000; // 1 día: así los precios de referencia se mantienen al día
   const CART_KEY = "pedido-v1";
   const SCRY_IMG = "https://cards.scryfall.io/";
