@@ -8,13 +8,19 @@ window.TIENDA = {
 
   // Tu número de WhatsApp con código de país, sin "+", espacios ni guiones.
   // Ejemplo Chile: 56912345678
-  whatsapp: "56900000000",
+  whatsapp: "56978105680",
 
   // De dónde se lee el stock:
   //  - "stock.csv" para usar el archivo que está junto a la página, o
   //  - el enlace CSV de tu Google Sheets publicado
   //    (Archivo > Compartir > Publicar en la Web > formato CSV).
   stockUrl: "stock.csv",
+
+  // Ajustes que haces desde el panel de administrador (admin.html): precios, destacadas,
+  // cartas ocultas, cartas extra y textos. La sincronización diaria con Scry nunca los toca.
+  ajustesUrl: "ajustes.json",
+  // Repositorio donde el panel de administrador guarda los ajustes.
+  repo: "GuruGuruGuru12/StockWatch",
 
   // Texto que se agrega al final de cada pedido de WhatsApp.
   notaPedido: "Pago por transferencia. Envío por Starken/Chilexpress o retiro a coordinar.",

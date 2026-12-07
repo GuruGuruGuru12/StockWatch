@@ -1,0 +1,29 @@
+/* Estilos solo del panel de administrador */
+.adm-top { display: flex; gap: 14px; align-items: center; }
+.adm-top button, .adm-list button { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 12px; }
+.adm-card { background: rgba(23,48,45,.94); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; max-width: 760px; margin: 20px auto; }
+.adm-card h2, main h2 { color: var(--accent); font-weight: 700; margin: 0 0 10px; font-size: 1.15rem; }
+.adm-card label, .adm-grid label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); margin: 10px 0; }
+.adm-card input:not([type=checkbox]), .adm-card select, .adm-precio {
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; width: 100%; }
+.adm-check { flex-direction: row !important; align-items: center; }
+.adm-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; }
+.adm-msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; }
+.adm-note { color: var(--muted); font-size: .82rem; }
+.adm-card details { margin-top: 14px; color: var(--muted); font-size: .9rem; }
+.adm-card summary { cursor: pointer; color: var(--accent); }
+.adm-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+.adm-bar .tabs { margin: 0; border: 0; }
+.adm-save { display: flex; align-items: center; gap: 12px; }
+.adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; max-width: none; }
+.adm-wide { grid-column: 1 / -1; }
+.adm-table-wrap { overflow-x: auto; background: rgba(23,48,45,.9); border: 1px solid var(--line); border-radius: var(--radius); }
+.adm-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.adm-table th, .adm-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.adm-table th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+.adm-table small { color: var(--muted); }
+.adm-table input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.adm-precio { width: 120px; }
+.adm-oculta { opacity: .5; }
+.adm-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.adm-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }

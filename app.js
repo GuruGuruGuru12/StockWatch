@@ -326,6 +326,7 @@
     if (f.sort === "cmc-asc") out.sort((a, b) => cmcOf(a) - cmcOf(b) || byName(a, b));
     else if (f.sort === "cmc-desc") out.sort((a, b) => (b.cmc ?? -1) - (a.cmc ?? -1) || byName(a, b));
     else if (f.sort === "rareza") out.sort((a, b) => (RAR[a.rareza] ?? 9) - (RAR[b.rareza] ?? 9) || byName(a, b));
+    else if (f.sort === "nuevas") out.sort((a, b) => (b.llegada || 0) - (a.llegada || 0) || byName(a, b));
     else if (f.sort === "stock") out.sort((a, b) => b.cantidad - a.cantidad || byName(a, b));
     else if (f.sort === "precio-asc") out.sort((a, b) => a.precio - b.precio || byName(a, b));
     else if (f.sort === "precio-desc") out.sort((a, b) => b.precio - a.precio || byName(a, b));
@@ -367,6 +368,33 @@
       ? `${list.length} de ${total} publicaciones`
       : items.length ? "No hay cartas que coincidan con tu búsqueda." : "Todavía no hay cartas en el stock.";
     paginador(paginas);
+    renderHome();
+  }
+
+  // ---------------------------------------------------------------- Portada
+  // Destacadas, recién llegadas y cartas por formato. Solo se ve sin búsqueda ni filtros activos.
+  const POR_FILA = 12;
+  let homeHecha = false;
+  function sinFiltros() {
+    const f = currentFilters();
+    return !f.text && !f.game && !f.set && !f.cond && !f.lang && !f.foil && !f.color && !advCount(advFilters()) && pagina === 0 && f.sort === "nombre";
+  }
+  function renderHome() {
+    const show = items.length > 0 && sinFiltros();
+    $("#home").hidden = !show;
+    if (!show || homeHecha) return;
+    homeHecha = true;
+    const disp = items.filter((i) => i.cantidad > 0);
+    let dest = disp.filter((i) => i.destacada);
+    if (!dest.length) dest = disp.filter((i) => i.precio > 0).sort((a, b) => b.precio - a.precio); // sin elegidas: las más caras
+    $("#destacadas").replaceChildren(...dest.slice(0, POR_FILA).map(cardTile));
+    $("#nuevas").replaceChildren(...[...disp].sort((a, b) => (b.llegada || 0) - (a.llegada || 0)).slice(0, POR_FILA).map(cardTile));
+    const cuenta = {};
+    for (const it of disp) for (const k of it.legal || "") cuenta[k] = (cuenta[k] || 0) + 1;
+    $("#formatos").replaceChildren(...Object.keys(NOMBRE_FORMATO).filter((k) => cuenta[k])
+      .map((k) => el("button", { type: "button", class: "chip", onclick: () => {
+        $("#a-formato").value = k; render(); $("#status").scrollIntoView({ behavior: "smooth" });
+      } }, NOMBRE_FORMATO[k], el("span", {}, cuenta[k].toLocaleString("es-CL")))));
   }
 
   function irA(p) {
@@ -448,6 +476,7 @@
   }
 
   function refresh() {
+    homeHecha = false;  // el pedido cambió: actualiza los botones de la portada
     render(false);
     if (deckEntries.length) renderDeck();
   }
@@ -668,7 +697,37 @@
   }
 
   // ------------------------------------------------------------------ Init
+  // ------------------------------------------------------------- Ajustes
+  // ajustes.json lo escribe el panel de administrador. Nunca lo toca la sincronización con Scry.
+  let AJ = { precios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} };
+  async function loadAjustes() {
+    if (!CFG.ajustesUrl) return;
+    try {
+      const res = await fetch(CFG.ajustesUrl + "?_=" + Date.now(), { cache: "no-store" });
+      if (res.ok) AJ = Object.assign(AJ, await res.json());
+    } catch (e) { console.warn("Sin ajustes.json:", e); }
+    const t = AJ.tienda || {};
+    for (const k of ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"]) if (t[k] != null && t[k] !== "") CFG[k] = t[k];
+  }
+  function applyAjustes(list) {
+    const ocultas = new Set(AJ.ocultas || []);
+    const dest = new Set(AJ.destacadas || []);
+    const extra = (AJ.extra || []).map((r, i) => Object.assign(normalizeRow(r, list.length + i),
+      { llegadaExtra: r.fecha ? Date.parse(r.fecha) / 1000 : 0 }));
+    const out = list.concat(extra).filter((it) => !ocultas.has(it.sku));
+    for (const it of out) {
+      const p = (AJ.precios || {})[it.sku];
+      if (p != null && p !== "") { it.precio = parseInt(p, 10) || 0; it.precioRef = false; }
+      it.destacada = dest.has(it.sku);
+      // Orden de llegada: en Scry el número de publicación crece con cada carta nueva.
+      const m = /^SCRY-(\d+)$/.exec(it.sku);
+      it.llegada = m ? +m[1] : it.llegadaExtra || 0;  // las cartas agregadas a mano cuentan como recién llegadas
+    }
+    return out;
+  }
+
   async function init() {
+    await loadAjustes();
     document.title = `${CFG.nombre} · Catálogo`;
     $("#store-name").textContent = CFG.nombre;
     $("#store-tagline").textContent = CFG.lema;
@@ -682,6 +741,7 @@
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
     // Búsqueda avanzada
+    $("#ver-nuevas").addEventListener("click", () => { $("#f-sort").value = "nuevas"; render(); $("#status").scrollIntoView({ behavior: "smooth" }); });
     $("#adv-toggle").addEventListener("click", () => {
       const open = $("#adv").hidden;
       $("#adv").hidden = !open;
@@ -716,7 +776,7 @@
         : CFG.stockUrl + (CFG.stockUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
       const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
-      items = parseCSV(await res.text()).filter((r) => r.nombre).map(normalizeRow);
+      items = applyAjustes(parseCSV(await res.text()).filter((r) => r.nombre).map(normalizeRow));
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";

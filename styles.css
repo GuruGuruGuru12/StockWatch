@@ -250,3 +250,16 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 .adv-actions { display: flex; justify-content: flex-end; }
 .adv-actions button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 8px 14px; }
 .oracle { font-size: .9rem; line-height: 1.45; background: rgba(0,0,0,.15); border-left: 3px solid var(--accent); padding: 8px 10px; border-radius: 4px; }
+
+/* Portada: formatos, destacadas y recién llegadas */
+.home { margin: 8px 0 4px; }
+.home[hidden] { display: none; }
+.home h2 { font-size: 1.15rem; font-weight: 700; color: var(--accent); margin: 18px 0 10px; display: flex; align-items: center; gap: 12px; }
+.home-all { border-top: 1px solid var(--line); padding-top: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; }
+.chip span { color: var(--accent); font-size: .85em; font-weight: 600; }
+.chip:hover { border-color: var(--accent); }
+.row-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 190px); gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.row-grid > * { scroll-snap-align: start; }
+.link-btn { background: none; border: 0; color: var(--muted); font-size: .85rem; font-weight: 500; text-decoration: underline; padding: 0; }

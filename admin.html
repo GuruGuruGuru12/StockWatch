@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Administrador · Catálogo</title>
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
+  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <img class="brand-logo" src="img/logo.webp" width="56" height="56" alt="">
+        <div><h1 id="store-name">Administrador</h1><p>Panel de la tienda</p></div>
+      </div>
+      <div class="adm-top">
+        <a href="./" target="_blank" rel="noopener">Ver tienda</a>
+        <button id="logout" type="button" hidden>Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="login" class="adm-card">
+      <h2>Entrar</h2>
+      <p>El panel guarda los cambios en tu repositorio de GitHub. Para entrar pega un <b>token de GitHub</b>
+        con permiso de escritura sobre el repositorio de la tienda. Nadie sin ese token puede cambiar nada.</p>
+      <label>Token de GitHub
+        <input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <label class="adm-check"><input id="recordar" type="checkbox"> Recordar en este dispositivo</label>
+      <button id="entrar" class="adm-primary" type="button">Entrar</button>
+      <p id="login-msg" class="adm-msg"></p>
+      <details>
+        <summary>¿Cómo creo el token?</summary>
+        <ol>
+          <li>En GitHub entra a <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b>
+            (<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">enlace directo</a>).</li>
+          <li>Nombre: "Panel tienda". Expiración: la que prefieras (por ejemplo 1 año).</li>
+          <li>Repository access: <b>Only select repositories</b> › elige solo el repositorio de la tienda.</li>
+          <li>Permissions › Repository permissions › <b>Contents: Read and write</b>. Nada más.</li>
+          <li>Genera el token, cópialo y pégalo aquí. GitHub no lo vuelve a mostrar: guárdalo en un lugar seguro.</li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- Panel -->
+    <section id="panel" hidden>
+      <div class="adm-bar">
+        <nav class="tabs" aria-label="Secciones del panel">
+          <button type="button" data-tab="cartas" class="active">Cartas</button>
+          <button type="button" data-tab="agregar">Agregar carta</button>
+          <button type="button" data-tab="tienda">Tienda</button>
+        </nav>
+        <div class="adm-save">
+          <span id="pendientes" class="adm-msg"></span>
+          <button id="guardar" class="adm-primary" type="button" disabled>Guardar cambios</button>
+        </div>
+      </div>
+      <p id="save-msg" class="adm-msg"></p>
+
+      <div data-panel="cartas">
+        <div class="filters">
+          <input id="q" type="search" placeholder="Buscar por nombre, edición (ej: mh3) o SKU…" autocomplete="off">
+          <select id="q-filtro" aria-label="Mostrar">
+            <option value="">Todas</option>
+            <option value="precio">Con precio cambiado</option>
+            <option value="destacada">Destacadas</option>
+            <option value="oculta">Ocultas</option>
+            <option value="extra">Agregadas a mano</option>
+          </select>
+        </div>
+        <p id="q-status" class="status"></p>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead><tr><th>Carta</th><th>Detalle</th><th>Disp.</th><th>Precio Scry</th><th>Precio web</th><th>Destacada</th><th>Ocultar</th></tr></thead>
+            <tbody id="filas"></tbody>
+          </table>
+        </div>
+        <p class="adm-note">El precio web reemplaza al de Scry solo en esta página. Déjalo vacío para usar el de Scry.
+          La cantidad viene siempre de Scry; para sacar una carta de la página usa "Ocultar".</p>
+      </div>
+
+      <div data-panel="agregar" hidden>
+        <form id="form-extra" class="adm-card adm-grid">
+          <h2 class="adm-wide">Agregar carta que no está en Scry</h2>
+          <label>Juego <input name="juego" value="MTG" required></label>
+          <label>Nombre (en inglés, como en Scryfall) <input name="nombre" required></label>
+          <label>Edición (código, ej: neo) <input name="edicion"></label>
+          <label>Número de colección <input name="numero"></label>
+          <label>Idioma <select name="idioma"><option>EN</option><option>ES</option><option>JA</option><option>PT</option><option>DE</option><option>FR</option><option>IT</option><option>KO</option><option>RU</option><option>ZHS</option><option>ZHT</option></select></label>
+          <label>Condición <select name="condicion"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></label>
+          <label>Acabado <select name="acabado"><option>Normal</option><option>Foil</option><option>Etched Foil</option><option>Surge Foil</option><option>Galaxy Foil</option><option>Textured Foil</option><option>Otro foil</option></select></label>
+          <label>Precio (CLP, sin puntos) <input name="precio" type="number" min="0" step="100"></label>
+          <label>Cantidad <input name="cantidad" type="number" min="0" value="1" required></label>
+          <label class="adm-wide">Imagen propia (URL, opcional; útil para otros TCG) <input name="imagen" type="url"></label>
+          <label class="adm-wide">Notas <input name="notas"></label>
+          <div class="adm-wide"><button class="adm-primary" type="submit">Agregar a la lista</button>
+            <span class="adm-note">Luego presiona "Guardar cambios".</span></div>
+        </form>
+        <h2>Cartas agregadas a mano</h2>
+        <ul id="extras" class="adm-list"></ul>
+      </div>
+
+      <div data-panel="tienda" hidden>
+        <form id="form-tienda" class="adm-card adm-grid">
+          <h2 class="adm-wide">Textos y datos de la tienda</h2>
+          <p class="adm-wide adm-note">Lo que dejes vacío usa el valor de config.js.</p>
+          <label class="adm-wide">Lema (bajo el nombre) <input name="lema"></label>
+          <label class="adm-wide">Aviso destacado (arriba del catálogo) <input name="aviso"></label>
+          <label class="adm-wide">Nota al final de cada pedido <input name="notaPedido"></label>
+          <label>WhatsApp para pedidos (ej: 56912345678) <input name="whatsapp" inputmode="numeric" pattern="\d{8,15}"></label>
+          <label>Tasa USD → CLP (precio automático; 0 = apagado) <input name="tasaUSD" type="number" min="0"></label>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js?v=6"></script>
+  <script src="admin.js?v=1"></script>
+</body>
+</html>

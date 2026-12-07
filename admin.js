@@ -1,0 +1,266 @@
+/* Panel de administrador.
+ * Seguridad: no hay contraseña en el código. Para guardar se necesita un token de GitHub con permiso
+ * de escritura sobre el repositorio; sin él solo se puede mirar. El token se queda en este navegador
+ * y solo se envía a api.github.com.
+ * Los cambios se guardan en ajustes.json, que la sincronización diaria con Scry nunca toca.
+ */
+(function () {
+  "use strict";
+  const CFG = window.TIENDA || {};
+  const REPO = CFG.repo || "";
+  const RUTA = "ajustes.json";
+  const API = `https://api.github.com/repos/${REPO}`;
+  const TOKEN_KEY = "admin-token";
+  const MAX_FILAS = 60;
+
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (k === "value") n.value = v;
+      else if (k === "checked") n.checked = !!v;
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null) n.append(kid);
+    return n;
+  };
+  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+
+  let token = "";
+  let sha = null;          // versión de ajustes.json en GitHub (evita pisar cambios de otro dispositivo)
+  let AJ = null;           // ajustes en edición
+  let original = "";       // para saber si hay cambios sin guardar
+  let stock = [];
+
+  // ------------------------------------------------------------ GitHub
+  async function gh(path, opts = {}) {
+    const res = await fetch(API + path, {
+      ...opts,
+      headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) },
+    });
+    if (!res.ok) {
+      const err = new Error(`GitHub respondió ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.status === 204 ? null : res.json();
+  }
+  const b64encode = (str) => { const b = new TextEncoder().encode(str); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
+  const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
+
+  async function cargarAjustes() {
+    try {
+      const f = await gh(`/contents/${RUTA}?ref=main&_=${Date.now()}`);
+      sha = f.sha;
+      AJ = JSON.parse(b64decode(f.content));
+    } catch (e) {
+      if (e.status !== 404) throw e;
+      sha = null;
+      AJ = {};
+    }
+    AJ = Object.assign({ precios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} }, AJ);
+    original = JSON.stringify(AJ);
+  }
+
+  async function guardar() {
+    const btn = $("#guardar");
+    btn.disabled = true;
+    $("#save-msg").textContent = "Guardando…";
+    leerTienda();
+    try {
+      const body = { message: "Ajustes de la tienda desde el panel", content: b64encode(JSON.stringify(AJ, null, 2) + "\n"), branch: "main" };
+      if (sha) body.sha = sha;
+      const r = await gh(`/contents/${RUTA}`, { method: "PUT", body: JSON.stringify(body) });
+      sha = r.content.sha;
+      original = JSON.stringify(AJ);
+      $("#save-msg").textContent = "Guardado. La página se actualiza en 1 o 2 minutos.";
+    } catch (e) {
+      $("#save-msg").textContent = e.status === 409
+        ? "Los ajustes cambiaron en otro dispositivo. Recarga el panel y vuelve a hacer el cambio."
+        : `No se pudo guardar (${e.message}). Revisa que el token tenga permiso "Contents: Read and write".`;
+    }
+    marcarCambios();
+  }
+
+  // ------------------------------------------------------------ Login
+  async function entrar(t, recordar) {
+    token = t.trim();
+    $("#login-msg").textContent = "Verificando…";
+    try {
+      const repo = await gh("");
+      if (!repo.permissions || !repo.permissions.push) throw Object.assign(new Error("sin permiso"), { status: 403 });
+      await cargarAjustes();
+    } catch (e) {
+      token = "";
+      sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
+      $("#login-msg").textContent = e.status === 401 ? "Token inválido o vencido."
+        : e.status === 403 || e.status === 404 ? "Ese token no tiene permiso de escritura sobre el repositorio de la tienda."
+        : "No se pudo conectar con GitHub. Intenta de nuevo.";
+      return;
+    }
+    (recordar ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    $("#login").hidden = true;
+    $("#panel").hidden = false;
+    $("#logout").hidden = false;
+    $("#login-msg").textContent = "";
+    await cargarStock();
+    llenarTienda();
+    renderFilas();
+    renderExtras();
+    marcarCambios();
+  }
+
+  function salir() {
+    if (hayCambios() && !confirmarSalida()) return;
+    sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
+    location.reload();
+  }
+  // Sin diálogos del navegador: un segundo clic confirma.
+  let avisoSalida = 0;
+  function confirmarSalida() {
+    if (Date.now() - avisoSalida < 5000) return true;
+    avisoSalida = Date.now();
+    $("#save-msg").textContent = "Tienes cambios sin guardar. Presiona \"Cerrar sesión\" otra vez para salir igual.";
+    return false;
+  }
+
+  // ------------------------------------------------------------ Stock
+  function parseCSV(text) {
+    const rows = []; let row = [], field = "", q = false;
+    text = text.replace(/^﻿/, "");
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; } else field += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(field); rows.push(row); row = []; field = ""; }
+      else field += c;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    const ne = rows.filter((r) => r.some((x) => x.trim() !== ""));
+    if (!ne.length) return [];
+    const head = ne[0].map((h) => norm(h));
+    return ne.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
+  }
+
+  async function cargarStock() {
+    $("#q-status").textContent = "Cargando stock…";
+    const res = await fetch((CFG.stockUrl || "stock.csv") + "?_=" + Date.now(), { cache: "no-store" });
+    stock = parseCSV(await res.text()).filter((r) => r.nombre).map((r) => ({
+      sku: r.sku, nombre: r.nombre, edicion: (r.edicion || "").toLowerCase(), numero: r.numero, idioma: r.idioma,
+      cond: r.condicion, acabado: r.acabado || (/^s/i.test(r.foil) ? "Foil" : "Normal"),
+      cantidad: parseInt(r.cantidad, 10) || 0, precio: parseInt(r.precio, 10) || 0, busca: norm(`${r.nombre} ${r.edicion} ${r.sku}`),
+    })).filter((r) => r.sku);
+  }
+
+  function todas() {
+    const extras = AJ.extra.map((r) => ({ ...r, extra: true, cond: r.condicion, edicion: r.edicion || "",
+      cantidad: parseInt(r.cantidad, 10) || 0, precio: parseInt(r.precio, 10) || 0, busca: norm(`${r.nombre} ${r.edicion} ${r.sku}`) }));
+    return stock.concat(extras);
+  }
+
+  function renderFilas() {
+    const q = norm($("#q").value), filtro = $("#q-filtro").value;
+    const dest = new Set(AJ.destacadas), ocul = new Set(AJ.ocultas);
+    const lista = todas().filter((r) =>
+      (!q || r.busca.includes(q)) &&
+      (!filtro || (filtro === "precio" && AJ.precios[r.sku] != null) || (filtro === "destacada" && dest.has(r.sku)) ||
+        (filtro === "oculta" && ocul.has(r.sku)) || (filtro === "extra" && r.extra)));
+    $("#q-status").textContent = lista.length > MAX_FILAS
+      ? `${lista.length} coincidencias: se muestran las primeras ${MAX_FILAS}. Escribe más para afinar.`
+      : `${lista.length} coincidencias`;
+    $("#filas").replaceChildren(...lista.slice(0, MAX_FILAS).map((r) => {
+      const precioWeb = AJ.precios[r.sku];
+      return el("tr", { class: ocul.has(r.sku) ? "adm-oculta" : null },
+        el("td", {}, el("b", {}, r.nombre), el("br"), el("small", {}, r.sku + (r.extra ? " · agregada a mano" : ""))),
+        el("td", {}, [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado].filter(Boolean).join(" · ")),
+        el("td", {}, String(r.cantidad)),
+        el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
+        el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
+          placeholder: r.extra ? "" : "igual a Scry", "aria-label": "Precio web",
+          onchange: (e) => {
+            const v = e.target.value.trim();
+            if (r.extra) { const x = AJ.extra.find((y) => y.sku === r.sku); if (x) x.precio = v; }
+            else if (v === "") delete AJ.precios[r.sku]; else AJ.precios[r.sku] = parseInt(v, 10);
+            marcarCambios();
+          } })),
+        el("td", {}, el("input", { type: "checkbox", checked: dest.has(r.sku), "aria-label": "Destacada",
+          onchange: (e) => { toggle(AJ.destacadas, r.sku, e.target.checked); marcarCambios(); } })),
+        el("td", {}, el("input", { type: "checkbox", checked: ocul.has(r.sku), "aria-label": "Ocultar",
+          onchange: (e) => { toggle(AJ.ocultas, r.sku, e.target.checked); marcarCambios(); renderFilas(); } }))
+      );
+    }));
+  }
+  function toggle(arr, v, on) { const i = arr.indexOf(v); if (on && i < 0) arr.push(v); if (!on && i >= 0) arr.splice(i, 1); }
+
+  // ------------------------------------------------------------ Cartas extra
+  function renderExtras() {
+    $("#extras").replaceChildren(...(AJ.extra.length ? AJ.extra.map((r, i) => el("li", {},
+      el("span", {}, `${r.nombre} · ${[r.edicion && r.edicion.toUpperCase(), r.idioma, r.condicion, r.acabado].filter(Boolean).join(" · ")} · ${r.cantidad} disp. · ${r.precio ? CLP.format(r.precio) : "precio automático"}`),
+      el("button", { type: "button", onclick: () => { AJ.extra.splice(i, 1); toggle(AJ.destacadas, r.sku, false); renderExtras(); renderFilas(); marcarCambios(); } }, "Quitar")
+    )) : [el("li", { class: "adm-note" }, "Todavía no agregas cartas a mano.")]));
+  }
+
+  function agregarExtra(ev) {
+    ev.preventDefault();
+    const d = Object.fromEntries(new FormData(ev.target).entries());
+    const foil = d.acabado !== "Normal";
+    AJ.extra.push({
+      juego: (d.juego || "MTG").toUpperCase(), nombre: d.nombre.trim(), edicion: d.edicion.trim().toLowerCase(), numero: d.numero.trim(),
+      idioma: d.idioma, condicion: d.condicion, foil: foil ? "si" : "no", acabado: d.acabado, precio: d.precio, cantidad: d.cantidad,
+      imagen: d.imagen.trim(), notas: d.notas.trim(), sku: "EXTRA-" + Date.now().toString(36), fecha: new Date().toISOString(),
+    });
+    ev.target.reset();
+    renderExtras(); renderFilas(); marcarCambios();
+    $("#save-msg").textContent = "Carta agregada a la lista. Presiona \"Guardar cambios\" para publicarla.";
+  }
+
+  // ------------------------------------------------------------ Tienda
+  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"];
+  function llenarTienda() {
+    const f = $("#form-tienda");
+    for (const k of CAMPOS_TIENDA) { f.elements[k].value = AJ.tienda[k] ?? ""; f.elements[k].placeholder = CFG[k] != null ? String(CFG[k]) : ""; }
+  }
+  function leerTienda() {
+    const f = $("#form-tienda"); const t = {};
+    for (const k of CAMPOS_TIENDA) {
+      const v = f.elements[k].value.trim();
+      if (v !== "") t[k] = k === "tasaUSD" ? Number(v) : k === "whatsapp" ? v.replace(/\D/g, "") : v;
+    }
+    AJ.tienda = t;
+  }
+
+  // ------------------------------------------------------------ Estado
+  function hayCambios() { if (!AJ) return false; leerTienda(); return JSON.stringify(AJ) !== original; }
+  function marcarCambios() {
+    const c = hayCambios();
+    $("#guardar").disabled = !c;
+    $("#pendientes").textContent = c ? "Cambios sin guardar" : "";
+  }
+
+  // ------------------------------------------------------------ Inicio
+  document.addEventListener("DOMContentLoaded", () => {
+    if (CFG.nombre) $("#store-name").textContent = CFG.nombre;
+    $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
+    $("#token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#entrar").click(); });
+    $("#logout").addEventListener("click", salir);
+    $("#guardar").addEventListener("click", guardar);
+    let deb;
+    $("#q").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(renderFilas, 200); });
+    $("#q-filtro").addEventListener("change", renderFilas);
+    $("#form-extra").addEventListener("submit", agregarExtra);
+    $("#form-tienda").addEventListener("input", marcarCambios);
+    for (const b of document.querySelectorAll(".adm-bar .tabs button")) b.addEventListener("click", () => {
+      for (const x of document.querySelectorAll(".adm-bar .tabs button")) x.classList.toggle("active", x === b);
+      for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
+    });
+    window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
+    const guardado = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
+    if (guardado) entrar(guardado, !!localStorage.getItem(TOKEN_KEY));
+  });
+})();
