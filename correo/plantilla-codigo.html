@@ -1,0 +1,45 @@
+<!-- Plantilla de correo para Supabase (Magic link y Confirm signup). Pegar en Source. -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#2e4f4b;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#23403d;border:1px solid #44706a;border-radius:14px;overflow:hidden;">
+        <tr>
+          <td style="padding:0;line-height:0;">
+            <img src="https://guruguruguru12.github.io/StockWatch/img/email/banner.jpg" width="520" alt="Juaco's MTG Shop" style="display:block;width:100%;max-width:520px;height:auto;border:0;">
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 28px 8px;color:#f3ead8;font-size:16px;line-height:1.5;">
+            <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#dda15e;">Tu código de acceso</p>
+            <p style="margin:0 0 18px;color:#d6e3df;">Escríbelo en la página para entrar a tu cuenta:</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:0 28px;">
+            <div style="display:inline-block;background:#17302d;border:2px solid #dda15e;border-radius:12px;padding:14px 26px;font-size:34px;font-weight:800;letter-spacing:10px;color:#dda15e;font-family:Consolas,Menlo,monospace;">{{ .Token }}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 28px 26px;color:#b5cbc5;font-size:13px;line-height:1.5;">
+            <p style="margin:0 0 6px;">El código vence en 1 hora y sirve una sola vez.</p>
+            <p style="margin:0;">Si no lo pediste, ignora este correo: nadie puede entrar sin él.</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 28px;border-top:1px solid #44706a;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td style="padding-right:12px;"><img src="https://guruguruguru12.github.io/StockWatch/img/email/logo.png" width="44" height="44" alt="" style="display:block;border-radius:10px;border:0;"></td>
+                <td style="color:#b5cbc5;font-size:12px;line-height:1.4;">
+                  <b style="color:#dda15e;">Juaco's MTG Shop</b><br>
+                  Cartas sueltas de Magic: The Gathering en Chile<br>
+                  <a href="https://guruguruguru12.github.io/StockWatch/" style="color:#dda15e;">Ir a la tienda</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
