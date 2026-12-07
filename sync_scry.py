@@ -245,7 +245,7 @@ def leer_tienda(tienda):
     return filas
 
 
-def completar_scryfall(filas, cache=None):
+def completar_scryfall(filas, cache=None, completo=False):
     """Agrega imagen, tipo, colores, rareza y nombre de la edición desde Scryfall.
     Si Scryfall falla, las filas quedan sin esos datos y la página los busca sola."""
     import json
@@ -255,10 +255,11 @@ def completar_scryfall(filas, cache=None):
             claves.setdefault((f["edicion"].lower(), f["numero"].lower()), None)
     cache = cache or {}
     reusadas = 0
-    for k in claves:
-        if k in cache:
-            claves[k] = cache[k]
-            reusadas += 1
+    if not completo:
+        for k in claves:
+            if k in cache:
+                claves[k] = cache[k]
+                reusadas += 1
     ids = [k for k, v in claves.items() if v is None]
     print(f"Scryfall: {reusadas} impresiones reusadas del CSV anterior, {len(ids)} por consultar", flush=True)
     for i in range(0, len(ids), 75):
@@ -266,11 +267,18 @@ def completar_scryfall(filas, cache=None):
         req = urllib.request.Request(SCRYFALL, data=json.dumps({"identifiers": lote}).encode(),
                                      headers={"User-Agent": USER_AGENT, "Accept": "application/json",
                                               "Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                datos = json.load(r)
-        except Exception as e:  # noqa: BLE001 - sin Scryfall se sigue igual
-            print(f"  aviso: Scryfall falló ({e}); la página completará lo que falte", file=sys.stderr)
+        datos = None
+        for intento in range(4):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    datos = json.load(r)
+                break
+            except Exception as e:  # noqa: BLE001 - sin Scryfall se sigue con lo guardado
+                espera = 10 * (intento + 1)
+                print(f"  aviso: Scryfall falló ({e}); reintento en {espera}s", file=sys.stderr, flush=True)
+                time.sleep(espera)
+        if datos is None:
+            print("  Scryfall no respondió: se usan los datos ya guardados", file=sys.stderr)
             break
         for c in datos.get("data", []):
             cara = c if c.get("image_uris") else (c.get("card_faces") or [{}])[0]
@@ -317,7 +325,11 @@ def completar_scryfall(filas, cache=None):
                 "rareza": c.get("rarity", ""),
                 "edicion_nombre": c.get("set_name", ""),
             }
-        time.sleep(0.15)  # Scryfall pide no más de ~10 consultas por segundo
+        time.sleep(0.6)  # /cards/collection admite ~2 consultas por segundo
+    # Lo que Scryfall no devolvió (o si falló) se completa con lo del CSV anterior.
+    for k, v in claves.items():
+        if v is None and k in cache:
+            claves[k] = cache[k]
     ok = 0
     for f in filas:
         info = claves.get((f.get("edicion", "").lower(), f.get("numero", "").lower()))
@@ -367,7 +379,7 @@ def main():
                          "Parece una lectura incompleta: no se cambia stock.csv (usa --forzar si es real).")
 
     if not args.html:
-        completar_scryfall(filas, None if args.scryfall_completo else cache_scryfall(args.salida))
+        completar_scryfall(filas, cache_scryfall(args.salida), completo=args.scryfall_completo)
 
     extra = []
     if os.path.exists(args.extra):
