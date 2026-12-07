@@ -37,10 +37,10 @@ jobs:
           python3 sync_scry.py --salida stock.csv --extra stock-extra.csv $EXTRA
       - name: Guardar cambios
         run: |
-          if git diff --quiet -- stock.csv; then echo "Sin cambios"; exit 0; fi
+          if git diff --quiet -- stock.csv stock.json textos.json && [ -z "$(git ls-files --others --exclude-standard stock.json textos.json)" ]; then echo "Sin cambios"; exit 0; fi
           git config user.name "sync-scry"
           git config user.email "sync-scry@users.noreply.github.com"
-          git add stock.csv
+          git add stock.csv stock.json textos.json
           git commit -m "Stock actualizado desde Scry"
           # si alguien subió cambios mientras corría, se integran antes de subir
           git pull --rebase origin main

@@ -343,6 +343,28 @@ def completar_scryfall(filas, cache=None, completo=False):
     print(f"Scryfall completó {ok} de {len(filas)} filas")
 
 
+def escribir_json(filas, carpeta):
+    """Versión liviana para la página: stock.json (sin el texto de reglas) y textos.json aparte,
+    que la página pide solo al buscar por texto o abrir una carta. JSON se lee mucho más rápido
+    que CSV en el celular."""
+    import json
+    cols = [c for c in COLUMNAS if c != "texto"]
+    def valor(f, c):
+        v = f.get(c) or ""
+        if c == "img":
+            v = v.split("?")[0]          # Scryfall sirve la imagen igual sin el "?fecha"
+        elif c == "nombre_en" and v == f.get("nombre"):
+            v = ""                       # la página usa el nombre cuando está vacío
+        return v
+    datos = {"cols": cols, "rows": [[valor(f, c) for c in cols] for f in filas]}
+    textos = {f["sku"]: f["texto"] for f in filas if f.get("texto") and f.get("sku")}
+    for nombre, obj in (("stock.json", datos), ("textos.json", textos)):
+        ruta = os.path.join(carpeta, nombre)
+        with open(ruta + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+        os.replace(ruta + ".tmp", ruta)
+
+
 def contar_filas(path):
     try:
         with open(path, newline="", encoding="utf-8") as f:
@@ -357,10 +379,16 @@ def main():
     ap.add_argument("--salida", default="stock.csv")
     ap.add_argument("--extra", default="stock-extra.csv")
     ap.add_argument("--html", help="probar con un HTML guardado en vez de descargar")
+    ap.add_argument("--solo-json", action="store_true", help="solo regenerar stock.json y textos.json desde el CSV")
     ap.add_argument("--forzar", action="store_true", help="escribir aunque el total caiga mucho")
     ap.add_argument("--scryfall-completo", action="store_true",
                     help="volver a consultar todas las impresiones en Scryfall (si no, reusa el CSV anterior)")
     args = ap.parse_args()
+
+    if args.solo_json:
+        with open(args.salida, newline="", encoding="utf-8") as f:
+            escribir_json(list(csv.DictReader(f)), os.path.dirname(os.path.abspath(args.salida)))
+        return
 
     if args.html:
         with open(args.html, encoding="utf-8") as f:
@@ -395,6 +423,7 @@ def main():
     with open(tmp, "w", newline="", encoding="utf-8") as f:
         f.write(buf.getvalue())
     os.replace(tmp, args.salida)
+    escribir_json(filas + extra, os.path.dirname(os.path.abspath(args.salida)))
     print(f"Listo: {len(filas)} publicaciones de Scry + {len(extra)} extra → {args.salida}")
 
 

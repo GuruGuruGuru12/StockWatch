@@ -63,6 +63,34 @@
     return nonEmpty.slice(1).map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
   }
 
+  // Stock: primero stock.json (liviano y rápido de leer en el celular; lo genera la Action),
+  // si no existe, el CSV. Usa la caché normal del navegador (GitHub Pages la renueva cada 10 min).
+  async function leerStock() {
+    const url = CFG.stockUrl;
+    if (url === "stock.csv") {
+      try {
+        const r = await fetch("stock.json");
+        if (r.ok) {
+          const { cols, rows } = await r.json();
+          return rows.map((row) => { const o = {}; for (let i = 0; i < cols.length; i++) o[cols[i]] = row[i]; return o; });
+        }
+      } catch { /* sigue con el CSV */ }
+    }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    textosListos = Promise.resolve();   // el CSV ya trae el texto de reglas
+    return parseCSV(await res.text());
+  }
+  // Texto de reglas (en inglés): pesa casi la mitad del stock, así que se pide solo al
+  // buscar por texto o al abrir el detalle de una carta.
+  let textosListos = null;
+  function cargarTextos() {
+    if (!textosListos) textosListos = fetch("textos.json").then((r) => r.ok ? r.json() : {}).then((t) => {
+      for (const it of items) if (!it.texto && t[it.sku]) it.texto = t[it.sku];
+    }).catch(() => { textosListos = null; });
+    return textosListos;
+  }
+
   // minúsculas y sin tildes, para cabeceras y búsquedas
   function norm(s) {
     return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -475,8 +503,13 @@
         )
       )
     );
-    $("#detail").showModal();
+    if (!$("#detail").open) $("#detail").showModal();
+    detalleAbierto = it;
+    if (!it.texto && it.scryOk) cargarTextos().then(() => {
+      if (it.texto && detalleAbierto === it && $("#detail").open) openDetail(it);
+    });
   }
+  let detalleAbierto = null;
 
   function refresh() {
     homeHecha = false;  // el pedido cambió: actualiza los botones de la portada
@@ -900,6 +933,7 @@
       $("#adv-toggle").setAttribute("aria-expanded", String(open));
     });
     $("#adv").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 200); });
+    $("#a-texto").addEventListener("input", () => { if ($("#a-texto").value.trim()) cargarTextos().then(() => render()); });
     $("#adv").addEventListener("change", () => render());
     $("#adv-clear").addEventListener("click", () => {
       for (const x of $("#adv").querySelectorAll("input")) { if (x.type === "checkbox") x.checked = false; else x.value = ""; }
@@ -927,11 +961,7 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") openCart(false); });
 
     try {
-      const url = CFG.stockUrl.startsWith("data:") ? CFG.stockUrl
-        : CFG.stockUrl + (CFG.stockUrl.includes("?") ? "&" : "?") + "_=" + Date.now();
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      items = applyAjustes(parseCSV(await res.text()).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
+      items = applyAjustes((await leerStock()).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";
