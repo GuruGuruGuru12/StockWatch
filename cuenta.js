@@ -128,3 +128,15 @@
     if (n.matches('input[autocomplete="one-time-code"]')) cajasCodigo(n); else buscar(n);
   }))).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// Nombre de la tienda como logotipo: primera palabra destacada, el resto más liviano.
+window.pintarMarca = function (h1, nombre) {
+  if (!h1) return;
+  nombre = String(nombre || h1.textContent).trim();
+  const i = nombre.indexOf(" ");
+  const a = document.createElement("span"); a.className = "marca-1"; a.textContent = i < 0 ? nombre : nombre.slice(0, i);
+  h1.replaceChildren(a);
+  if (i >= 0) { const b = document.createElement("span"); b.className = "marca-2"; b.textContent = nombre.slice(i + 1); h1.append(b); }
+  h1.setAttribute("aria-label", nombre);
+};
+window.pintarMarca(document.getElementById("store-name"));

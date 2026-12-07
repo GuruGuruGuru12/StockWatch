@@ -876,7 +876,7 @@
   async function init() {
     await loadAjustes();
     document.title = `${CFG.nombre} · Catálogo`;
-    $("#store-name").textContent = CFG.nombre;
+    window.pintarMarca($("#store-name"), CFG.nombre);
     $("#store-tagline").textContent = CFG.lema;
     $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
     if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }

@@ -264,7 +264,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    if (CFG.nombre) $("#store-name").textContent = CFG.nombre;
+    if (CFG.nombre) window.pintarMarca($("#store-name"), CFG.nombre);
     if (!C || !C.activo) { $("#mc-msg").textContent = "Las cuentas todavía no están activadas en esta tienda."; $("#mc-app").hidden = false; return; }
     for (const b of document.querySelectorAll(".mc-tabs button")) b.addEventListener("click", () => mostrarTab(b.dataset.tab));
     $("#mc-des-form").addEventListener("submit", agregarDeseada);
