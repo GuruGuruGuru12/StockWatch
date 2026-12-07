@@ -28,10 +28,10 @@ from html.parser import HTMLParser
 
 BASE = "https://marketplace.scry.cl"
 POR_PAGINA = 50            # Scry pagina de 50 en 50: /<tienda>/pagina/50, /pagina/100...
-PAUSA_SEG = 4              # pausa entre páginas, para no cargar el sitio
+PAUSA_SEG = 1              # pausa entre páginas (una página a la vez), para no cargar el sitio
 MAX_PAGINAS = 400          # tope de seguridad (= 20.000 publicaciones)
 CAIDA_MAXIMA = 0.5         # si el total cae más de 50% vs. el CSV anterior, no se sobrescribe
-USER_AGENT = "catalogo-stock-sync/1.0 (lectura diaria de la tienda propia)"
+USER_AGENT = "catalogo-stock-sync/1.1 (lectura de la tienda propia cada 6 horas)"
 
 COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
             "foil", "precio", "cantidad", "imagen", "notas", "sku",
@@ -39,6 +39,8 @@ COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
             "img", "tipo", "colores", "rareza", "edicion_nombre",
             # Para la búsqueda avanzada:
             "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto", "nombre_en"]
+CAMPOS_SCRYFALL = ["img", "tipo", "colores", "rareza", "edicion_nombre", "cmc", "mana", "ci",
+                   "legal", "pt", "variante", "artista", "texto", "nombre_en"]
 
 # Formatos de la búsqueda avanzada: letra que se guarda en la columna "legal"
 FORMATOS = {"standard": "s", "pioneer": "p", "modern": "m", "legacy": "l", "vintage": "v",
@@ -166,11 +168,57 @@ def parsear(html):
     return filas, p.paginas, len(p.items)
 
 
-def descargar(url):
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT,
-                                               "Accept-Language": "es-CL,es"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode("utf-8", "replace")
+_conexiones = {}
+
+
+def descargar(url, intentos=3):
+    """GET con conexión reutilizada (keep-alive) y gzip: menos espera y menos datos."""
+    import gzip
+    import http.client
+    import urllib.parse
+    u = urllib.parse.urlsplit(url)
+    ruta = u.path + (f"?{u.query}" if u.query else "")
+    for n in range(intentos):
+        con = _conexiones.get(u.netloc)
+        if con is None:
+            con = _conexiones[u.netloc] = http.client.HTTPSConnection(u.netloc, timeout=30)
+        try:
+            con.request("GET", ruta, headers={"User-Agent": USER_AGENT, "Accept-Language": "es-CL,es",
+                                               "Accept-Encoding": "gzip", "Connection": "keep-alive"})
+            r = con.getresponse()
+            datos = r.read()
+            if r.status >= 500 or r.status == 429:
+                raise OSError(f"HTTP {r.status}")
+            if r.status != 200:
+                raise SystemExit(f"{url} respondió HTTP {r.status}: no se cambia nada.")
+            if r.getheader("Content-Encoding") == "gzip":
+                datos = gzip.decompress(datos)
+            return datos.decode("utf-8", "replace")
+        except (OSError, http.client.HTTPException) as e:
+            con.close()
+            _conexiones.pop(u.netloc, None)
+            if n == intentos - 1:
+                raise
+            espera = 5 * (n + 1)
+            print(f"  reintento en {espera}s ({e})", flush=True)
+            time.sleep(espera)
+
+
+def cache_scryfall(path):
+    """Datos de Scryfall que ya estaban en el stock.csv anterior, por (edición, número)."""
+    cache = {}
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("edicion") and r.get("numero") and r.get("nombre_en"):
+                    d = cache.setdefault((r["edicion"].lower(), r["numero"].lower()),
+                                         {k: r.get(k, "") for k in CAMPOS_SCRYFALL})
+                    # foil especial de la impresión (ej: Surge Foil), que Scry publica como "Foil"
+                    if r.get("acabado") not in ("", "Normal", "Foil", "Etched Foil"):
+                        d["foil_especial"] = r["acabado"]
+    except FileNotFoundError:
+        pass
+    return cache
 
 
 def leer_tienda(tienda):
@@ -178,7 +226,7 @@ def leer_tienda(tienda):
     offset = 0
     for n in range(MAX_PAGINAS):
         url = f"{BASE}/{tienda}" + (f"/pagina/{offset}" if offset else "")
-        print(f"Leyendo {url}")
+        print(f"Leyendo {url}", flush=True)
         html = descargar(url)
         nuevas, paginas, tarjetas = parsear(html)
         if n == 0 and tarjetas == 0:
@@ -197,7 +245,7 @@ def leer_tienda(tienda):
     return filas
 
 
-def completar_scryfall(filas):
+def completar_scryfall(filas, cache=None):
     """Agrega imagen, tipo, colores, rareza y nombre de la edición desde Scryfall.
     Si Scryfall falla, las filas quedan sin esos datos y la página los busca sola."""
     import json
@@ -205,8 +253,14 @@ def completar_scryfall(filas):
     for f in filas:
         if f.get("juego", "MTG") == "MTG" and f.get("edicion") and f.get("numero"):
             claves.setdefault((f["edicion"].lower(), f["numero"].lower()), None)
-    ids = list(claves)
-    print(f"Consultando Scryfall: {len(ids)} impresiones distintas")
+    cache = cache or {}
+    reusadas = 0
+    for k in claves:
+        if k in cache:
+            claves[k] = cache[k]
+            reusadas += 1
+    ids = [k for k, v in claves.items() if v is None]
+    print(f"Scryfall: {reusadas} impresiones reusadas del CSV anterior, {len(ids)} por consultar", flush=True)
     for i in range(0, len(ids), 75):
         lote = [{"set": s, "collector_number": n} for s, n in ids[i:i + 75]]
         req = urllib.request.Request(SCRYFALL, data=json.dumps({"identifiers": lote}).encode(),
@@ -292,6 +346,8 @@ def main():
     ap.add_argument("--extra", default="stock-extra.csv")
     ap.add_argument("--html", help="probar con un HTML guardado en vez de descargar")
     ap.add_argument("--forzar", action="store_true", help="escribir aunque el total caiga mucho")
+    ap.add_argument("--scryfall-completo", action="store_true",
+                    help="volver a consultar todas las impresiones en Scryfall (si no, reusa el CSV anterior)")
     args = ap.parse_args()
 
     if args.html:
@@ -311,7 +367,7 @@ def main():
                          "Parece una lectura incompleta: no se cambia stock.csv (usa --forzar si es real).")
 
     if not args.html:
-        completar_scryfall(filas)
+        completar_scryfall(filas, None if args.scryfall_completo else cache_scryfall(args.salida))
 
     extra = []
     if os.path.exists(args.extra):

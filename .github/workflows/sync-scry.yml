@@ -8,9 +8,15 @@ on:
     branches: [main]
     paths: [sync_scry.py, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
-  # Lectura diaria (Scry está al tanto mientras prepara su API):
+  # Cada 6 horas (Scry está al tanto mientras prepara su API):
+  # 00:17, 06:17, 12:17 y 18:17 en Chile. GitHub puede atrasar unos minutos los horarios.
   schedule:
-    - cron: "0 10 * * *"    # todos los días 07:00 en Chile (10:00 UTC)
+    - cron: "17 3,9,15,21 * * *"
+
+# Nunca dos lecturas a la vez: si una sigue corriendo, la siguiente espera.
+concurrency:
+  group: sync-scry
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -19,14 +25,16 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
+      - uses: actions/checkout@v5    # Python 3 ya viene instalado en ubuntu-latest
       - name: Leer tienda y generar stock.csv
         env:
           SCRY_TIENDA: ${{ vars.SCRY_TIENDA || 'juaco-s-mtg-shop' }}
-        run: python sync_scry.py --salida stock.csv --extra stock-extra.csv
+          # Scryfall completo una vez al día (06:17) y al correrlo a mano; el resto reusa lo ya guardado.
+          COMPLETO: ${{ github.event_name != 'schedule' }}
+        run: |
+          case "$(date -u +%H)" in 09|10) COMPLETO=true;; esac
+          if [ "$COMPLETO" = "true" ]; then EXTRA=--scryfall-completo; fi
+          python3 sync_scry.py --salida stock.csv --extra stock-extra.csv $EXTRA
       - name: Guardar cambios
         run: |
           if git diff --quiet -- stock.csv; then echo "Sin cambios"; exit 0; fi

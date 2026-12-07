@@ -3,12 +3,12 @@
 `sync_scry.py` lee las publicaciones de tu tienda en marketplace.scry.cl (carta, edición, número,
 idioma, condición, foil, precio y cantidad) y escribe `stock.csv` con el formato del catálogo.
 
-**Estado:** lectura diaria activada (Scry está al tanto mientras prepara su API). Tu tienda es
+**Estado:** lectura cada 6 horas activada (Scry está al tanto mientras prepara su API). Tu tienda es
 `juaco-s-mtg-shop` (~9.000 publicaciones, ~180 páginas: cada lectura toma unos 12 minutos).
 Cuando salga la API de Scry, conviene cambiar el script para usarla.
 
 ## Qué hace
-- Lee `marketplace.scry.cl/<tu-tienda>`, `/pagina/50`, `/pagina/100`… con 4 segundos de pausa entre páginas.
+- Lee `marketplace.scry.cl/<tu-tienda>`, `/pagina/50`, `/pagina/100`… una página a la vez, con 1 segundo de pausa, conexión reutilizada y gzip. Los datos de Scryfall se reusan del CSV anterior y se refrescan completos una vez al día.
 - Condiciones: NM→NM, EX→LP, VG→MP, G→HP. Foil Etched queda como foil con nota "Foil Etched".
 - `sku` = `SCRY-<id de publicación>`, para cruzar con otros portales más adelante.
 - Si agregas `stock-extra.csv` (mismas columnas), esas filas se suman al final (otros TCG, cartas fuera de Scry).
@@ -24,7 +24,7 @@ Cuando salga la API de Scry, conviene cambiar el script para usarla.
 2. En el repo: Settings > Secrets and variables > Actions > pestaña Variables > New variable:
    `SCRY_TIENDA` = `juaco-s-mtg-shop`.
 3. Actions > "Sincronizar stock desde Scry" > Run workflow, para probar.
-4. Desde ahí corre solo todos los días a las 07:00 de Chile (horario de verano). Para cambiar la hora,
+4. Desde ahí corre solo cada 6 horas: 00:17, 06:17, 12:17 y 18:17 de Chile (horario de verano). Para cambiar la hora,
    edita la línea `cron` en `.github/workflows/sync-scry.yml`. Para apagarlo, ponle `#` a `schedule` y `cron`.
 5. Publica el repo con GitHub Pages (o conecta Netlify/Cloudflare Pages) para que cada cambio
    de `stock.csv` se vea en la página. En `config.js` deja `stockUrl: "stock.csv"`.
