@@ -365,3 +365,8 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
 .pago-ico { font-size: 1.5rem; margin-bottom: 4px; }
 .pagos li.pronto { opacity: .7; border-style: dashed; }
 .pagos li em { position: absolute; top: 10px; right: 10px; font-style: normal; font-size: .7rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 2px 8px; }
+/* ♡ al lado del botón de agregar, sin tapar la carta */
+.card-acciones { display: flex; gap: 8px; align-items: stretch; }
+.card-acciones .deseo-btn:hover { background: var(--panel-2); }
+.card-acciones .add-btn { flex: 1; min-width: 0; }
+.card-acciones .deseo-btn { position: static; flex: none; width: 38px; height: auto; min-height: 36px; border-radius: 10px; }

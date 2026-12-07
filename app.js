@@ -418,7 +418,6 @@
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
     return el("article", { class: "card" + (it.cantidad ? "" : " soldout") },
-      corazon(it),
       el("button", { class: "card-img", type: "button", onclick: () => openDetail(it), "aria-label": "Ver " + it.nombre },
         imageFor(it)),
       el("div", { class: "card-body" },
@@ -428,10 +427,12 @@
           el("span", { class: "price" }, money(it.precio)),
           el("span", { class: "stock" }, it.cantidad ? `${it.cantidad} disp.` : "Agotada")
         ),
-        el("button", {
-          class: "add-btn", type: "button", disabled: left <= 0,
-          onclick: () => addToCart(it.sku),
-        }, left <= 0 ? (it.cantidad ? "Todo en tu pedido" : "Agotada") : inCart ? `Agregar otra (${inCart})` : "Agregar al pedido")
+        el("div", { class: "card-acciones" },
+          el("button", {
+            class: "add-btn", type: "button", disabled: left <= 0,
+            onclick: () => addToCart(it.sku),
+          }, left <= 0 ? (it.cantidad ? "Todo en tu pedido" : "Agotada") : inCart ? `Agregar otra (${inCart})` : "Agregar al pedido"),
+          corazon(it))
       )
     );
   }
