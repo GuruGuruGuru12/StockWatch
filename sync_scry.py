@@ -40,10 +40,11 @@ COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
 CONDICION = {"nm": "NM", "ex": "LP", "vg": "MP", "g": "HP", "p": "DMG"}
 
 # slug: <nombre>-<edicion>-<numero>-<idioma>-<condicion>[-f]
-# (The List usa números como "KTK-1": abzan-battle-priest-plst-KTK-1-en-nm)
+# (The List usa números como "KTK-1" o "2XM-52"; algunas traen el acabado: ...-es-nonfoil-nm)
 SLUG_RE = re.compile(
-    r"^(?P<nombre>.+)-(?P<set>[a-z0-9]{2,6})-(?P<num>(?:[A-Z][A-Z0-9]{1,4}-)?[A-Za-z0-9★]+)-"
-    r"(?P<lang>[a-z]{2,3})-(?P<cond>nm|ex|vg|g|p)(?P<foil>-f|-fe|-e)?$")
+    r"^(?P<nombre>.+)-(?P<set>[a-z0-9]{2,6})-(?P<num>(?:[A-Z0-9]*[A-Z][A-Z0-9]*-)?[A-Za-z0-9★]+)-"
+    r"(?P<lang>[a-z]{2,3})(?:-(?P<acabado>nonfoil|foil|etched|foil-etched))?"
+    r"-(?P<cond>nm|ex|vg|g|p)(?P<foil>-f|-fe|-e)?$")
 
 
 class TiendaParser(HTMLParser):
@@ -112,7 +113,8 @@ def a_fila(it):
         return None
     pid = re.search(r"publicacion=(\d+)", it["href"])
     acabado = it["acabado"].strip().lower()
-    foil = "si" if ("foil" in acabado or m.group("foil")) else "no"
+    slug_foil = m.group("foil") or (m.group("acabado") or "nonfoil") != "nonfoil"
+    foil = "si" if (("foil" in acabado and "non" not in acabado) or slug_foil) else "no"
     notas = "Foil Etched" if "etched" in acabado else ""
     return {
         "juego": "MTG",
