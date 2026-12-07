@@ -1,0 +1,75 @@
+/* Cliente mínimo de Supabase (sin librerías, para que la página siga liviana).
+ * Login con código temporal por correo: no hay contraseñas.
+ * Lo usan la tienda (Mi cuenta, pedidos) y el panel de administrador.
+ * La URL y la clave "anon" de config.js son públicas por diseño: la seguridad está en las
+ * políticas de la base de datos (supabase/setup.sql).
+ */
+(function () {
+  "use strict";
+  const SB = (window.TIENDA || {}).supabase || {};
+  const URL = (SB.url || "").replace(/\/$/, "");
+  const KEY = SB.anonKey || "";
+  const SES_KEY = "sesion-v1";
+
+  const activo = !!(URL && KEY);
+  let sesion = null;
+  try { sesion = JSON.parse(localStorage.getItem(SES_KEY) || "null"); } catch { sesion = null; }
+
+  function guardarSesion(s) {
+    sesion = s ? { access_token: s.access_token, refresh_token: s.refresh_token,
+      expira: Date.now() + (s.expires_in || 3600) * 1000, email: (s.user && s.user.email) || (sesion && sesion.email) || "",
+      id: (s.user && s.user.id) || (sesion && sesion.id) || "" } : null;
+    if (sesion) localStorage.setItem(SES_KEY, JSON.stringify(sesion)); else localStorage.removeItem(SES_KEY);
+  }
+
+  async function llamar(path, { method = "GET", body, auth = true, headers = {} } = {}) {
+    const h = { apikey: KEY, "Content-Type": "application/json", ...headers };
+    if (auth && sesion) h.Authorization = `Bearer ${await token()}`;
+    const res = await fetch(URL + path, { method, headers: h, body: body == null ? undefined : JSON.stringify(body) });
+    const txt = await res.text();
+    let data = null;
+    try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
+    if (!res.ok) {
+      const msg = (data && (data.msg || data.message || data.error_description || data.error)) || `Error ${res.status}`;
+      throw Object.assign(new Error(msg), { status: res.status, data });
+    }
+    return data;
+  }
+
+  // Renueva el acceso cuando está por vencer (la sesión dura mientras se use al menos cada pocas semanas).
+  async function token() {
+    if (!sesion) return KEY;
+    if (Date.now() > sesion.expira - 60000) {
+      try {
+        const s = await llamar("/auth/v1/token?grant_type=refresh_token", { method: "POST", auth: false, body: { refresh_token: sesion.refresh_token } });
+        guardarSesion(s);
+      } catch (e) { guardarSesion(null); throw e; }
+    }
+    return sesion.access_token;
+  }
+
+  window.Cuenta = {
+    activo,
+    get sesion() { return sesion; },
+    // 1) Pide el código: Supabase envía un correo con 6 dígitos (crea la cuenta si no existe).
+    pedirCodigo: (email) => llamar("/auth/v1/otp", { method: "POST", auth: false, body: { email: email.trim().toLowerCase(), create_user: true } }),
+    // 2) Verifica el código y deja la sesión iniciada en este dispositivo.
+    async verificar(email, codigo) {
+      const s = await llamar("/auth/v1/verify", { method: "POST", auth: false,
+        body: { type: "email", email: email.trim().toLowerCase(), token: String(codigo).replace(/\D/g, "") } });
+      guardarSesion(s);
+      return s;
+    },
+    async salir() {
+      try { if (sesion) await llamar("/auth/v1/logout", { method: "POST" }); } catch { /* igual se cierra aquí */ }
+      guardarSesion(null);
+    },
+    // Acceso a tablas (PostgREST)
+    rest: (path, opts = {}) => llamar("/rest/v1/" + path, opts),
+    async perfil() {
+      if (!sesion) return null;
+      const r = await llamar(`/rest/v1/perfiles?id=eq.${sesion.id}&select=*`);
+      return r && r[0] || null;
+    },
+  };
+})();

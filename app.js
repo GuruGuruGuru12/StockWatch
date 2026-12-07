@@ -688,6 +688,107 @@
     const msg = orderText();
     const phone = String(CFG.whatsapp).replace(/\D/g, "");
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+    guardarPedido();  // con cuenta iniciada, el pedido queda en "Mis pedidos" (y en el panel)
+  }
+
+  // ------------------------------------------------------------ Mi cuenta
+  const C = window.Cuenta;
+  function guardarPedido() {
+    if (!C || !C.activo || !C.sesion) return;
+    const lines = cartLines();
+    C.rest("pedidos", { method: "POST", headers: { Prefer: "return=minimal" }, body: {
+      items: lines.map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it), cantidad: qty, precio: it.precio })),
+      total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
+      nombre: $("#buyer-name").value.trim(), comuna: $("#buyer-ship").value.trim(),
+    } }).catch((e) => console.warn("No se pudo guardar el pedido en tu cuenta:", e));
+  }
+
+  const ESTADO = { pendiente: "Pendiente", confirmado: "Confirmado", pagado: "Pagado", enviado: "Enviado", entregado: "Entregado", cancelado: "Cancelado" };
+  let correoLogin = "";
+  function abrirCuenta() {
+    pintarCuenta();
+    $("#cuenta").showModal();
+  }
+  async function pintarCuenta() {
+    const box = $("#cuenta-body");
+    const msg = el("p", { class: "cuenta-msg", role: "status" });
+    if (!C.sesion) {
+      if (!correoLogin) {
+        const input = el("input", { type: "email", required: true, autocomplete: "email", placeholder: "tu@correo.cl" });
+        box.replaceChildren(
+          el("h2", {}, "Entrar o crear cuenta"),
+          el("p", { class: "muted" }, "Te enviamos un código de 6 dígitos a tu correo. Sin contraseñas."),
+          el("form", { class: "cuenta-form", onsubmit: async (e) => {
+            e.preventDefault(); msg.textContent = "Enviando código…";
+            try { await C.pedirCodigo(input.value); correoLogin = input.value.trim(); pintarCuenta(); }
+            catch (err) { msg.textContent = err.status === 429 ? "Espera un minuto antes de pedir otro código." : "No pudimos enviar el código. Revisa el correo e intenta de nuevo."; }
+          } }, el("label", {}, "Correo", input), el("button", { class: "add-btn", type: "submit" }, "Enviarme el código")),
+          msg);
+      } else {
+        const input = el("input", { inputmode: "numeric", autocomplete: "one-time-code", maxlength: "10", required: true, placeholder: "123456" });
+        box.replaceChildren(
+          el("h2", {}, "Revisa tu correo"),
+          el("p", { class: "muted" }, `Enviamos un código a ${correoLogin}. Si no llega, revisa spam.`),
+          el("form", { class: "cuenta-form", onsubmit: async (e) => {
+            e.preventDefault(); msg.textContent = "Verificando…";
+            try { await C.verificar(correoLogin, input.value); correoLogin = ""; await pintarCuenta(); prellenar(); }
+            catch { msg.textContent = "Código incorrecto o vencido. Revisa o pide uno nuevo."; }
+          } }, el("label", {}, "Código", input), el("button", { class: "add-btn", type: "submit" }, "Entrar")),
+          el("button", { type: "button", class: "link-btn", onclick: () => { correoLogin = ""; pintarCuenta(); } }, "Usar otro correo o pedir otro código"),
+          msg);
+      }
+      return;
+    }
+    box.replaceChildren(el("p", { class: "muted" }, "Cargando tu cuenta…"));
+    let p, pedidos;
+    try { [p, pedidos] = await Promise.all([C.perfil(), C.rest("pedidos?select=*&order=creado.desc&limit=30")]); }
+    catch { box.replaceChildren(el("p", {}, "Tu sesión venció."), el("button", { class: "add-btn", type: "button", onclick: async () => { await C.salir(); pintarCuenta(); } }, "Entrar de nuevo")); return; }
+    p = p || {};
+    const campo = (k, label, attrs = {}) => el("label", {}, label, el("input", { name: k, value: p[k] || "", ...attrs }));
+    const form = el("form", { class: "cuenta-form cuenta-grid", onsubmit: async (e) => {
+      e.preventDefault(); msg.textContent = "Guardando…";
+      const d = Object.fromEntries(new FormData(form).entries());
+      try { await C.rest(`perfiles?id=eq.${C.sesion.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: d }); msg.textContent = "Datos guardados."; Object.assign(perfilCache, d); prellenar(); }
+      catch { msg.textContent = "No se pudieron guardar tus datos."; }
+    } },
+      campo("nombre", "Nombre", { autocomplete: "name" }), campo("telefono", "Teléfono", { autocomplete: "tel", inputmode: "tel" }),
+      campo("comuna", "Comuna", { autocomplete: "address-level2" }), campo("direccion", "Dirección de envío", { autocomplete: "street-address" }),
+      el("button", { class: "add-btn", type: "submit" }, "Guardar mis datos"));
+    perfilCache = p;
+    box.replaceChildren(
+      el("h2", {}, "Mi cuenta"),
+      el("p", { class: "muted" }, C.sesion.email, p.rol === "admin" ? [" · ", el("a", { href: "admin.html" }, "Ir al panel")] : null),
+      form, msg,
+      el("h3", {}, "Mis pedidos"),
+      pedidos && pedidos.length ? el("ul", { class: "mis-pedidos" }, pedidos.map((x) => el("li", {},
+        el("div", {}, el("b", {}, `Pedido #${x.id}`), " · ", new Date(x.creado).toLocaleDateString("es-CL"),
+          el("span", { class: "estado estado-" + x.estado }, ESTADO[x.estado] || x.estado)),
+        el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre}`).join(", ")),
+        el("div", {}, "Total: ", CLP.format(x.total))
+      ))) : el("p", { class: "muted" }, "Aún no tienes pedidos. Los que envíes por WhatsApp con tu cuenta iniciada aparecen aquí."),
+      el("button", { type: "button", class: "link-btn", onclick: async () => { await C.salir(); pintarCuenta(); botonCuenta(); } }, "Cerrar sesión"));
+    botonCuenta();
+  }
+  let perfilCache = null;
+  function prellenar() {
+    const p = perfilCache;
+    if (!p) return;
+    if (!$("#buyer-name").value && p.nombre) $("#buyer-name").value = p.nombre;
+    const envio = [p.direccion, p.comuna].filter(Boolean).join(", ");
+    if (!$("#buyer-ship").value && envio) $("#buyer-ship").value = envio;
+  }
+  function botonCuenta() {
+    const b = $("#cuenta-btn");
+    if (!b) return;
+    b.hidden = !(C && C.activo);
+    b.textContent = C && C.sesion ? "Mi cuenta" : "Entrar";
+  }
+  async function initCuenta() {
+    if (!C || !C.activo) return;
+    botonCuenta();
+    $("#cuenta-btn").addEventListener("click", abrirCuenta);
+    $("#cuenta").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#cuenta").close(); });
+    if (C.sesion) { try { perfilCache = await C.perfil(); prellenar(); } catch { /* sesión vencida: se pedirá al abrir */ } }
   }
 
   function openCart(open) {
@@ -701,11 +802,19 @@
   // ajustes.json lo escribe el panel de administrador. Nunca lo toca la sincronización con Scry.
   let AJ = { precios: {}, cambios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} };
   async function loadAjustes() {
-    if (!CFG.ajustesUrl) return;
-    try {
-      const res = await fetch(CFG.ajustesUrl + "?_=" + Date.now(), { cache: "no-store" });
-      if (res.ok) AJ = Object.assign(AJ, await res.json());
-    } catch (e) { console.warn("Sin ajustes.json:", e); }
+    let ok = false;
+    if (window.Cuenta && window.Cuenta.activo) {  // con Supabase configurado, los ajustes viven ahí
+      try {
+        const r = await window.Cuenta.rest("ajustes?id=eq.1&select=data", { auth: false });
+        if (r && r[0] && r[0].data && Object.keys(r[0].data).length) { AJ = Object.assign(AJ, r[0].data); ok = !vacio(r[0].data); }
+      } catch (e) { console.warn("No se pudieron leer los ajustes de Supabase:", e); }
+    }
+    if (!ok && CFG.ajustesUrl) {
+      try {
+        const res = await fetch(CFG.ajustesUrl + "?_=" + Date.now(), { cache: "no-store" });
+        if (res.ok) AJ = Object.assign(AJ, await res.json());
+      } catch (e) { console.warn("Sin ajustes.json:", e); }
+    }
     const t = AJ.tienda || {};
     for (const k of ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD"]) if (t[k] != null && t[k] !== "") CFG[k] = t[k];
   }
@@ -720,6 +829,11 @@
         (c.nombre != null && !out.edicion)) for (const k of CAMPOS_SCRYFALL) out[k] = "";
     if (c.acabado != null) out.foil = c.acabado === "Normal" ? "no" : "si";
     return out;
+  }
+
+  function vacio(d) {
+    return !d || ["precios", "cambios", "tienda"].every((k) => !d[k] || !Object.keys(d[k]).length) &&
+      ["destacadas", "ocultas", "extra"].every((k) => !d[k] || !d[k].length);
   }
 
   function applyAjustes(list) {
@@ -796,6 +910,7 @@
       return;
     }
     reconcileCart();
+    initCuenta();
     buildFilterOptions();
     render();
     renderCart();

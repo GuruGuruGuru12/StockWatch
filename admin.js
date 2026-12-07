@@ -35,6 +35,12 @@
   let AJ = null;           // ajustes en edición
   let original = "";       // para saber si hay cambios sin guardar
   let stock = [];
+  const C = window.Cuenta;
+  const SUPA = !!(C && C.activo);   // con Supabase: login por código al correo; sin él: token de GitHub
+  let version = null;              // "actualizado" de la fila de ajustes en Supabase
+  const VACIO = { precios: {}, cambios: {}, destacadas: [], ocultas: [], extra: [], tienda: {} };
+  const esVacio = (d) => ["precios", "cambios", "tienda"].every((k) => !d[k] || !Object.keys(d[k]).length) &&
+    ["destacadas", "ocultas", "extra"].every((k) => !d[k] || !d[k].length);
 
   // ------------------------------------------------------------ GitHub
   async function gh(path, opts = {}) {
@@ -54,6 +60,16 @@
   const b64decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
 
   async function cargarAjustes() {
+    if (SUPA) {
+      const r = await C.rest("ajustes?id=eq.1&select=data,actualizado");
+      version = r[0] ? r[0].actualizado : null;
+      AJ = Object.assign({}, VACIO, (r[0] && r[0].data) || {});
+      if (esVacio(AJ)) {  // primera vez: parte desde el ajustes.json que ya estaba publicado
+        try { const j = await (await fetch("ajustes.json?_=" + Date.now(), { cache: "no-store" })).json(); AJ = Object.assign({}, VACIO, j); } catch { /* sin archivo */ }
+      }
+      original = JSON.stringify(AJ);
+      return;
+    }
     try {
       const f = await gh(`/contents/${RUTA}?ref=main&_=${Date.now()}`);
       sha = f.sha;
@@ -72,6 +88,24 @@
     btn.disabled = true;
     $("#save-msg").textContent = "Guardando…";
     leerTienda();
+    if (SUPA) {
+      try {
+        const ahora = new Date().toISOString();
+        const filtro = version ? `&actualizado=eq.${encodeURIComponent(version)}` : "";
+        const r = await C.rest(`ajustes?id=eq.1${filtro}`, { method: "PATCH", headers: { Prefer: "return=representation" },
+          body: { data: AJ, actualizado: ahora, actualizado_por: C.sesion.email } });
+        if (!r || !r.length) throw Object.assign(new Error("conflicto"), { status: 409 });
+        version = r[0].actualizado;
+        original = JSON.stringify(AJ);
+        $("#save-msg").textContent = "Guardado. La tienda ya muestra los cambios al recargar.";
+      } catch (e) {
+        $("#save-msg").textContent = e.status === 409
+          ? "Otro administrador guardó cambios mientras editabas. Recarga el panel y vuelve a hacer el cambio."
+          : `No se pudo guardar (${e.message}).`;
+      }
+      marcarCambios();
+      return;
+    }
     try {
       const body = { message: "Ajustes de la tienda desde el panel", content: b64encode(JSON.stringify(AJ, null, 2) + "\n"), branch: "main" };
       if (sha) body.sha = sha;
@@ -104,10 +138,46 @@
       return;
     }
     (recordar ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
+    await mostrarPanel();
+  }
+
+  // ---------- Login por código al correo (Supabase)
+  let correo = "";
+  async function pedirCodigo() {
+    correo = $("#email").value.trim();
+    if (!correo) return;
+    $("#login-msg").textContent = "Enviando código…";
+    try {
+      await C.pedirCodigo(correo);
+      $("#paso-correo").hidden = true; $("#paso-codigo").hidden = false;
+      $("#login-msg").textContent = `Enviamos un código a ${correo}.`;
+      $("#codigo").focus();
+    } catch (e) { $("#login-msg").textContent = e.status === 429 ? "Espera un minuto antes de pedir otro código." : "No se pudo enviar el código."; }
+  }
+  async function verificarCodigo() {
+    $("#login-msg").textContent = "Verificando…";
+    try { await C.verificar(correo, $("#codigo").value); }
+    catch { $("#login-msg").textContent = "Código incorrecto o vencido."; return; }
+    await entrarSupa();
+  }
+  async function entrarSupa() {
+    let p;
+    try { p = await C.perfil(); } catch { await C.salir(); $("#login-msg").textContent = "Tu sesión venció. Entra de nuevo."; return; }
+    if (!p || p.rol !== "admin") {
+      $("#login-msg").textContent = "Tu cuenta existe, pero no es administradora. Pide a un administrador que te dé acceso en la pestaña Usuarios.";
+      await C.salir();
+      $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true;
+      return;
+    }
+    await cargarAjustes();
+    mostrarPanel();
+  }
+  async function mostrarPanel() {
     $("#login").hidden = true;
     $("#panel").hidden = false;
     $("#logout").hidden = false;
     $("#login-msg").textContent = "";
+    for (const b of document.querySelectorAll("[data-solo-supa]")) b.hidden = !SUPA;
     await cargarStock();
     llenarTienda();
     renderFilas();
@@ -115,10 +185,52 @@
     marcarCambios();
   }
 
+  // ---------- Pedidos y usuarios (solo con Supabase)
+  const ESTADOS = ["pendiente", "confirmado", "pagado", "enviado", "entregado", "cancelado"];
+  async function renderPedidos() {
+    const filtro = $("#p-estado").value;
+    $("#p-status").textContent = "Cargando…";
+    try {
+      const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${filtro ? "&estado=eq." + filtro : ""}`);
+      const perfiles = await C.rest("perfiles?select=id,email,nombre,telefono,comuna,direccion");
+      const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
+      $("#p-status").textContent = `${pedidos.length} pedidos${pedidos.length === 200 ? " (los 200 más recientes)" : ""}`;
+      $("#pedidos").replaceChildren(...pedidos.map((x) => {
+        const u = porId[x.usuario] || {};
+        return el("li", { class: "adm-pedido" },
+          el("div", { class: "adm-pedido-head" }, el("b", {}, `#${x.id}`), ` · ${new Date(x.creado).toLocaleString("es-CL")} · `,
+            el("b", {}, CLP.format(x.total)),
+            el("select", { "aria-label": "Estado", onchange: async (e) => {
+              try { await C.rest(`pedidos?id=eq.${x.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { estado: e.target.value } }); }
+              catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
+            } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
+          el("div", {}, [x.nombre || u.nombre, u.email, u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+          el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")));
+      }));
+    } catch (e) { $("#p-status").textContent = "No se pudieron cargar los pedidos."; }
+  }
+  async function renderUsuarios() {
+    $("#u-status").textContent = "Cargando…";
+    try {
+      const us = await C.rest("perfiles?select=*&order=creado.desc");
+      const q = norm($("#u-q").value);
+      const lista = us.filter((u) => !q || norm(`${u.email} ${u.nombre}`).includes(q));
+      $("#u-status").textContent = `${us.length} cuentas (${us.filter((u) => u.rol === "admin").length} administradores)`;
+      $("#usuarios").replaceChildren(...lista.slice(0, 200).map((u) => el("li", {},
+        el("span", {}, el("b", {}, u.email), u.nombre ? ` · ${u.nombre}` : "", ` · desde ${new Date(u.creado).toLocaleDateString("es-CL")}`),
+        u.id === C.sesion.id ? el("span", { class: "adm-note" }, "Tú (administrador)")
+          : el("select", { "aria-label": "Rol", onchange: async (e) => {
+            try { await C.rest(`perfiles?id=eq.${u.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { rol: e.target.value } }); renderUsuarios(); }
+            catch { e.target.value = u.rol; $("#u-status").textContent = "No se pudo cambiar el rol."; }
+          } }, el("option", { value: "cliente", selected: u.rol === "cliente" }, "Cliente"), el("option", { value: "admin", selected: u.rol === "admin" }, "Administrador"))
+      )));
+    } catch { $("#u-status").textContent = "No se pudieron cargar las cuentas."; }
+  }
+
   function salir() {
     if (hayCambios() && !confirmarSalida()) return;
     sessionStorage.removeItem(TOKEN_KEY); localStorage.removeItem(TOKEN_KEY);
-    location.reload();
+    if (SUPA) C.salir().finally(() => location.reload()); else location.reload();
   }
   // Sin diálogos del navegador: un segundo clic confirma.
   let avisoSalida = 0;
@@ -304,6 +416,14 @@
   // ------------------------------------------------------------ Inicio
   document.addEventListener("DOMContentLoaded", () => {
     if (CFG.nombre) $("#store-name").textContent = CFG.nombre;
+    $("#login-supa").hidden = !SUPA; $("#login-token").hidden = SUPA;
+    $("#enviar-codigo").addEventListener("click", pedirCodigo);
+    $("#email").addEventListener("keydown", (e) => { if (e.key === "Enter") pedirCodigo(); });
+    $("#verificar").addEventListener("click", verificarCodigo);
+    $("#codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") verificarCodigo(); });
+    $("#otro-correo").addEventListener("click", () => { $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true; $("#login-msg").textContent = ""; });
+    $("#p-estado").addEventListener("change", renderPedidos);
+    $("#u-q").addEventListener("input", () => renderUsuarios());
     $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
     $("#token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#entrar").click(); });
     $("#logout").addEventListener("click", salir);
@@ -319,8 +439,11 @@
     for (const b of document.querySelectorAll(".adm-bar .tabs button")) b.addEventListener("click", () => {
       for (const x of document.querySelectorAll(".adm-bar .tabs button")) x.classList.toggle("active", x === b);
       for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== b.dataset.tab;
+      if (b.dataset.tab === "pedidos") renderPedidos();
+      if (b.dataset.tab === "usuarios") renderUsuarios();
     });
     window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
+    if (SUPA) { if (C.sesion) entrarSupa(); return; }
     const guardado = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
     if (guardado) entrar(guardado, !!localStorage.getItem(TOKEN_KEY));
   });

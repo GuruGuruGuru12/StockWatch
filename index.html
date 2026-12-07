@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -27,6 +27,7 @@
         </div>
       </div>
       <nav id="socials" class="socials" aria-label="Redes sociales"></nav>
+      <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Entrar</button>
       <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido">
         Pedido <span id="cart-count" class="badge">0</span>
       </button>
@@ -218,7 +219,13 @@
     Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
   </footer>
 
-  <script src="config.js?v=6"></script>
-  <script src="app.js?v=7"></script>
+  <dialog id="cuenta" class="detail cuenta">
+    <button class="close" type="button" data-close aria-label="Cerrar">×</button>
+    <div id="cuenta-body"></div>
+  </dialog>
+
+  <script src="config.js?v=8"></script>
+  <script src="cuenta.js?v=1"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

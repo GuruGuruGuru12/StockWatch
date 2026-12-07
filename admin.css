@@ -34,3 +34,8 @@
 .adm-dialog input, .adm-dialog select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; width: 100%; }
 .adm-dialog-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .adm-spacer { flex: 1; }
+.adm-pedido { display: grid !important; gap: 4px; }
+.adm-pedido-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.adm-pedido select, .adm-list select { margin-left: auto; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
+.adm-pedido small { color: var(--muted); }
+#paso-codigo .adm-secondary { margin-left: 8px; }

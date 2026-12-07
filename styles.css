@@ -263,3 +263,23 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 .row-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 190px); gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
 .row-grid > * { scroll-snap-align: start; }
 .link-btn { background: none; border: 0; color: var(--muted); font-size: .85rem; font-weight: 500; text-decoration: underline; padding: 0; }
+
+/* Mi cuenta */
+.cuenta-btn { background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 999px; padding: 9px 16px; font-weight: 600; margin-left: auto; }
+.cuenta-btn[hidden] { display: none; }
+.top-inner .cuenta-btn + .cart-btn { margin-left: 0; }
+.cuenta { max-width: 560px; position: relative; }
+.cuenta h3 { color: var(--accent); margin: 22px 0 8px; font-size: 1rem; }
+.cuenta-form { display: grid; gap: 12px; margin: 14px 0 6px; }
+.cuenta-grid { grid-template-columns: 1fr 1fr; }
+.cuenta-grid button { grid-column: 1 / -1; }
+.cuenta-form label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); }
+.cuenta-form input { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; width: 100%; }
+.cuenta-msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; }
+.mis-pedidos { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.mis-pedidos li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; font-size: .9rem; }
+.mis-pedidos small { color: var(--muted); }
+.estado { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: .78rem; background: var(--panel); border: 1px solid var(--line); }
+.estado-pagado, .estado-enviado, .estado-entregado { border-color: #3c9a5f; color: #8fdcab; }
+.estado-cancelado { border-color: #d9503f; color: #f0a59b; }
+@media (max-width: 640px) { .cuenta-grid { grid-template-columns: 1fr; } }

@@ -22,6 +22,14 @@ window.TIENDA = {
   // Repositorio donde el panel de administrador guarda los ajustes.
   repo: "GuruGuruGuru12/StockWatch",
 
+  // Cuentas con código por correo (clientes y administradores). Ver LEEME-cuentas.md.
+  // Ambos datos están en Supabase > Project Settings > API. La clave "anon" es pública por diseño.
+  // Mientras estén vacíos, el panel usa el token de GitHub y la tienda no muestra "Entrar".
+  supabase: {
+    url: "",      // ej: "https://abcdefgh.supabase.co"
+    anonKey: "",  // ej: "eyJhbGciOi..."
+  },
+
   // Texto que se agrega al final de cada pedido de WhatsApp.
   notaPedido: "Pago por transferencia. Envío por Starken/Chilexpress o retiro a coordinar.",
 

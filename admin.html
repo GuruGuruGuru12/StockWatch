@@ -28,13 +28,25 @@
     <!-- Login -->
     <section id="login" class="adm-card">
       <h2>Entrar</h2>
+      <div id="login-supa" hidden>
+        <p>Te enviamos un código de 6 dígitos a tu correo. Solo entran las cuentas marcadas como administrador.</p>
+        <div id="paso-correo">
+          <label>Correo <input id="email" type="email" autocomplete="email" placeholder="tu@correo.cl"></label>
+          <button id="enviar-codigo" class="adm-primary" type="button">Enviarme el código</button>
+        </div>
+        <div id="paso-codigo" hidden>
+          <label>Código <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+          <button id="verificar" class="adm-primary" type="button">Entrar</button>
+          <button id="otro-correo" class="adm-secondary" type="button">Usar otro correo o pedir otro código</button>
+        </div>
+      </div>
+      <div id="login-token">
       <p>El panel guarda los cambios en tu repositorio de GitHub. Para entrar pega un <b>token de GitHub</b>
         con permiso de escritura sobre el repositorio de la tienda. Nadie sin ese token puede cambiar nada.</p>
       <label>Token de GitHub
         <input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
       <label class="adm-check"><input id="recordar" type="checkbox"> Recordar en este dispositivo</label>
       <button id="entrar" class="adm-primary" type="button">Entrar</button>
-      <p id="login-msg" class="adm-msg"></p>
       <details>
         <summary>¿Cómo creo el token?</summary>
         <ol>
@@ -46,6 +58,8 @@
           <li>Genera el token, cópialo y pégalo aquí. GitHub no lo vuelve a mostrar: guárdalo en un lugar seguro.</li>
         </ol>
       </details>
+      </div>
+      <p id="login-msg" class="adm-msg"></p>
     </section>
 
     <!-- Panel -->
@@ -55,6 +69,8 @@
           <button type="button" data-tab="cartas" class="active">Cartas</button>
           <button type="button" data-tab="agregar">Agregar carta</button>
           <button type="button" data-tab="tienda">Tienda</button>
+          <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos</button>
+          <button type="button" data-tab="usuarios" data-solo-supa hidden>Usuarios</button>
         </nav>
         <div class="adm-save">
           <span id="pendientes" class="adm-msg"></span>
@@ -107,6 +123,26 @@
         <ul id="extras" class="adm-list"></ul>
       </div>
 
+      <div data-panel="pedidos" hidden>
+        <div class="filters">
+          <select id="p-estado" aria-label="Estado">
+            <option value="">Todos los estados</option><option value="pendiente">Pendientes</option>
+            <option value="confirmado">Confirmados</option><option value="pagado">Pagados</option>
+            <option value="enviado">Enviados</option><option value="entregado">Entregados</option><option value="cancelado">Cancelados</option>
+          </select>
+        </div>
+        <p id="p-status" class="status"></p>
+        <ul id="pedidos" class="adm-list"></ul>
+        <p class="adm-note">Aquí aparecen los pedidos que clientes con cuenta envían por WhatsApp. Cambiar el estado no toca el stock de Scry.</p>
+      </div>
+
+      <div data-panel="usuarios" hidden>
+        <div class="filters"><input id="u-q" type="search" placeholder="Buscar por correo o nombre…" autocomplete="off"></div>
+        <p id="u-status" class="status"></p>
+        <ul id="usuarios" class="adm-list"></ul>
+        <p class="adm-note">Toda cuenta nueva es cliente. Solo quien marques como administrador puede entrar a este panel.</p>
+      </div>
+
       <div data-panel="tienda" hidden>
         <form id="form-tienda" class="adm-card adm-grid">
           <h2 class="adm-wide">Textos y datos de la tienda</h2>
@@ -145,7 +181,8 @@
     </form>
   </dialog>
 
-  <script src="config.js?v=6"></script>
-  <script src="admin.js?v=2"></script>
+  <script src="config.js?v=8"></script>
+  <script src="cuenta.js?v=1"></script>
+  <script src="admin.js?v=3"></script>
 </body>
 </html>
