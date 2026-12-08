@@ -49,3 +49,44 @@
 .adm-warn { color: #f0c27b; }
 #form-tienda textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; resize: vertical; }
 .adm-alerta { margin: 2px 0 0; padding: 6px 10px; border-radius: 8px; background: #5a2a22; color: #ffd9cc; font-size: .85rem; }
+
+/* Dashboard */
+.dash-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.dash-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dash-kpi-l { color: var(--muted); font-size: .82rem; }
+.dash-kpi-v { font-size: 1.45rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dash-kpi-n { color: var(--muted); font-size: .78rem; }
+.dash-kpi-v.dash-chico { font-size: 1rem; }
+.dash-card { background: rgba(23,48,45,.9); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
+.dash-card h2, .dash-h { font-size: 1rem; margin: 0 0 10px; }
+.dash-h { margin-top: 10px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 14px; }
+.dash-serie { position: relative; }
+.dash-svg { width: 100%; height: auto; display: block; }
+.dash-bar { fill: var(--accent); }
+.dash-hit { fill: transparent; cursor: pointer; }
+.dash-hit:hover { fill: rgba(243,234,216,.06); }
+.dash-grid-l { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.dash-base { stroke: var(--muted); stroke-width: 1; }
+.dash-ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dash-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--panel-2, #17302d); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.dash-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) auto; gap: 8px 10px; align-items: center; font-size: .86rem; grid-auto-flow: row dense; }
+.dash-bar-l { grid-column: 1; }
+.dash-bar-t { grid-column: 2; }
+.dash-bar-v { grid-column: 3; }
+.dash-bars li { display: contents; }
+.dash-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-bar-t { height: 10px; }
+.dash-bar-f { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.dash-bar-v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 560px) {
+  .dash-kpis { grid-template-columns: 1fr 1fr; }
+  .dash-kpi-v { font-size: 1.15rem; }
+  .dash-bars { grid-template-columns: minmax(0, 1fr) auto; }
+  .dash-bar-v { grid-column: 2; }
+  .dash-bar-t { grid-column: 1 / -1; margin-top: -4px; }
+}
+/* En el celular la tienda esconde sus filtros; los del panel siempre se ven */
+#panel .filters:not(.abiertos) select { display: block; order: 0; }
+.adm-bar .tabs { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.adm-bar { min-width: 0; }

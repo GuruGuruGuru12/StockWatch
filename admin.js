@@ -183,6 +183,7 @@
     renderFilas();
     renderExtras();
     marcarCambios();
+    if (SUPA) document.querySelector('.adm-bar .tabs [data-tab="dashboard"]').click();
   }
 
   // ---------- Pedidos y usuarios (solo con Supabase)
@@ -276,6 +277,157 @@
         el("span", {}, el("b", {}, n), ` · ${c} ${c === 1 ? "cliente" : "clientes"}`),
         el("span", { class: "adm-note" }, enStock.has(norm(n)) ? "En stock" : "Sin stock"))));
     } catch { $("#d-status").textContent = "No se pudieron cargar (¿se corrió supabase/02-mi-cuenta.sql?)."; }
+  }
+
+  // ---------- Dashboard (solo con Supabase). Los números los calcula la base de datos
+  // (función metricas_tienda, que rechaza a quien no sea administrador).
+  const NUM = new Intl.NumberFormat("es-CL");
+  const SVG = "http://www.w3.org/2000/svg";
+  const svg = (tag, attrs = {}, ...kids) => {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    for (const kid of kids) n.append(kid);
+    return n;
+  };
+  function variacion(act, ant) {
+    if (ant == null) return null;
+    if (!ant) return act ? "nuevo vs. período anterior" : "igual que el período anterior";
+    const pct = Math.round(((act - ant) / ant) * 100);
+    return `${pct > 0 ? "▲ +" : pct < 0 ? "▼ " : ""}${pct}% vs. período anterior`;
+  }
+  function tile(etiqueta, valor, nota) {
+    return el("div", { class: "dash-kpi" }, el("span", { class: "dash-kpi-l" }, etiqueta),
+      el("b", { class: "dash-kpi-v" }, valor), nota ? el("span", { class: "dash-kpi-n" }, nota) : null);
+  }
+  // Lista con barra horizontal (una sola serie: un solo color, el valor escrito al lado).
+  function barras(filas, vacio) {
+    if (!filas.length) return el("p", { class: "adm-note" }, vacio);
+    const max = Math.max(...filas.map((f) => f.v), 1);
+    return el("ul", { class: "dash-bars" }, filas.map((f) => el("li", {},
+      el("span", { class: "dash-bar-l", title: f.titulo || f.l }, f.l),
+      el("span", { class: "dash-bar-v" }, f.txt),
+      el("span", { class: "dash-bar-t" }, el("span", { class: "dash-bar-f", style: `width:${Math.max(2, (f.v / max) * 100)}%` })))));
+  }
+  // Rellena los días (o meses) sin pedidos para que el gráfico no mienta sobre el tiempo.
+  function completarSerie(m) {
+    const porDia = new Map(m.serie.map((x) => [x.dia, x]));
+    const mes = m.agrupado === "mes";
+    const hoy = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Santiago" }));
+    let ini;
+    if (m.dias) { ini = new Date(hoy); ini.setDate(ini.getDate() - m.dias + 1); }
+    else if (m.serie.length) ini = new Date(m.serie[0].dia + "T12:00:00");
+    else return [];
+    if (mes) ini.setDate(1);
+    const out = [];
+    for (let d = new Date(ini); d <= hoy && out.length < 400; mes ? d.setMonth(d.getMonth() + 1) : d.setDate(d.getDate() + 1)) {
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${mes ? "01" : String(d.getDate()).padStart(2, "0")}`;
+      const x = porDia.get(k) || { pedidos: 0, monto: 0 };
+      out.push({ k, d: new Date(d), pedidos: x.pedidos, monto: x.monto });
+    }
+    return out;
+  }
+  function graficoSerie(m) {
+    const datos = completarSerie(m);
+    const caja = $("#m-serie");
+    const mes = m.agrupado === "mes";
+    $("#m-serie-titulo").textContent = mes ? "Monto de pedidos por mes" : "Monto de pedidos por día";
+    if (!datos.some((x) => x.pedidos)) { caja.replaceChildren(el("p", { class: "adm-note" }, "Sin pedidos en este período.")); return; }
+    const W = Math.max(320, Math.min(1000, caja.clientWidth || 760)), H = W < 500 ? 200 : 240, L = 64, R = 8, T = 10, B = 26;
+    const max = Math.max(...datos.map((x) => x.monto), 1);
+    const paso = Math.pow(10, Math.floor(Math.log10(max)));
+    const tope = Math.ceil(max / paso) * paso;
+    const ancho = (W - L - R) / datos.length;
+    const gap = Math.min(2, ancho * 0.2);
+    const y = (v) => T + (H - T - B) * (1 - v / tope);
+    const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "dash-svg", role: "img",
+      "aria-label": `Monto de pedidos ${mes ? "por mes" : "por día"}; máximo ${CLP.format(max)}` });
+    for (const f of [0, 0.5, 1]) {
+      const v = tope * f;
+      g.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: "dash-grid-l" }));
+      const t = svg("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", class: "dash-ax" }); t.textContent = CLP.format(v); g.append(t);
+    }
+    const etiq = (d) => mes ? d.toLocaleDateString("es-CL", { month: "short", year: "2-digit" }) : d.toLocaleDateString("es-CL", { day: "numeric", month: "short" });
+    const cadaN = Math.ceil(datos.length / Math.max(3, Math.floor(W / 95)));
+    const tip = el("div", { class: "dash-tip", hidden: true });
+    datos.forEach((x, i) => {
+      const x0 = L + i * ancho, h = Math.max(0, H - B - y(x.monto));
+      if (x.monto) {
+        const w = Math.max(1, ancho - gap), r = Math.min(4, w / 2, h);
+        // barra con las esquinas de arriba redondeadas, pegada a la base
+        g.append(svg("path", { class: "dash-bar", d: `M${x0},${H - B}V${H - B - h + r}Q${x0},${H - B - h} ${x0 + r},${H - B - h}H${x0 + w - r}Q${x0 + w},${H - B - h} ${x0 + w},${H - B - h + r}V${H - B}Z` }));
+      }
+      const hit = svg("rect", { x: x0, y: T, width: ancho, height: H - T - B, class: "dash-hit" });
+      const mostrar = () => {
+        tip.hidden = false;
+        tip.replaceChildren(el("b", {}, mes ? x.d.toLocaleDateString("es-CL", { month: "long", year: "numeric" }) : x.d.toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" })),
+          el("br"), `${CLP.format(x.monto)} · ${x.pedidos} ${x.pedidos === 1 ? "pedido" : "pedidos"}`);
+        tip.style.left = `${((x0 + ancho / 2) / W) * 100}%`;
+      };
+      hit.addEventListener("mouseenter", mostrar); hit.addEventListener("click", mostrar);
+      g.append(hit);
+      if (i % cadaN === 0) { const t = svg("text", { x: x0 + ancho / 2, y: H - 8, "text-anchor": "middle", class: "dash-ax" }); t.textContent = etiq(x.d); g.append(t); }
+    });
+    g.append(svg("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, class: "dash-base" }));
+    g.addEventListener("mouseleave", () => { tip.hidden = true; });
+    caja.replaceChildren(g, tip);
+  }
+  function renderInventario() {
+    const vs = todas().filter((v) => !AJ.ocultas.includes(v.sku));
+    const conStock = vs.filter((v) => v.cantidad > 0);
+    const precio = (v) => { const p = precioActual(v.sku); return p != null ? p : v.precio; };
+    const unidades = conStock.reduce((t, v) => t + v.cantidad, 0);
+    const valor = conStock.reduce((t, v) => t + v.cantidad * (precio(v) || 0), 0);
+    const sinPrecio = conStock.filter((v) => !precio(v)).length;
+    $("#m-stock").replaceChildren(
+      tile("Cartas publicadas", NUM.format(conStock.length), `${NUM.format(unidades)} unidades`),
+      tile("Valor del inventario", CLP.format(valor), "precio web × cantidad"),
+      tile("Sin precio", NUM.format(sinPrecio), sinPrecio ? "revisa en la pestaña Cartas" : "todas tienen precio"),
+      tile("Ocultas", NUM.format(AJ.ocultas.length), `${NUM.format(AJ.extra.length)} agregadas a mano`),
+      tile("Última sincronización con Scry", el("span", { id: "m-sync" }, "…")));
+    $("#m-sync").parentNode.classList.add("dash-chico");
+    const top = conStock.map((v) => ({ v, p: precio(v) || 0 })).sort((a, b) => b.p - a.p).slice(0, 8);
+    $("#m-valiosas").replaceChildren(barras(top.map(({ v, p }) => ({
+      l: `${v.nombre}${v.edicion ? ` (${v.edicion.toUpperCase()})` : ""}${v.acabado !== "Normal" ? " · " + v.acabado : ""}`,
+      v: p, txt: `${CLP.format(p)}${v.cantidad > 1 ? ` × ${v.cantidad}` : ""}` })), "No hay cartas con stock."));
+    // Fecha del último commit que tocó el stock (API pública de GitHub, sin token).
+    if (REPO) fetch(`${API}/commits?path=stock.csv&per_page=1`).then((r) => r.ok ? r.json() : Promise.reject())
+      .then((c) => { const f = c[0] && c[0].commit.committer.date; if (f) $("#m-sync").textContent = new Date(f).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); else throw 0; })
+      .catch(() => { const s = $("#m-sync"); if (s) s.textContent = "no disponible"; });
+  }
+  const NOMBRE_ESTADO = { pendiente: "Pendientes", confirmado: "Confirmados", pagado: "Pagados", enviado: "Enviados", entregado: "Entregados", cancelado: "Cancelados" };
+  let cargandoDash = 0;
+  async function renderDashboard() {
+    const yo = ++cargandoDash;
+    const dias = $("#m-dias").value ? parseInt($("#m-dias").value, 10) : null;
+    $("#m-status").textContent = "Cargando…";
+    renderInventario();
+    let m;
+    try { m = await C.rest("rpc/metricas_tienda", { method: "POST", body: { dias } }); }
+    catch (e) {
+      if (yo !== cargandoDash) return;
+      $("#m-status").textContent = e.status === 404 ? "Falta activar las métricas: corre supabase/04-metricas.sql en Supabase (SQL Editor)."
+        : "No se pudieron cargar las métricas.";
+      return;
+    }
+    if (yo !== cargandoDash) return;
+    const r = m.resumen, a = m.anterior;
+    $("#m-status").textContent = m.desde ? `Desde el ${new Date(m.desde).toLocaleDateString("es-CL")} hasta hoy` : "Desde el primer pedido";
+    $("#m-kpis").replaceChildren(
+      tile("Ventas cobradas", CLP.format(r.ventas), variacion(r.ventas, a && a.ventas) || `${r.pedidos_cobrados} pedidos pagados o enviados`),
+      tile("Pedidos recibidos", NUM.format(r.pedidos), variacion(r.pedidos, a && a.pedidos) || `${CLP.format(r.monto_pedidos)} en total`),
+      tile("Ticket promedio", r.pedidos ? CLP.format(Math.round(r.monto_pedidos / r.pedidos)) : "—", `${NUM.format(r.unidades)} cartas pedidas`),
+      tile("Pendientes por atender", NUM.format(r.pendientes), r.pendientes ? "revisa la pestaña Pedidos" : "todo al día"),
+      tile("Clientes nuevos", NUM.format(r.clientes_nuevos), variacion(r.clientes_nuevos, a && a.clientes_nuevos) || `${NUM.format(r.clientes_total)} cuentas en total`),
+      tile("Clientes que repiten", NUM.format(r.recurrentes), `${NUM.format(r.compradores)} compraron en el período`));
+    graficoSerie(m);
+    $("#m-estados").replaceChildren(barras(ESTADOS.filter((s) => m.estados[s]).map((s) => ({
+      l: NOMBRE_ESTADO[s], v: m.estados[s].n, txt: `${m.estados[s].n} · ${CLP.format(m.estados[s].monto)}` })), "Sin pedidos en este período."));
+    $("#m-cartas").replaceChildren(barras(m.top_cartas.map((c) => ({ l: c.nombre, v: c.unidades,
+      txt: `${c.unidades} u. · ${CLP.format(c.monto)}` })), "Sin pedidos en este período."));
+    $("#m-clientes").replaceChildren(barras(m.top_clientes.map((c) => ({ l: c.nombre, titulo: c.email || "", v: c.monto,
+      txt: `${CLP.format(c.monto)} · ${c.pedidos} ${c.pedidos === 1 ? "pedido" : "pedidos"}` })), "Sin pedidos en este período."));
+    $("#m-deseadas").replaceChildren(barras(m.top_deseadas.map((d) => ({ l: d.nombre, v: d.clientes,
+      txt: `${d.clientes} ${d.clientes === 1 ? "cliente" : "clientes"}` })), "Nadie ha marcado cartas deseadas todavía."));
   }
 
   function salir() {
@@ -585,6 +737,8 @@
     $("#p-estado").addEventListener("change", renderPedidos);
     $("#p-exportar").addEventListener("click", exportarPedidos);
     $("#u-q").addEventListener("input", () => renderUsuarios());
+    $("#m-dias").addEventListener("change", renderDashboard);
+    $("#m-actualizar").addEventListener("click", renderDashboard);
     $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
     $("#token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#entrar").click(); });
     $("#logout").addEventListener("click", salir);
@@ -608,6 +762,7 @@
       if (b.dataset.tab === "pedidos") renderPedidos();
       if (b.dataset.tab === "usuarios") renderUsuarios();
       if (b.dataset.tab === "deseadas") renderDeseadas();
+      if (b.dataset.tab === "dashboard") renderDashboard();
     });
     window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
     if (SUPA) {
