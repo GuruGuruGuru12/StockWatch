@@ -17,6 +17,7 @@
   };
   const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+  const NUM = new Intl.NumberFormat("es-CL");
   const fecha = (d) => new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
   const msg = (t) => { $("#mc-msg").textContent = t; };
 
@@ -128,8 +129,27 @@
     f.elements.nombre.value = perfil.nombre || "";
     f.elements.telefono.value = perfil.telefono || "";
     pintarPedidos(); pintarDeseadas(); pintarDirs();
+    cargarPuntos();
     const tab = (location.hash || "").slice(1);
     if (tab) mostrarTab(tab);
+  }
+
+  // ------------------------------------------------------------ Puntos (1 punto = $1)
+  // Solo se muestran: el saldo lo cambia el administrador y la base de datos no deja que nadie más lo toque.
+  async function cargarPuntos() {
+    if (perfil.puntos == null) return;  // la tienda aún no activa los puntos (supabase/06-puntos.sql)
+    $("#tab-puntos").hidden = false;
+    $("#n-puntos").textContent = perfil.puntos ? NUM.format(perfil.puntos) : "";
+    $("#mc-pts-saldo").textContent = NUM.format(perfil.puntos);
+    $("#mc-pts-clp").textContent = CLP.format(perfil.puntos);
+    let movs = [];
+    try { movs = await C.rest("puntos_movimientos?select=monto,saldo,motivo,creado&order=creado.desc&limit=100"); }
+    catch { $("#mc-pts-hist").replaceChildren(el("li", { class: "muted mc-vacio" }, "No se pudo cargar el historial de puntos.")); return; }
+    $("#mc-pts-hist").replaceChildren(...(movs.length ? movs.map((m) => el("li", { class: "mc-card mc-pts-mov" },
+      el("b", { class: m.monto > 0 ? "mc-pts-mas" : "mc-pts-menos" }, `${m.monto > 0 ? "+" : "−"}${NUM.format(Math.abs(m.monto))}`),
+      el("span", {}, m.motivo || (m.monto > 0 ? "Puntos agregados" : "Puntos usados")),
+      el("small", { class: "muted" }, `${fecha(m.creado)} · saldo ${NUM.format(m.saldo)}`)))
+      : [el("li", { class: "muted mc-vacio" }, "Todavía no tienes movimientos de puntos.")]));
   }
 
   // ------------------------------------------------------------ Pedidos
