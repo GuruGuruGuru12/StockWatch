@@ -89,15 +89,18 @@
     const ix = (k) => head.indexOf(k);
     const iN = ix("nombre"), iE = ix("nombre_en"), iS = ix("edicion"), iC = ix("cantidad"), iP = ix("precio");
     const mapa = new Map(); // nombre normalizado -> [{edicion, cantidad, precio}]
+    const nombres = new Map(); // nombre normalizado -> nombre tal cual (para sugerir al escribir)
     for (const r of rows) {
       const cant = parseInt(r[iC], 10) || 0;
       if (!cant) continue;
+      for (const n of [r[iN], iE >= 0 && r[iE]]) if (n && !nombres.has(norm(n))) nombres.set(norm(n), n.trim());
       const it = { edicion: (r[iS] || "").toLowerCase(), cantidad: cant, precio: parseInt(r[iP], 10) || 0 };
       for (const n of new Set([norm(r[iN]), iE >= 0 && norm(r[iE]), iE >= 0 && norm((r[iE] || "").split(" // ")[0])].filter(Boolean))) {
         if (!mapa.has(n)) mapa.set(n, []);
         mapa.get(n).push(it);
       }
     }
+    mapa.nombres = [...nombres.entries()];
     return mapa;
   }
 
@@ -162,7 +165,7 @@
   async function pintarDeseadas() {
     $("#n-deseadas").textContent = deseadas.length || "";
     if (!deseadas.length) {
-      $("#mc-deseadas").replaceChildren(el("li", { class: "muted mc-vacio" }, "Aún no agregas cartas deseadas."));
+      $("#mc-deseadas").replaceChildren(el("li", { class: "muted mc-vacio" }, "Tu lista está vacía. Agrega las cartas que andas buscando, aunque no las tengamos: así sabemos qué conseguir."));
       return;
     }
     $("#mc-deseadas").replaceChildren(...deseadas.map((d) => fila(d, null)));
@@ -182,7 +185,8 @@
       } else estado = el("span", { class: "muted" }, "Sin stock por ahora");
     }
     return el("li", { class: "mc-card mc-deseada" },
-      el("div", {}, el("b", {}, d.nombre), d.edicion ? el("span", { class: "tag" }, d.edicion.toUpperCase()) : null,
+      el("div", {}, d.cantidad > 1 ? el("span", { class: "mc-cant" }, `${d.cantidad}×`) : null, el("b", {}, d.nombre),
+        d.edicion ? el("span", { class: "tag" }, d.edicion.toUpperCase()) : null,
         d.nota ? el("small", { class: "muted" }, " · " + d.nota) : null),
       estado,
       el("button", { type: "button", class: "link-btn", onclick: () => quitarDeseada(d) }, "Quitar"));
@@ -190,13 +194,70 @@
   async function agregarDeseada(e) {
     e.preventDefault();
     const f = e.target;
-    const d = { nombre: f.elements.nombre.value.trim(), edicion: f.elements.edicion.value.trim().toLowerCase(), nota: f.elements.nota.value.trim() };
+    const d = { nombre: f.elements.nombre.value.trim().replace(/\s+/g, " "), edicion: f.elements.edicion.value.trim().toLowerCase(),
+      nota: f.elements.nota.value.trim() };
+    const cant = Math.min(99, Math.max(1, parseInt(f.elements.cantidad.value, 10) || 1));
     if (!d.nombre) return;
+    if (!/^[a-z0-9]{0,10}$/.test(d.edicion)) { msg("La edición es el código corto de 3 a 5 letras (ej: mh3). Puedes dejarla vacía."); return; }
+    const enviar = (body) => C.rest("deseadas", { method: "POST", headers: { Prefer: "return=representation" }, body });
     try {
-      const r = await C.rest("deseadas", { method: "POST", headers: { Prefer: "return=representation" }, body: d });
-      deseadas.unshift(r[0]); f.reset(); pintarDeseadas(); msg("Carta agregada a tus deseadas.");
-    } catch (err) { msg(err.status === 409 ? "Esa carta ya está en tus deseadas." : "No se pudo agregar la carta."); }
+      let r;
+      try { r = await enviar(cant > 1 ? { ...d, cantidad: cant } : d); }
+      catch (err) {
+        // Si todavía no se corrió supabase/05-lista-deseados.sql, la columna "cantidad" no existe: se guarda sin ella.
+        if (err.status !== 400 || !/cantidad/.test(err.message)) throw err;
+        r = await enviar({ ...d, nota: [cant > 1 ? `${cant} copias` : "", d.nota].filter(Boolean).join(" · ").slice(0, 200) });
+      }
+      deseadas.unshift(r[0]); f.reset(); limpiarSugerencias(); pintarDeseadas();
+      msg(`"${d.nombre}" quedó en tu lista. Te avisamos cuando la consigamos.`);
+      f.elements.nombre.focus();
+    } catch (err) {
+      msg(err.status === 409 ? "Esa carta ya está en tu lista." : /m[aá]ximo/i.test(err.message) ? err.message : "No se pudo agregar la carta.");
+    }
   }
+
+  // ------------------------------------------------------------ Sugerencias al escribir
+  // Nombres de nuestro stock (incluye los nombres en español) y, para cartas que no tenemos, los de Scryfall.
+  // Al elegir una carta se sugieren sus ediciones.
+  const SCRY = "https://api.scryfall.com";
+  let sugTimer = null, sugPedido = 0, edNombre = "";
+  function opciones(lista, valores) {
+    lista.replaceChildren(...valores.map(([v, l]) => el("option", { value: v, label: l || null })));
+  }
+  function limpiarSugerencias() { opciones($("#mc-sug-nombres"), []); opciones($("#mc-sug-ed"), []); edNombre = ""; }
+  async function sugerirNombres() {
+    const q = $("#mc-des-nombre").value.trim();
+    const yo = ++sugPedido;
+    if (q.length < 2) { opciones($("#mc-sug-nombres"), []); return; }
+    const nq = norm(q);
+    const mapa = await stock();
+    const propios = (mapa.nombres || []).filter(([k]) => k.includes(nq))
+      .sort((a, b) => (b[0].startsWith(nq) - a[0].startsWith(nq)) || a[0].length - b[0].length).slice(0, 8).map(([, n]) => n);
+    let externos = [];
+    try {
+      const r = await fetch(`${SCRY}/cards/autocomplete?q=${encodeURIComponent(q)}`);
+      if (r.ok) externos = (await r.json()).data || [];
+    } catch { /* sin Scryfall igual se puede escribir el nombre a mano */ }
+    if (yo !== sugPedido) return;  // ya se escribió otra cosa
+    const vistos = new Set();
+    const todos = [...propios.map((n) => [n, "En stock"]), ...externos.map((n) => [n, ""])]
+      .filter(([n]) => !vistos.has(norm(n)) && vistos.add(norm(n))).slice(0, 15);
+    opciones($("#mc-sug-nombres"), todos);
+  }
+  async function sugerirEdiciones() {
+    const nombre = $("#mc-des-nombre").value.trim();
+    if (!nombre || norm(nombre) === edNombre) return;
+    edNombre = norm(nombre);
+    opciones($("#mc-sug-ed"), []);
+    try {
+      const r = await fetch(`${SCRY}/cards/search?unique=prints&order=released&dir=desc&q=${encodeURIComponent(`!"${nombre}" game:paper`)}`);
+      if (!r.ok || edNombre !== norm(nombre)) return;
+      const vistos = new Set();
+      opciones($("#mc-sug-ed"), ((await r.json()).data || []).filter((c) => !vistos.has(c.set) && vistos.add(c.set))
+        .slice(0, 60).map((c) => [c.set, `${c.set_name} (${(c.released_at || "").slice(0, 4)})`]));
+    } catch { /* sin sugerencias de edición */ }
+  }
+
   async function quitarDeseada(d) {
     try { await C.rest(`deseadas?id=eq.${d.id}`, { method: "DELETE" }); deseadas = deseadas.filter((x) => x.id !== d.id); pintarDeseadas(); }
     catch { msg("No se pudo quitar la carta."); }
@@ -281,6 +342,9 @@
     if (!C || !C.activo) { $("#mc-msg").textContent = "Las cuentas todavía no están activadas en esta tienda."; $("#mc-app").hidden = false; return; }
     for (const b of document.querySelectorAll(".mc-tabs button")) b.addEventListener("click", () => mostrarTab(b.dataset.tab));
     $("#mc-des-form").addEventListener("submit", agregarDeseada);
+    $("#mc-des-nombre").addEventListener("input", () => { clearTimeout(sugTimer); sugTimer = setTimeout(sugerirNombres, 250); });
+    $("#mc-des-nombre").addEventListener("change", sugerirEdiciones);
+    $("#mc-des-edicion").addEventListener("focus", sugerirEdiciones);
     $("#mc-dir-form").addEventListener("submit", guardarDir);
     $("#mc-dir-cancel").addEventListener("click", limpiarDir);
     $("#mc-datos").addEventListener("submit", guardarDatos);

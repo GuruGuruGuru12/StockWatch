@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="micuenta.css?v=2">
+  <link rel="stylesheet" href="micuenta.css?v=3">
 </head>
 <body>
   <header class="top">
@@ -48,7 +48,7 @@
       <nav class="tabs mc-tabs" aria-label="Secciones de mi cuenta">
         <button type="button" data-tab="actuales" class="active">Pedidos actuales <span class="mc-n" id="n-actuales"></span></button>
         <button type="button" data-tab="anteriores">Pedidos anteriores <span class="mc-n" id="n-anteriores"></span></button>
-        <button type="button" data-tab="deseadas">Cartas deseadas <span class="mc-n" id="n-deseadas"></span></button>
+        <button type="button" data-tab="deseadas">Lista de deseados <span class="mc-n" id="n-deseadas"></span></button>
         <button type="button" data-tab="direcciones">Direcciones <span class="mc-n" id="n-direcciones"></span></button>
         <button type="button" data-tab="datos">Mis datos</button>
       </nav>
@@ -61,13 +61,17 @@
       </section>
 
       <section data-panel="deseadas" hidden>
-        <form id="mc-des-form" class="mc-card mc-inline">
-          <label class="mc-grow">Carta (nombre en inglés o español)<input name="nombre" required maxlength="160" placeholder="ej: Sol Ring"></label>
-          <label>Edición (opcional)<input name="edicion" maxlength="10" placeholder="ej: cmm"></label>
-          <label class="mc-grow">Nota (opcional)<input name="nota" maxlength="200" placeholder="ej: solo foil, NM"></label>
-          <button class="add-btn" type="submit">Agregar</button>
+        <form id="mc-des-form" class="mc-card mc-inline" autocomplete="off">
+          <h3 class="mc-full">¿Qué cartas andas buscando?</h3>
+          <label class="mc-grow">Carta (nombre en inglés o español)<input id="mc-des-nombre" name="nombre" required maxlength="160" list="mc-sug-nombres" placeholder="Escribe y elige, ej: Sol Ring"></label>
+          <label class="mc-corto">Edición (opcional)<input id="mc-des-edicion" name="edicion" maxlength="10" list="mc-sug-ed" placeholder="ej: cmm"></label>
+          <label class="mc-mini">Copias<input name="cantidad" type="number" min="1" max="99" value="1" inputmode="numeric"></label>
+          <label class="mc-grow">Nota (opcional)<input name="nota" maxlength="200" placeholder="ej: solo foil, NM, en español"></label>
+          <button class="add-btn" type="submit">Agregar a mi lista</button>
+          <datalist id="mc-sug-nombres"></datalist><datalist id="mc-sug-ed"></datalist>
         </form>
-        <p class="muted mc-tip">Te mostramos si la tenemos en stock. También puedes agregar cartas con el ♡ en la tienda.</p>
+        <p class="muted mc-tip">Puedes agregar cualquier carta, aunque no esté en la tienda: revisamos estas listas para saber qué conseguir.
+          Si la tenemos te mostramos el stock aquí. También puedes agregar cartas con el ♡ en la tienda.</p>
         <ul id="mc-deseadas" class="mc-deseadas"></ul>
       </section>
 
@@ -102,6 +106,6 @@
 
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
-  <script src="micuenta.js?v=7"></script>
+  <script src="micuenta.js?v=8"></script>
 </body>
 </html>

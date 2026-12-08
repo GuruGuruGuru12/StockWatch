@@ -264,19 +264,74 @@
     } catch { $("#u-status").textContent = "No se pudieron cargar las cuentas."; }
   }
 
+  // ---------- Lista de deseados: lo que buscan los clientes, agrupado por carta, con quién la busca.
+  let desGrupos = [];
+  const telWA = (t) => { const d = String(t || "").replace(/\D/g, ""); return d.length === 9 ? "56" + d : d.length >= 10 ? d : ""; };
   async function renderDeseadas() {
     $("#d-status").textContent = "Cargando…";
     try {
-      const ds = await C.rest("deseadas?select=nombre,edicion");
-      const cuenta = new Map();
-      for (const d of ds) { const k = d.nombre.trim(); cuenta.set(k, (cuenta.get(k) || 0) + 1); }
-      const enStock = new Set(stock.filter((r) => (parseInt(r.cantidad, 10) || 0) > 0).flatMap((r) => [norm(r.nombre), norm(r.nombre_en)]));
-      const lista = [...cuenta.entries()].sort((a, b) => b[1] - a[1]);
-      $("#d-status").textContent = `${ds.length} deseos de ${lista.length} cartas distintas`;
-      $("#deseadas").replaceChildren(...lista.slice(0, 300).map(([n, c]) => el("li", {},
-        el("span", {}, el("b", {}, n), ` · ${c} ${c === 1 ? "cliente" : "clientes"}`),
-        el("span", { class: "adm-note" }, enStock.has(norm(n)) ? "En stock" : "Sin stock"))));
+      const [ds, us] = await Promise.all([C.rest("deseadas?select=*&order=creado.desc"), C.rest("perfiles?select=id,email,nombre,telefono")]);
+      const porId = Object.fromEntries(us.map((u) => [u.id, u]));
+      // Unidades en la tienda por nombre (español e inglés), sin contar ocultas.
+      const unidades = new Map();
+      for (const v of todas()) {
+        if (!v.cantidad || AJ.ocultas.includes(v.sku)) continue;
+        for (const n of new Set([norm(v.nombre), norm(v.raw.nombre), norm(v.raw.nombre_en), norm((v.raw.nombre_en || "").split(" // ")[0])].filter(Boolean)))
+          unidades.set(n, (unidades.get(n) || 0) + v.cantidad);
+      }
+      const grupos = new Map();
+      for (const d of ds) {
+        const k = norm(d.nombre).replace(/\s+/g, " ");
+        if (!grupos.has(k)) grupos.set(k, { k, nombres: new Map(), pedidos: [], clientes: new Set(), copias: 0, ultimo: d.creado });
+        const g = grupos.get(k);
+        g.nombres.set(d.nombre.trim(), (g.nombres.get(d.nombre.trim()) || 0) + 1);
+        g.clientes.add(d.usuario); g.copias += d.cantidad || 1;
+        if (d.creado > g.ultimo) g.ultimo = d.creado;
+        g.pedidos.push({ ...d, u: porId[d.usuario] || {} });
+      }
+      desGrupos = [...grupos.values()].map((g) => ({ ...g,
+        nombre: [...g.nombres.entries()].sort((x, y) => y[1] - x[1])[0][0],
+        stock: unidades.get(g.k) || 0 }))
+        .sort((x, y) => y.clientes.size - x.clientes.size || y.copias - x.copias || (y.ultimo > x.ultimo ? 1 : -1));
+      const sin = desGrupos.filter((g) => !g.stock).length;
+      $("#d-status").textContent = `${desGrupos.length} cartas distintas en las listas de ${new Set(ds.map((d) => d.usuario)).size} clientes · ${sin} sin stock`;
+      pintarDeseadas();
     } catch { $("#d-status").textContent = "No se pudieron cargar (¿se corrió supabase/02-mi-cuenta.sql?)."; }
+  }
+  function desFiltradas() {
+    const q = norm($("#d-q").value), f = $("#d-filtro").value;
+    return desGrupos.filter((g) => (!q || g.k.includes(q) || g.pedidos.some((d) => norm(`${d.u.email} ${d.u.nombre}`).includes(q))) &&
+      (f === "sin" ? !g.stock : f === "con" ? g.stock > 0 : true));
+  }
+  function pintarDeseadas() {
+    const lista = desFiltradas();
+    $("#deseadas").replaceChildren(...(lista.length ? lista.slice(0, 300).map((g) => el("li", { class: "adm-des" },
+      el("details", {},
+        el("summary", {},
+          el("span", { class: "adm-des-nombre" }, el("b", {}, g.nombre)),
+          el("span", { class: "adm-des-n" }, `${g.clientes.size} ${g.clientes.size === 1 ? "cliente" : "clientes"} · ${g.copias} ${g.copias === 1 ? "copia" : "copias"}`),
+          el("span", { class: g.stock ? "adm-des-si" : "adm-des-no" }, g.stock ? `En stock (${g.stock}): avísales` : "Sin stock: conseguir")),
+        el("ul", { class: "adm-des-quien" }, g.pedidos.map((d) => {
+          const wa = telWA(d.u.telefono);
+          return el("li", {},
+            el("span", {}, el("b", {}, d.u.nombre || d.u.email || "(cuenta borrada)"), d.u.nombre && d.u.email ? ` · ${d.u.email}` : ""),
+            el("span", { class: "adm-note" }, [`${d.cantidad || 1}×`, d.edicion ? d.edicion.toUpperCase() : "cualquier edición",
+              d.nota, new Date(d.creado).toLocaleDateString("es-CL")].filter(Boolean).join(" · ")),
+            wa ? el("a", { href: `https://wa.me/${wa}?text=${encodeURIComponent(`Hola${d.u.nombre ? " " + d.u.nombre.split(" ")[0] : ""}! Te escribo de ${CFG.nombre || "la tienda"} por ${g.nombre}, que tienes en tu lista de deseados.`)}`,
+              target: "_blank", rel: "noopener" }, "WhatsApp") : null);
+        })))))
+      : [el("li", { class: "adm-note" }, desGrupos.length ? "Ninguna carta calza con el filtro." : "Nadie ha agregado cartas a su lista de deseados todavía.")]));
+  }
+  function exportarDeseadas() {
+    const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`.replace(/^"([=+\-@])/, '"\'$1');
+    const filas = [["carta", "clientes", "copias_total", "stock_tienda", "cliente", "correo", "telefono", "edicion", "copias", "nota", "fecha"]];
+    for (const g of desFiltradas()) for (const d of g.pedidos)
+      filas.push([g.nombre, g.clientes.size, g.copias, g.stock, d.u.nombre, d.u.email, d.u.telefono, d.edicion, d.cantidad || 1, d.nota, d.creado]);
+    const csv = "\ufeff" + filas.map((f) => f.map(q).join(",")).join("\r\n");
+    const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })),
+      download: `lista-deseados-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   // ---------- Dashboard (solo con Supabase). Los números los calcula la base de datos
@@ -736,6 +791,10 @@
     $("#otro-correo").addEventListener("click", () => { $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true; $("#login-msg").textContent = ""; });
     $("#p-estado").addEventListener("change", renderPedidos);
     $("#p-exportar").addEventListener("click", exportarPedidos);
+    $("#d-exportar").addEventListener("click", exportarDeseadas);
+    $("#d-filtro").addEventListener("change", pintarDeseadas);
+    let debD;
+    $("#d-q").addEventListener("input", () => { clearTimeout(debD); debD = setTimeout(pintarDeseadas, 200); });
     $("#u-q").addEventListener("input", () => renderUsuarios());
     $("#m-dias").addEventListener("change", renderDashboard);
     $("#m-actualizar").addEventListener("click", renderDashboard);
