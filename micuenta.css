@@ -49,6 +49,18 @@
 .mc-acc .add-btn { width: auto; padding: 10px 22px; }
 #mc-dir-form h3 { margin: 0; color: var(--accent); }
 @media (max-width: 640px) { .mc-deseada { grid-template-columns: 1fr; } }
+/* Puntos */
+.mc-pts { margin-top: 14px; }
+.mc-pts p { margin: 0 0 6px; }
+.mc-pts-saldo { font-size: 1.1rem; }
+.mc-pts-saldo b { font-size: 2.2rem; color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.mc-pts-h { color: var(--accent); margin: 18px 0 0; font-size: 1rem; }
+.mc-pts-hist { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.mc-pts-mov { display: grid; grid-template-columns: 100px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 14px; }
+.mc-pts-mov b { font-variant-numeric: tabular-nums; }
+.mc-pts-mas { color: #8fdcab; }
+.mc-pts-menos { color: #f0c27b; }
+@media (max-width: 640px) { .mc-pts-mov { grid-template-columns: 80px 1fr; } .mc-pts-mov small { grid-column: 1 / -1; } }
 /* Escritorio: la lista de deseados en dos columnas para no hacer scroll de más */
 @media (min-width: 900px) {
   .mc-deseadas { grid-template-columns: 1fr 1fr; }

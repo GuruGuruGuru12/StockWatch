@@ -434,6 +434,27 @@
       } }, NOMBRE_FORMATO[k], el("span", {}, cuenta[k].toLocaleString("es-CL")))));
   }
 
+  // Flechas para recorrer las filas de Destacadas y Recién llegadas con el mouse (en el celular se desliza con el dedo).
+  function flechasFila(fila) {
+    const caja = el("div", { class: "fila" });
+    fila.before(caja); caja.append(fila);
+    const mover = (dir) => fila.scrollBy({ left: dir * Math.max(200, fila.clientWidth - 200), behavior: "smooth" });
+    const izq = el("button", { type: "button", class: "fila-flecha izq", "aria-label": "Ver anteriores", tabindex: "-1", onclick: () => mover(-1) }, "‹");
+    const der = el("button", { type: "button", class: "fila-flecha der", "aria-label": "Ver más", tabindex: "-1", onclick: () => mover(1) }, "›");
+    caja.append(izq, der);
+    let pend = false;
+    const actualizar = () => {
+      pend = false;
+      izq.hidden = fila.scrollLeft < 8;
+      der.hidden = fila.scrollLeft + fila.clientWidth > fila.scrollWidth - 8;
+    };
+    const pedir = () => { if (!pend) { pend = true; requestAnimationFrame(actualizar); } };
+    fila.addEventListener("scroll", pedir, { passive: true });
+    window.addEventListener("resize", pedir, { passive: true });
+    new MutationObserver(pedir).observe(fila, { childList: true });
+    pedir();
+  }
+
   function irA(p) {
     pagina = p;
     render(false);
@@ -971,6 +992,9 @@
   }
 
   async function init() {
+    // El stock (lo más pesado) se pide al mismo tiempo que los ajustes, no después.
+    const stockP = leerStock();
+    stockP.catch(() => {});  // el error se muestra más abajo
     await loadAjustes();
     document.title = `${CFG.nombre} · ${CFG.lema || "Catálogo"}`;
     window.pintarMarca($("#store-name"), CFG.nombre);
@@ -1029,9 +1053,10 @@
       ft.setAttribute("aria-expanded", String(abiertos));
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") openCart(false); });
+    flechasFila($("#destacadas")); flechasFila($("#nuevas"));
 
     try {
-      items = applyAjustes((await leerStock()).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
+      items = applyAjustes((await stockP).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";

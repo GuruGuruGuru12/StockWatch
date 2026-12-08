@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="micuenta.css?v=3">
+  <link rel="stylesheet" href="micuenta.css?v=5">
 </head>
 <body>
   <header class="top">
@@ -50,6 +50,7 @@
         <button type="button" data-tab="anteriores">Pedidos anteriores <span class="mc-n" id="n-anteriores"></span></button>
         <button type="button" data-tab="deseadas">Lista de deseados <span class="mc-n" id="n-deseadas"></span></button>
         <button type="button" data-tab="direcciones">Direcciones <span class="mc-n" id="n-direcciones"></span></button>
+        <button type="button" data-tab="puntos" id="tab-puntos" hidden>Mis puntos <span class="mc-n" id="n-puntos"></span></button>
         <button type="button" data-tab="datos">Mis datos</button>
       </nav>
 
@@ -93,6 +94,16 @@
         </form>
       </section>
 
+      <section data-panel="puntos" hidden>
+        <div class="mc-card mc-pts">
+          <p class="muted">Tu saldo de puntos</p>
+          <p class="mc-pts-saldo"><b id="mc-pts-saldo">0</b> puntos</p>
+          <p class="muted">Cada punto vale $1: tu saldo equivale a <b id="mc-pts-clp">$0</b>.</p>
+        </div>
+        <h3 class="mc-pts-h">Movimientos</h3>
+        <ul id="mc-pts-hist" class="mc-pts-hist"></ul>
+      </section>
+
       <section data-panel="datos" hidden>
         <form id="mc-datos" class="mc-card cuenta-form cuenta-grid">
           <label>Nombre<input name="nombre" autocomplete="name"></label>
@@ -106,6 +117,6 @@
 
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
-  <script src="micuenta.js?v=8"></script>
+  <script src="micuenta.js?v=10"></script>
 </body>
 </html>

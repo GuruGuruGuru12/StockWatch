@@ -252,9 +252,14 @@
       const us = await C.rest("perfiles?select=*&order=creado.desc");
       const q = norm($("#u-q").value);
       const lista = us.filter((u) => !q || norm(`${u.email} ${u.nombre}`).includes(q));
-      $("#u-status").textContent = `${us.length} cuentas (${us.filter((u) => u.rol === "admin").length} administradores)`;
+      const conPuntos = us.some((u) => u.puntos != null);   // false si aún no se corre supabase/06-puntos.sql
+      const totalPts = us.reduce((t, u) => t + (u.puntos || 0), 0);
+      $("#u-status").textContent = `${us.length} cuentas (${us.filter((u) => u.rol === "admin").length} administradores)` +
+        (conPuntos ? ` · ${NUM.format(totalPts)} puntos en saldos de clientes` : "");
       $("#usuarios").replaceChildren(...lista.slice(0, 200).map((u) => el("li", {},
-        el("span", {}, el("b", {}, u.email), u.nombre ? ` · ${u.nombre}` : "", ` · desde ${new Date(u.creado).toLocaleDateString("es-CL")}`),
+        el("span", { class: "adm-u-quien" }, el("b", {}, u.email), u.nombre ? ` · ${u.nombre}` : "", ` · desde ${new Date(u.creado).toLocaleDateString("es-CL")}`),
+        conPuntos ? el("button", { type: "button", class: "adm-pts", title: "Sumar o quitar puntos", onclick: () => abrirPuntos(u) },
+          `${NUM.format(u.puntos || 0)} pts`) : null,
         u.id === C.sesion.id ? el("span", { class: "adm-note" }, "Tú (administrador)")
           : el("select", { "aria-label": "Rol", onchange: async (e) => {
             try { await C.rest(`perfiles?id=eq.${u.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { rol: e.target.value } }); renderUsuarios(); }
@@ -262,6 +267,52 @@
           } }, el("option", { value: "cliente", selected: u.rol === "cliente" }, "Cliente"), el("option", { value: "admin", selected: u.rol === "admin" }, "Administrador"))
       )));
     } catch { $("#u-status").textContent = "No se pudieron cargar las cuentas."; }
+  }
+
+  // ---------- Puntos (1 punto = $1). El saldo lo cambia solo la función ajustar_puntos de la base de datos,
+  // que rechaza a quien no sea administrador; aquí solo se pide el cambio y se muestra el historial.
+  let ptsCuenta = null;
+  async function abrirPuntos(u) {
+    ptsCuenta = u;
+    $("#pts-titulo").textContent = `Puntos de ${u.nombre || u.email}`;
+    $("#pts-saldo").textContent = NUM.format(u.puntos || 0);
+    $("#pts-monto").value = ""; $("#pts-motivo").value = ""; $("#pts-msg").textContent = "";
+    $("#puntos-dlg").showModal();
+    $("#pts-monto").focus();
+    pintarHistorialPuntos();
+  }
+  async function pintarHistorialPuntos() {
+    const u = ptsCuenta;
+    $("#pts-hist").replaceChildren(el("li", { class: "adm-note" }, "Cargando…"));
+    try {
+      const movs = await C.rest(`puntos_movimientos?usuario=eq.${u.id}&select=monto,saldo,motivo,creado,creado_por&order=creado.desc&limit=50`);
+      if (u !== ptsCuenta) return;
+      $("#pts-hist").replaceChildren(...(movs.length ? movs.map((m) => el("li", {},
+        el("b", { class: m.monto > 0 ? "adm-ok" : "adm-warn" }, `${m.monto > 0 ? "+" : "−"}${NUM.format(Math.abs(m.monto))}`),
+        el("span", {}, m.motivo || el("span", { class: "adm-note" }, "(sin motivo)")),
+        el("span", { class: "adm-note" }, `${new Date(m.creado).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" })} · saldo ${NUM.format(m.saldo)}`)))
+        : [el("li", { class: "adm-note" }, "Sin movimientos todavía.")]));
+    } catch { $("#pts-hist").replaceChildren(el("li", { class: "adm-note" }, "No se pudo cargar el historial.")); }
+  }
+  let ptsOcupado = false;
+  async function moverPuntos(signo) {
+    if (ptsOcupado || !ptsCuenta) return;
+    const n = parseInt($("#pts-monto").value, 10);
+    if (!(n > 0) || n > 10000000) { $("#pts-msg").textContent = "Escribe una cantidad entre 1 y 10.000.000."; $("#pts-monto").focus(); return; }
+    if (signo < 0 && n > (ptsCuenta.puntos || 0)) { $("#pts-msg").textContent = `Solo tiene ${NUM.format(ptsCuenta.puntos || 0)} puntos.`; return; }
+    ptsOcupado = true; $("#pts-msg").textContent = "Guardando…";
+    try {
+      const saldo = await C.rest("rpc/ajustar_puntos", { method: "POST",
+        body: { cuenta: ptsCuenta.id, monto: signo * n, motivo: $("#pts-motivo").value.trim() } });
+      ptsCuenta.puntos = saldo;
+      $("#pts-saldo").textContent = NUM.format(saldo);
+      $("#pts-msg").textContent = `${signo > 0 ? "Sumaste" : "Quitaste"} ${NUM.format(n)} puntos. Saldo nuevo: ${NUM.format(saldo)}.`;
+      $("#pts-monto").value = ""; $("#pts-motivo").value = "";
+      pintarHistorialPuntos(); renderUsuarios();
+    } catch (e) {
+      $("#pts-msg").textContent = e.status === 404 ? "Falta activar los puntos: corre supabase/06-puntos.sql en Supabase."
+        : /m[aá]s puntos|inv[aá]lido|demasiado|no encontrada|administrador/i.test(e.message) ? e.message : "No se pudieron guardar los puntos.";
+    } finally { ptsOcupado = false; }
   }
 
   // ---------- Lista de deseados: lo que buscan los clientes, agrupado por carta, con quién la busca.
@@ -796,6 +847,10 @@
     let debD;
     $("#d-q").addEventListener("input", () => { clearTimeout(debD); debD = setTimeout(pintarDeseadas, 200); });
     $("#u-q").addEventListener("input", () => renderUsuarios());
+    $("#pts-sumar").addEventListener("click", () => moverPuntos(1));
+    $("#pts-quitar").addEventListener("click", () => moverPuntos(-1));
+    $("#pts-cerrar").addEventListener("click", () => $("#puntos-dlg").close());
+    $("#form-puntos").addEventListener("submit", (e) => { e.preventDefault(); moverPuntos(1); });
     $("#m-dias").addEventListener("change", renderDashboard);
     $("#m-actualizar").addEventListener("click", renderDashboard);
     $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
