@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="admin.css?v=4">
+  <link rel="stylesheet" href="admin.css?v=5">
 </head>
 <body>
   <header class="top">
@@ -67,6 +67,7 @@
     <section id="panel" hidden>
       <div class="adm-bar">
         <nav class="tabs" aria-label="Secciones del panel">
+          <button type="button" data-tab="dashboard" data-solo-supa hidden>Dashboard</button>
           <button type="button" data-tab="cartas" class="active">Cartas</button>
           <button type="button" data-tab="agregar">Agregar carta</button>
           <button type="button" data-tab="importar">Importar</button>
@@ -81,6 +82,33 @@
         </div>
       </div>
       <p id="save-msg" class="adm-msg"></p>
+
+      <div data-panel="dashboard" hidden>
+        <div class="filters">
+          <select id="m-dias" aria-label="Período">
+            <option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option>
+            <option value="90">Últimos 90 días</option><option value="365">Último año</option><option value="">Desde siempre</option>
+          </select>
+          <button id="m-actualizar" class="adm-secondary" type="button">Actualizar</button>
+        </div>
+        <p id="m-status" class="status" role="status"></p>
+        <div id="m-kpis" class="dash-kpis"></div>
+        <section class="dash-card">
+          <h2 id="m-serie-titulo">Pedidos por día</h2>
+          <div id="m-serie" class="dash-serie"></div>
+        </section>
+        <div class="dash-grid">
+          <section class="dash-card"><h2>Pedidos por estado</h2><div id="m-estados"></div></section>
+          <section class="dash-card"><h2>Cartas más pedidas</h2><div id="m-cartas"></div></section>
+          <section class="dash-card"><h2>Mejores clientes</h2><div id="m-clientes"></div></section>
+          <section class="dash-card"><h2>Más deseadas</h2><div id="m-deseadas"></div></section>
+        </div>
+        <h2 class="dash-h">Inventario</h2>
+        <div id="m-stock" class="dash-kpis"></div>
+        <section class="dash-card"><h2>Cartas más valiosas en stock</h2><div id="m-valiosas"></div></section>
+        <p class="adm-note">Los montos son los totales de los pedidos (los cancelados no cuentan). "Ventas cobradas" suma solo los pedidos
+          pagados, enviados o entregados. El inventario usa el stock de Scry con tus precios y cambios guardados.</p>
+      </div>
 
       <div data-panel="cartas">
         <div class="filters">
@@ -228,6 +256,6 @@
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
   <script src="importar.js?v=1"></script>
-  <script src="admin.js?v=9"></script>
+  <script src="admin.js?v=10"></script>
 </body>
 </html>
