@@ -30,7 +30,12 @@
     "address": {"@type": "PostalAddress", "addressCountry": "CL"}, "areaServed": "CL"}
   </script>
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=22">
+  <!-- Se adelantan el stock y las conexiones a las imágenes de las cartas y a Supabase,
+       así no esperan a que termine de cargar el resto de la página. -->
+  <link rel="preload" href="stock.json" as="fetch" crossorigin>
+  <link rel="preconnect" href="https://cards.scryfall.io">
+  <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
   <header class="top">
@@ -274,6 +279,6 @@
 
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
