@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="admin.css?v=5">
+  <link rel="stylesheet" href="admin.css?v=7">
 </head>
 <body>
   <header class="top">
@@ -172,7 +172,8 @@
         <div class="filters"><input id="u-q" type="search" placeholder="Buscar por correo o nombre…" autocomplete="off"></div>
         <p id="u-status" class="status"></p>
         <ul id="usuarios" class="adm-list"></ul>
-        <p class="adm-note">Toda cuenta nueva es cliente. Solo quien marques como administrador puede entrar a este panel.</p>
+        <p class="adm-note">Toda cuenta nueva es cliente. Solo quien marques como administrador puede entrar a este panel.
+          Con "Puntos" sumas o quitas puntos a una cuenta (1 punto = $1); el cliente ve su saldo en Mi cuenta.</p>
       </div>
 
       <div data-panel="deseadas" hidden>
@@ -253,9 +254,29 @@
     </form>
   </dialog>
 
+  <dialog id="puntos-dlg" class="adm-dialog">
+    <form id="form-puntos" method="dialog">
+      <h2 id="pts-titulo">Puntos</h2>
+      <p class="pts-saldo">Saldo actual: <b id="pts-saldo">0</b> <span class="adm-note">(1 punto = $1)</span></p>
+      <div class="adm-grid">
+        <label>Cantidad de puntos <input id="pts-monto" type="number" min="1" max="10000000" step="1" inputmode="numeric" required placeholder="ej: 5000"></label>
+        <label>Motivo (lo ve el cliente) <input id="pts-motivo" maxlength="200" placeholder="ej: compra pedido #12, canje, regalo"></label>
+      </div>
+      <div class="adm-dialog-actions">
+        <button type="button" id="pts-sumar" class="adm-primary">Sumar puntos</button>
+        <button type="button" id="pts-quitar" class="adm-secondary">Quitar puntos</button>
+        <span class="adm-spacer"></span>
+        <button type="button" id="pts-cerrar" class="adm-secondary">Cerrar</button>
+      </div>
+      <p id="pts-msg" class="adm-msg" role="status"></p>
+      <h3 class="pts-h">Últimos movimientos</h3>
+      <ul id="pts-hist" class="pts-hist"></ul>
+    </form>
+  </dialog>
+
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
   <script src="importar.js?v=1"></script>
-  <script src="admin.js?v=10"></script>
+  <script src="admin.js?v=12"></script>
 </body>
 </html>

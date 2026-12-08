@@ -5,6 +5,9 @@ Clientes y administradores entran con su correo y un código de 8 dígitos (sin 
   WhatsApp con la sesión iniciada quedan registrados.
 - **Administradores**: entran a `admin.html`. Toda cuenta nueva es cliente; solo un administrador puede subir a
   otra cuenta a administrador (pestaña Usuarios).
+- **Puntos** (1 punto = $1): en Usuarios, el botón "pts" de cada cuenta abre una ventana para sumar o quitar
+  puntos con un motivo. El cliente ve su saldo y sus movimientos en Mi cuenta › Mis puntos.
+  Requiere correr una vez `supabase/06-puntos.sql` en el SQL Editor.
 - Los ajustes del panel (precios, destacadas, cambios, cartas extra, textos) pasan a guardarse en Supabase.
   La primera vez se copian desde `ajustes.json`.
 
@@ -45,6 +48,9 @@ Desde ese momento:
 - No hay contraseñas guardadas en ningún lado. La clave "anon" es pública: lo que protege los datos son las
   reglas de `setup.sql` (cada cliente ve solo lo suyo; solo administradores cambian ajustes, pedidos y roles).
 - Un cliente no puede cambiarse a administrador ni modificar un pedido ya enviado.
+- Los puntos solo los cambia la función `ajustar_puntos` de la base de datos, que rechaza a quien no sea
+  administrador. Cada cambio queda en un historial (cuánto, motivo, quién y cuándo) que no se puede editar ni
+  borrar desde la página, y el saldo nunca queda negativo.
 - El panel avisa en rojo cuando un pedido trae un total o precios distintos a los actuales: el precio lo
   calcula el navegador del cliente, así que revísalo antes de cobrar.
 - Las páginas declaran una política de seguridad (Content-Security-Policy, en el `<head>` de `index.html`,
