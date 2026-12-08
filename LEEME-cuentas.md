@@ -19,7 +19,8 @@ Clientes y administradores entran con su correo y un código de 8 dígitos (sin 
 2. **SQL Editor › New query**: pega `supabase/setup.sql`, cambia `TU_CORREO@ejemplo.com` por tu correo y presiona Run.
    Después corre también `supabase/02-mi-cuenta.sql` y `supabase/03-limites.sql` (límites contra abuso:
    tamaño de pedidos, 10 pedidos por hora por cliente, máximo de deseadas y direcciones) y
-   `supabase/04-metricas.sql` (los números del Dashboard del panel; solo los administradores pueden verlos).
+   `supabase/04-metricas.sql` (los números del Dashboard del panel; solo los administradores pueden verlos) y
+   `supabase/05-lista-deseados.sql` (cuántas copias busca cada cliente en su lista de deseados).
 3. **Authentication › Sign In / Providers › Email**: deja Email activado. Activa "Confirm email".
 4. **Authentication › Emails › Templates**: en **Magic Link** y en **Confirm signup**, reemplaza el cuerpo por:
 

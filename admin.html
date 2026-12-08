@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=22">
-  <link rel="stylesheet" href="admin.css?v=7">
+  <link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -74,7 +74,7 @@
           <button type="button" data-tab="tienda">Tienda</button>
           <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos</button>
           <button type="button" data-tab="usuarios" data-solo-supa hidden>Usuarios</button>
-          <button type="button" data-tab="deseadas" data-solo-supa hidden>Más deseadas</button>
+          <button type="button" data-tab="deseadas" data-solo-supa hidden>Lista de deseados</button>
         </nav>
         <div class="adm-save">
           <span id="pendientes" class="adm-msg"></span>
@@ -177,9 +177,19 @@
       </div>
 
       <div data-panel="deseadas" hidden>
+        <div class="filters">
+          <input id="d-q" type="search" placeholder="Buscar carta o cliente…" autocomplete="off">
+          <select id="d-filtro" aria-label="Mostrar">
+            <option value="">Todas</option>
+            <option value="sin">Sin stock (para conseguir)</option>
+            <option value="con">En stock (avisar al cliente)</option>
+          </select>
+        </div>
         <p id="d-status" class="status"></p>
+        <p><button id="d-exportar" class="link-btn" type="button">Exportar a CSV (para comprar o cotizar)</button></p>
         <ul id="deseadas" class="adm-list"></ul>
-        <p class="adm-note">Cartas que tus clientes marcaron como deseadas, de la más pedida a la menos. Útil para saber qué comprar.</p>
+        <p class="adm-note">Lo que tus clientes buscan, aunque no esté en la tienda, de la más pedida a la menos. Toca una carta
+          para ver quién la quiere, qué edición, cuántas copias y su nota. "En stock" cuenta las cartas visibles de la tienda.</p>
       </div>
 
       <div data-panel="importar" hidden>
@@ -277,6 +287,6 @@
   <script src="config.js?v=12"></script>
   <script src="cuenta.js?v=7"></script>
   <script src="importar.js?v=1"></script>
-  <script src="admin.js?v=12"></script>
+  <script src="admin.js?v=13"></script>
 </body>
 </html>
