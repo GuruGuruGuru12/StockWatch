@@ -372,3 +372,34 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 /* ---- Después de enviar el pedido ---- */
 .enviado { margin: 0; font-size: .88rem; color: var(--muted); }
 .enviado .link-btn { margin-left: 4px; }
+
+/* ---- Escritorio ---- */
+/* Filas de Destacadas y Recién llegadas: flechas para recorrerlas con el mouse */
+.fila { position: relative; }
+.fila-flecha { display: none; }
+@media (hover: hover) and (min-width: 900px) {
+  .fila-flecha {
+    display: grid; place-items: center; position: absolute; top: 40%; z-index: 3; width: 44px; height: 44px; padding: 0;
+    border-radius: 50%; border: 1px solid var(--accent); background: rgba(14,30,28,.92); color: var(--accent);
+    font-size: 1.9rem; line-height: 1; box-shadow: 0 2px 10px rgba(0,0,0,.45); transform: translateY(-50%);
+  }
+  .fila-flecha:hover { background: var(--accent); color: var(--accent-ink); }
+  .fila-flecha[hidden] { display: none; }
+  .fila-flecha.izq { left: -14px; }
+  .fila-flecha.der { right: -14px; }
+  .row-grid { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+}
+@media (min-width: 900px) {
+  /* Buscador y orden en la primera fila; los filtros repartidos en la segunda, sin cortar el texto */
+  .filters #f-text { order: 0; flex: 1 1 300px; width: auto; }
+  .filters #f-sort { order: 1; flex: 0 0 250px; }
+  .filters .adv-toggle { order: 2; }
+  .filters::before { content: ""; order: 3; flex-basis: 100%; height: 0; margin-top: -8px; }
+  .filters select:not(#f-sort) { order: 4; flex: 1 1 0; min-width: 0; }
+  /* Las cartas fuera de la pantalla no se dibujan hasta que llegas a ellas */
+  .grid > .card { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+}
+/* Pantallas grandes: se aprovecha más el ancho (más cartas por fila) */
+@media (min-width: 1600px) {
+  .top-inner, main { max-width: 1560px; }
+}
