@@ -1,3 +1,9 @@
+/* Poppins servida desde este sitio (sin Google Fonts: carga antes y sin rastreo). Licencia SIL OFL 1.1. */
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/poppins-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/poppins-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 800; font-display: swap; src: url("fonts/poppins-latin-800-normal.woff2") format("woff2"); }
+
 :root {
   /* Tema Juaco's MTG Shop: verde azulado con estrellas y letras ocre con borde oscuro, como el logo */
   --bg: #2e4f4b;
@@ -334,3 +340,35 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
 /* Verificación anti-bots (solo se ve si Cloudflare pide marcar la casilla) */
 .ts-caja { display: flex; justify-content: center; margin: 10px 0; }
 .ts-caja:empty { margin: 0; }
+
+/* ---- Accesibilidad: foco visible al navegar con teclado ---- */
+button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---- Filtros plegables en el celular: se ve la búsqueda y el orden; el resto con "Filtros" ---- */
+.filtros-toggle, .solo-movil { display: none; }
+@media (max-width: 640px) {
+  .solo-movil { display: inline; }
+  .filtros-toggle {
+    display: block; flex: 1 1 calc(50% - 4px); background: var(--panel); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; font-weight: 600;
+  }
+  .filtros-toggle[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
+  .filters:not(.abiertos) select:not(#f-sort), .filters:not(.abiertos) .adv-toggle { display: none; }
+  .filters #f-sort { order: 1; }
+  .filters .filtros-toggle { order: 1; }
+  .filters select, .filters .adv-toggle { order: 2; }
+  .solo-pc { display: none; }
+  .tabs button { padding: 10px 8px; white-space: nowrap; font-size: .92rem; }
+}
+
+/* ---- Detalle: compartir ---- */
+.detail-links { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+
+/* ---- Después de enviar el pedido ---- */
+.enviado { margin: 0; font-size: .88rem; color: var(--muted); }
+.enviado .link-btn { margin-left: 4px; }

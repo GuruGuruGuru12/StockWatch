@@ -37,13 +37,23 @@
   }
 
   // Renueva el acceso cuando está por vencer (la sesión dura mientras se use al menos cada pocas semanas).
+  // Varias consultas a la vez comparten una sola renovación, y la sesión solo se borra si Supabase
+  // dice que ya no sirve (no por un corte de internet).
+  let renovando = null;
   async function token() {
     if (!sesion) return KEY;
     if (Date.now() > sesion.expira - 60000) {
-      try {
-        const s = await llamar("/auth/v1/token?grant_type=refresh_token", { method: "POST", auth: false, body: { refresh_token: sesion.refresh_token } });
-        guardarSesion(s);
-      } catch (e) { guardarSesion(null); throw e; }
+      if (!renovando) renovando = (async () => {
+        try {
+          const s = await llamar("/auth/v1/token?grant_type=refresh_token", { method: "POST", auth: false, body: { refresh_token: sesion.refresh_token } });
+          guardarSesion(s);
+        } catch (e) {
+          if (e.status === 400 || e.status === 401 || e.status === 403) guardarSesion(null);
+          throw e;
+        } finally { renovando = null; }
+      })();
+      await renovando;
+      if (!sesion) throw Object.assign(new Error("Sesión vencida"), { status: 401 });
     }
     return sesion.access_token;
   }
@@ -172,10 +182,14 @@
   }
   const buscar = (raiz) => raiz.querySelectorAll && raiz.querySelectorAll('input[autocomplete="one-time-code"]').forEach(cajasCodigo);
   buscar(document);
-  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+  // Solo se vigilan los cuadros de login que se dibujan después (en la tienda, el diálogo "Entrar"),
+  // no toda la página: así pintar las cartas no despierta a este código.
+  const vigilar = (raiz) => new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     if (n.nodeType !== 1) return;
     if (n.matches('input[autocomplete="one-time-code"]')) cajasCodigo(n); else buscar(n);
-  }))).observe(document.documentElement, { childList: true, subtree: true });
+  }))).observe(raiz, { childList: true, subtree: true });
+  const iniciar = () => { const d = document.getElementById("cuenta"); if (d) vigilar(d); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
 
 // Nombre de la tienda como logotipo: todo en la misma letra y color ocre.

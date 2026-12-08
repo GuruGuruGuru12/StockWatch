@@ -3,18 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catálogo de cartas</title>
-  <meta name="description" content="Catálogo de cartas sueltas de Magic: The Gathering. Pide por WhatsApp.">
+  <!-- Solo se cargan scripts de este sitio y de la verificación anti-bots; ver LEEME.md si agregas otro servicio. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Juaco's MTG Shop · Cartas sueltas de Magic en Chile</title>
+  <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y pide por WhatsApp. Envíos por Starken o Chilexpress.">
+  <link rel="canonical" href="https://guruguruguru12.github.io/StockWatch/">
   <meta name="theme-color" content="#23403d">
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CL">
+  <meta property="og:site_name" content="Juaco's MTG Shop">
+  <meta property="og:url" content="https://guruguruguru12.github.io/StockWatch/">
   <meta property="og:title" content="Juaco's MTG Shop">
   <meta property="og:description" content="Cartas sueltas de Magic: The Gathering en Chile. Pide por WhatsApp.">
-  <meta property="og:image" content="https://guruguruguru12.github.io/StockWatch/img/logo-512.webp">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=21">
+  <meta property="og:image" content="https://guruguruguru12.github.io/StockWatch/img/compartir.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Logo de Juaco's MTG Shop: cartas sueltas de Magic en Chile">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "Store", "name": "Juaco's MTG Shop",
+    "description": "Cartas sueltas de Magic: The Gathering en Chile. Pedidos por WhatsApp.",
+    "url": "https://guruguruguru12.github.io/StockWatch/", "logo": "https://guruguruguru12.github.io/StockWatch/img/logo-512.webp", "image": "https://guruguruguru12.github.io/StockWatch/img/compartir.jpg",
+    "telephone": "+56978105680", "currenciesAccepted": "CLP", "paymentAccepted": "Transferencia, efectivo",
+    "address": {"@type": "PostalAddress", "addressCountry": "CL"}, "areaServed": "CL"}
+  </script>
+  <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
   <header class="top">
@@ -28,23 +44,25 @@
       </div>
       <nav id="socials" class="socials" aria-label="Redes sociales"></nav>
       <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Entrar</button>
-      <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido">
+      <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido" aria-controls="cart" aria-expanded="false">
         Pedido <span id="cart-count" class="badge">0</span>
       </button>
     </div>
   </header>
 
+  <noscript><p class="notice">El catálogo necesita JavaScript activado para mostrar las cartas. También puedes escribirme por WhatsApp al +56 9 7810 5680.</p></noscript>
   <main>
     <p id="notice" class="notice" hidden></p>
     <nav class="tabs" aria-label="Secciones">
-      <button type="button" data-view="catalogo" class="active">Catálogo</button>
-      <button type="button" data-view="lista">Buscar por lista de mazo</button>
-      <button type="button" data-view="como">Cómo comprar</button>
+      <button type="button" data-view="catalogo" class="active" aria-pressed="true">Catálogo</button>
+      <button type="button" data-view="lista" aria-pressed="false"><span class="solo-pc">Buscar por lista de mazo</span><span class="solo-movil">Lista de mazo</span></button>
+      <button type="button" data-view="como" aria-pressed="false">Cómo comprar</button>
     </nav>
 
     <div id="view-catalogo">
     <section class="filters" aria-label="Filtros">
-      <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off">
+      <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre">
+      <button id="filtros-toggle" class="filtros-toggle" type="button" aria-expanded="false">Filtros</button>
       <select id="f-game" aria-label="Juego"><option value="">Todos los juegos</option></select>
       <select id="f-set" aria-label="Edición"><option value="">Todas las ediciones</option></select>
       <select id="f-cond" aria-label="Condición"><option value="">Toda condición</option></select>
@@ -114,13 +132,13 @@
       </fieldset>
       <label>Costo de maná (CMC)
         <span class="adv-row"><select id="a-cmc-op" aria-label="Comparación CMC"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
-        <input id="a-cmc" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="ej: 3"></span></label>
+        <input id="a-cmc" aria-label="Costo de maná" type="number" min="0" max="20" step="1" inputmode="numeric" placeholder="ej: 3"></span></label>
       <label>Poder
         <span class="adv-row"><select id="a-pow-op" aria-label="Comparación poder"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
-        <input id="a-pow" type="number" min="0" max="20" inputmode="numeric"></span></label>
+        <input id="a-pow" aria-label="Poder" type="number" min="0" max="20" inputmode="numeric"></span></label>
       <label>Resistencia
         <span class="adv-row"><select id="a-tou-op" aria-label="Comparación resistencia"><option value="=">=</option><option value="<=">≤</option><option value=">=">≥</option></select>
-        <input id="a-tou" type="number" min="0" max="20" inputmode="numeric"></span></label>
+        <input id="a-tou" aria-label="Resistencia" type="number" min="0" max="20" inputmode="numeric"></span></label>
       <label>Legal en formato
         <select id="a-formato">
           <option value="">Cualquiera</option>
@@ -146,8 +164,8 @@
         </div>
       </fieldset>
       <label>Precio (CLP)
-        <span class="adv-row"><input id="a-pmin" type="number" min="0" step="100" inputmode="numeric" placeholder="Desde">
-        <input id="a-pmax" type="number" min="0" step="100" inputmode="numeric" placeholder="Hasta"></span></label>
+        <span class="adv-row"><input id="a-pmin" aria-label="Precio desde" type="number" min="0" step="100" inputmode="numeric" placeholder="Desde">
+        <input id="a-pmax" aria-label="Precio hasta" type="number" min="0" step="100" inputmode="numeric" placeholder="Hasta"></span></label>
       <label>Artista
         <input id="a-artista" type="search" placeholder="ej: Rebecca Guay" autocomplete="off"></label>
       <label>Disponibles al menos
@@ -214,13 +232,13 @@
   </main>
 
   <!-- Detalle de carta -->
-  <dialog id="detail" class="detail">
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
     <button class="close" type="button" data-close aria-label="Cerrar">×</button>
     <div id="detail-body"></div>
   </dialog>
 
   <!-- Pedido -->
-  <aside id="cart" class="cart" aria-hidden="true">
+  <aside id="cart" class="cart" aria-hidden="true" aria-label="Tu pedido" inert>
     <div class="cart-head">
       <h2>Tu pedido</h2>
       <button class="close" type="button" id="cart-close" aria-label="Cerrar">×</button>
@@ -231,6 +249,8 @@
       <label>Tu nombre <input id="buyer-name" type="text" autocomplete="name"></label>
       <label>Comuna / forma de entrega <input id="buyer-ship" type="text" placeholder="Ej: Providencia, retiro"></label>
       <button id="send-wa" class="wa-btn" type="button">Enviar pedido por WhatsApp</button>
+      <p id="enviado" class="enviado" role="status" hidden>¿Ya mandaste el mensaje en WhatsApp?
+        <button id="enviado-vaciar" class="link-btn" type="button">Sí, vaciar el pedido</button></p>
       <div class="cart-tools">
         <button id="copy-order" class="link-btn" type="button">Copiar pedido</button>
         <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
@@ -253,7 +273,7 @@
   </dialog>
 
   <script src="config.js?v=12"></script>
-  <script src="cuenta.js?v=6"></script>
-  <script src="app.js?v=16"></script>
+  <script src="cuenta.js?v=7"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
