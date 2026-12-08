@@ -54,8 +54,13 @@
   // Se lee solo nombre, nombre en inglés, edición, cantidad y precio: suficiente para decir si la tenemos.
   let stockPromesa = null;
   function stock() {
-    if (!stockPromesa) stockPromesa = fetch((CFG.stockUrl || "stock.csv") + "?_=" + Date.now(), { cache: "no-store" })
-      .then((r) => r.text()).then(indexarStock).catch(() => new Map());
+    // stock.json es la versión liviana que genera la Action; si no está, el CSV. Usa la caché del navegador.
+    const url = CFG.stockUrl || "stock.csv";
+    if (!stockPromesa) stockPromesa = (url === "stock.csv"
+      ? fetch("stock.json").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then(indexarJSON)
+      : Promise.reject())
+      .catch(() => fetch(url).then((r) => r.text()).then(indexarStock))
+      .catch(() => new Map());
     return stockPromesa;
   }
   function filasCSV(text) {
@@ -71,9 +76,16 @@
     if (f !== "" || row.length) { row.push(f); rows.push(row); }
     return rows;
   }
+  function indexarJSON({ cols, rows }) {
+    const head = cols.map(norm);
+    return indexarFilas(head, rows);
+  }
   function indexarStock(text) {
     const rows = filasCSV(text.replace(/^﻿/, ""));
     const head = rows.shift().map(norm);
+    return indexarFilas(head, rows);
+  }
+  function indexarFilas(head, rows) {
     const ix = (k) => head.indexOf(k);
     const iN = ix("nombre"), iE = ix("nombre_en"), iS = ix("edicion"), iC = ix("cantidad"), iP = ix("precio");
     const mapa = new Map(); // nombre normalizado -> [{edicion, cantidad, precio}]
@@ -223,6 +235,7 @@
     for (const k of ["alias", "nombre", "direccion", "comuna", "region", "telefono", "notas"]) d[k] = f.elements[k].value.trim();
     const principal = f.elements.principal.checked || !dirs.length;
     const id = f.elements.id.value;
+    if (!principal) d.principal = false;  // al editar, desmarcar "principal" sí la desmarca
     try {
       const r = id
         ? await C.rest(`direcciones?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: d })
@@ -255,8 +268,8 @@
 
   // ------------------------------------------------------------ Pestañas
   function mostrarTab(t) {
-    const b = document.querySelector(`.mc-tabs button[data-tab="${t}"]`);
-    if (!b) return;
+    const b = [...document.querySelectorAll(".mc-tabs button")].find((x) => x.dataset.tab === t);
+    if (!b) return;  // un enlace con un # desconocido no rompe la página
     for (const x of document.querySelectorAll(".mc-tabs button")) x.classList.toggle("active", x === b);
     for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== t;
     history.replaceState(null, "", "#" + t);

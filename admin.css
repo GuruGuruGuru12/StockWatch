@@ -48,3 +48,4 @@
 .adm-ok { color: #8fdcab; }
 .adm-warn { color: #f0c27b; }
 #form-tienda textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; resize: vertical; }
+.adm-alerta { margin: 2px 0 0; padding: 6px 10px; border-radius: 8px; background: #5a2a22; color: #ffd9cc; font-size: .85rem; }

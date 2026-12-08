@@ -65,7 +65,7 @@
       version = r[0] ? r[0].actualizado : null;
       AJ = Object.assign({}, VACIO, (r[0] && r[0].data) || {});
       if (esVacio(AJ)) {  // primera vez: parte desde el ajustes.json que ya estaba publicado
-        try { const j = await (await fetch("ajustes.json?_=" + Date.now(), { cache: "no-store" })).json(); AJ = Object.assign({}, VACIO, j); } catch { /* sin archivo */ }
+        try { const j = await (await fetch("ajustes.json", { cache: "no-cache" })).json(); AJ = Object.assign({}, VACIO, j); } catch { /* sin archivo */ }
       }
       original = JSON.stringify(AJ);
       return;
@@ -192,7 +192,9 @@
     $("#p-status").textContent = "Cargando…";
     try {
       const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${filtro ? "&estado=eq." + filtro : ""}`);
-      const perfiles = await C.rest("perfiles?select=id,email,nombre,telefono,comuna,direccion");
+      const ids = [...new Set(pedidos.map((x) => x.usuario))];
+      const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
+      pedidosVistos = pedidos; perfilesVistos = perfiles;
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
       $("#p-status").textContent = `${pedidos.length} pedidos${pedidos.length === 200 ? " (los 200 más recientes)" : ""}`;
       $("#pedidos").replaceChildren(...pedidos.map((x) => {
@@ -205,10 +207,44 @@
               catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
             } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
           el("div", {}, [x.nombre || u.nombre, u.email, u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
-          el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")));
+          x.nota ? el("div", { class: "adm-note" }, x.nota) : null,
+          el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")),
+          revisarPrecios(x));
       }));
     } catch (e) { $("#p-status").textContent = "No se pudieron cargar los pedidos."; }
   }
+  // Los precios del pedido los calcula el navegador del cliente: aquí se comparan con los de hoy.
+  function precioActual(sku) {
+    if (AJ.precios[sku] != null && AJ.precios[sku] !== "") return parseInt(AJ.precios[sku], 10) || 0;
+    const e = AJ.extra.find((y) => y.sku === sku);
+    if (e) return parseInt(e.precio, 10) || 0;
+    const r = stock.find((y) => y.sku === sku);
+    return r ? parseInt(r.precio, 10) || 0 : null;
+  }
+  function revisarPrecios(x) {
+    const items = Array.isArray(x.items) ? x.items : [];
+    const suma = items.reduce((t, i) => t + (parseInt(i.cantidad, 10) || 0) * (parseInt(i.precio, 10) || 0), 0);
+    const avisos = [];
+    if (suma !== x.total) avisos.push(`el total (${CLP.format(x.total)}) no calza con la suma de las cartas (${CLP.format(suma)})`);
+    const distintos = items.filter((i) => { const p = precioActual(i.sku); return p != null && p > 0 && p !== i.precio; });
+    if (distintos.length) avisos.push(`precio distinto al actual en: ${distintos.map((i) => `${i.nombre} (${CLP.format(i.precio || 0)} vs ${CLP.format(precioActual(i.sku))})`).join(", ")}`);
+    return avisos.length ? el("p", { class: "adm-alerta" }, "Revisa antes de cobrar: " + avisos.join("; ") + ".") : null;
+  }
+  let pedidosVistos = [], perfilesVistos = [];
+  function exportarPedidos() {
+    const porId = Object.fromEntries(perfilesVistos.map((u) => [u.id, u]));
+    const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`.replace(/^"([=+\-@])/, '"\'$1');
+    const filas = [["pedido", "fecha", "estado", "total", "nombre", "correo", "telefono", "entrega", "nota", "cartas"]]
+      .concat(pedidosVistos.map((x) => { const u = porId[x.usuario] || {};
+        return [x.id, x.creado, x.estado, x.total, x.nombre || u.nombre, u.email, u.telefono, x.comuna, x.nota,
+          (x.items || []).map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle}) ${i.precio}`).join(" | ")]; }));
+    const csv = "\ufeff" + filas.map((f) => f.map(q).join(",")).join("\r\n");
+    const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })),
+      download: `pedidos-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   async function renderUsuarios() {
     $("#u-status").textContent = "Cargando…";
     try {
@@ -277,8 +313,20 @@
 
   async function cargarStock() {
     $("#q-status").textContent = "Cargando stock…";
-    const res = await fetch((CFG.stockUrl || "stock.csv") + "?_=" + Date.now(), { cache: "no-store" });
-    stock = parseCSV(await res.text()).filter((r) => r.nombre && r.sku).map((r) => {
+    // stock.json (liviano) si existe; "no-cache" pregunta a GitHub si cambió y solo baja lo nuevo.
+    const url = CFG.stockUrl || "stock.csv";
+    let filas = null;
+    if (url === "stock.csv") {
+      try {
+        const r = await fetch("stock.json", { cache: "no-cache" });
+        if (r.ok) {
+          const { cols, rows } = await r.json();
+          filas = rows.map((row) => { const o = {}; cols.forEach((c, i) => { o[norm(c)] = row[i] || ""; }); return o; });
+        }
+      } catch { /* sigue con el CSV */ }
+    }
+    if (!filas) filas = parseCSV(await (await fetch(url, { cache: "no-cache" })).text());
+    stock = filas.filter((r) => r.nombre && r.sku).map((r) => {
       r.acabado = r.acabado || (/^s/i.test(r.foil) ? "Foil" : "Normal");
       r.edicion = (r.edicion || "").toLowerCase();
       return r;
@@ -535,6 +583,7 @@
     $("#codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") verificarCodigo(); });
     $("#otro-correo").addEventListener("click", () => { $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true; $("#login-msg").textContent = ""; });
     $("#p-estado").addEventListener("change", renderPedidos);
+    $("#p-exportar").addEventListener("click", exportarPedidos);
     $("#u-q").addEventListener("input", () => renderUsuarios());
     $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
     $("#token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#entrar").click(); });
@@ -561,7 +610,12 @@
       if (b.dataset.tab === "deseadas") renderDeseadas();
     });
     window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
-    if (SUPA) { if (C.sesion) entrarSupa(); return; }
+    if (SUPA) {
+      // Con cuentas por correo ya no se usa el token de GitHub: se borra si quedó guardado de antes.
+      localStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TOKEN_KEY);
+      if (C.sesion) entrarSupa();
+      return;
+    }
     const guardado = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
     if (guardado) entrar(guardado, !!localStorage.getItem(TOKEN_KEY));
   });

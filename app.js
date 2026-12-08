@@ -95,6 +95,13 @@
   function norm(s) {
     return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   }
+  // Versión normalizada de un campo de la carta, calculada una sola vez (la búsqueda corre en cada tecla).
+  function nf(it, campo) {
+    const c = it._n || (it._n = {});
+    const v = it[campo] || "";
+    if (!c[campo] || c[campo][0] !== v) c[campo] = [v, norm(v)];
+    return c[campo][1];
+  }
 
   function toInt(s) {
     const n = parseInt(String(s || "").replace(/[^\d-]/g, ""), 10);
@@ -297,9 +304,9 @@
   }
   function matchesAdv(it, a) {
     if (!advCount(a)) return true;
-    const tipo = norm(it.tipo);
+    const tipo = nf(it, "tipo");
     const [pw, tg] = (it.pt || "").split("/").map((x) => (/^-?\d+(\.\d+)?$/.test(x || "") ? parseFloat(x) : NaN));
-    return (!a.texto || norm(it.texto).includes(a.texto) || norm(it.nombre).includes(a.texto)) &&
+    return (!a.texto || nf(it, "texto").includes(a.texto) || nf(it, "nombre").includes(a.texto)) &&
       (!a.tipo || (a.tipo === "tribal" ? /tribal|kindred/.test(tipo) : tipo.includes(a.tipo))) &&
       (!a.subtipo || (tipo.split(/[—-]/)[1] || "").includes(a.subtipo)) &&
       matchesColors(it, a) &&
@@ -311,7 +318,7 @@
       (!a.variante || (it.variante || []).includes(a.variante)) &&
       (!a.rar.length || a.rar.includes(it.rareza) || (a.rar.includes("special") && it.rareza === "bonus")) &&
       (a.pmin == null || it.precio >= a.pmin) && (a.pmax == null || (it.precio > 0 && it.precio <= a.pmax)) &&
-      (!a.artista || norm(it.artista).includes(a.artista)) &&
+      (!a.artista || nf(it, "artista").includes(a.artista)) &&
       (a.cant == null || it.cantidad >= a.cant);
   }
 
@@ -337,9 +344,11 @@
     const a = advFilters();
     const n = advCount(a);
     $("#adv-toggle").textContent = n ? `Búsqueda avanzada (${n})` : "Búsqueda avanzada";
+    const nf2 = [f.game, f.set, f.cond, f.lang, f.foil, f.color].filter(Boolean).length + n;
+    $("#filtros-toggle").textContent = nf2 ? `Filtros (${nf2})` : "Filtros";
     const out = items.filter((it) =>
       (CFG.mostrarAgotadas || it.cantidad > 0) &&
-      (!f.text || norm(it.nombre).includes(f.text) || (it.nombreEn && norm(it.nombreEn).includes(f.text))) &&
+      (!f.text || nf(it, "nombre").includes(f.text) || (it.nombreEn && nf(it, "nombreEn").includes(f.text))) &&
       (!f.game || it.juego === f.game) &&
       (!f.set || it.set === f.set) &&
       (!f.cond || it.cond === f.cond) &&
@@ -477,7 +486,7 @@
       el("div", { class: "detail-grid" },
         el("div", { class: "detail-img" }, imageFor(it, true)),
         el("div", {},
-          el("h2", {}, it.nombre, " ", corazon(it)),
+          el("h2", {}, el("span", { id: "detail-title" }, it.nombre), " ", corazon(it)),
           it.tipo ? el("p", { class: "muted" }, it.tipo) : null,
           it.nombreEn && norm(it.nombreEn) !== norm(it.nombre) ? el("p", { class: "muted" }, "En inglés: " + it.nombreEn) : null,
           it.texto ? el("p", { class: "oracle" }, it.texto) : null,
@@ -499,17 +508,49 @@
           el("p", { class: "price big" }, money(it.precio)),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
             onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al pedido"),
-          it.scryUrl ? el("p", {}, el("a", { href: it.scryUrl, target: "_blank", rel: "noopener" }, "Ver en Scryfall")) : null
+          el("p", { class: "detail-links" },
+            el("button", { type: "button", class: "link-btn", onclick: (e) => compartirCarta(it, e.currentTarget) },
+              navigator.share ? "Compartir esta carta" : "Copiar enlace a esta carta"),
+            it.scryUrl ? el("a", { href: it.scryUrl, target: "_blank", rel: "noopener" }, "Ver en Scryfall") : null)
         )
       )
     );
-    if (!$("#detail").open) $("#detail").showModal();
+    if (!$("#detail").open) {
+      $("#detail").showModal();
+      // Cada carta tiene su enlace (#carta=SKU): se puede compartir y el botón Atrás cierra el detalle.
+      const hash = "#carta=" + encodeURIComponent(it.sku);
+      if (location.hash !== hash) { history.pushState({ carta: it.sku }, "", hash); detalleConHistoria = true; }
+    }
     detalleAbierto = it;
     if (!it.texto && it.scryOk) cargarTextos().then(() => {
       if (it.texto && detalleAbierto === it && $("#detail").open) openDetail(it);
     });
   }
   let detalleAbierto = null;
+  let detalleConHistoria = false;  // true si abrir el detalle agregó una entrada al historial
+
+  const enlaceCarta = (it) => location.origin + location.pathname + "#carta=" + encodeURIComponent(it.sku);
+  async function compartirCarta(it, btn) {
+    const url = enlaceCarta(it);
+    if (navigator.share) {
+      try { await navigator.share({ title: it.nombre, text: `${it.nombre} · ${money(it.precio)} en ${CFG.nombre}`, url }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    copyText(url, btn);
+  }
+  function alCerrarDetalle() {
+    detalleAbierto = null;
+    if (!/^#carta=/.test(location.hash)) return;
+    if (detalleConHistoria) { detalleConHistoria = false; history.back(); }
+    else history.replaceState(null, "", location.pathname + location.search);
+  }
+  function cartaDelEnlace() {
+    const m = /^#carta=(.+)$/.exec(location.hash);
+    if (!m) { if ($("#detail").open) { detalleConHistoria = false; $("#detail").close(); } return; }
+    const it = bySku(decodeURIComponent(m[1]));
+    if (it && !(detalleAbierto === it && $("#detail").open)) { detalleConHistoria = false; openDetail(it); }
+    else if (!it) history.replaceState(null, "", location.pathname + location.search);
+  }
 
   function refresh() {
     homeHecha = false;  // el pedido cambió: actualiza los botones de la portada
@@ -518,7 +559,10 @@
   }
 
   function showView(v) {
-    for (const b of document.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.view === v);
+    for (const b of document.querySelectorAll(".tabs button")) {
+      b.classList.toggle("active", b.dataset.view === v);
+      b.setAttribute("aria-pressed", String(b.dataset.view === v));
+    }
     $("#view-catalogo").hidden = v !== "catalogo";
     $("#view-lista").hidden = v !== "lista";
     $("#view-como").hidden = v !== "como";
@@ -670,7 +714,8 @@
     const unpriced = lines.some((l) => !l.it.precio);
     $("#cart-total").textContent = CLP.format(total) + (unpriced ? " + cartas a consultar" : "");
     $("#copy-order").disabled = $("#dl-order").disabled = !count;
-    $("#send-wa").disabled = !count;
+    $("#send-wa").disabled = !count || enviando;
+    if (!count) $("#enviado").hidden = true;
     $("#cart-items").replaceChildren(...(lines.length ? lines.map(({ it, qty }) =>
       el("li", {},
         el("div", { class: "ci-name" }, el("strong", {}, it.nombre), el("small", {}, describe(it))),
@@ -721,23 +766,32 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // Referencia corta del pedido (va en el WhatsApp y en "Mis pedidos", para cruzarlos en el panel).
+  const nuevaRef = () => (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 4)).toUpperCase();
+  let enviando = false;
   function sendWhatsApp() {
-    if (!cartLines().length) return;
-    const msg = orderText();
+    if (!cartLines().length || enviando) return;  // un doble toque no manda (ni guarda) dos pedidos
+    enviando = true;
+    const btn = $("#send-wa");
+    btn.disabled = true;
+    const ref = nuevaRef();
+    const msg = orderText().trimEnd() + `\nRef: ${ref}`;
     const phone = String(CFG.whatsapp).replace(/\D/g, "");
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
-    guardarPedido();  // con cuenta iniciada, el pedido queda en "Mis pedidos" (y en el panel)
+    guardarPedido(ref);  // con cuenta iniciada, el pedido queda en "Mis pedidos" (y en el panel)
+    $("#enviado").hidden = false;
+    setTimeout(() => { enviando = false; renderCart(); }, 4000);
   }
 
   // ------------------------------------------------------------ Mi cuenta
   const C = window.Cuenta;
-  function guardarPedido() {
+  function guardarPedido(ref) {
     if (!C || !C.activo || !C.sesion) return;
     const lines = cartLines();
     C.rest("pedidos", { method: "POST", headers: { Prefer: "return=minimal" }, body: {
       items: lines.map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it), cantidad: qty, precio: it.precio })),
       total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
-      nombre: $("#buyer-name").value.trim(), comuna: $("#buyer-ship").value.trim(),
+      nombre: $("#buyer-name").value.trim(), comuna: $("#buyer-ship").value.trim(), nota: ref ? "Ref " + ref : "",
     } }).catch((e) => console.warn("No se pudo guardar el pedido en tu cuenta:", e));
   }
 
@@ -847,10 +901,17 @@
     if (C.sesion) { await cargarUsuario(); render(false); }
   }
 
+  let focoAntesDelCarrito = null;
   function openCart(open) {
-    $("#cart").classList.toggle("open", open);
-    $("#cart").setAttribute("aria-hidden", String(!open));
+    const c = $("#cart");
+    if (open === c.classList.contains("open")) return;
+    c.classList.toggle("open", open);
+    c.setAttribute("aria-hidden", String(!open));
+    c.inert = !open;
     $("#backdrop").hidden = !open;
+    $("#cart-btn").setAttribute("aria-expanded", String(open));
+    if (open) { focoAntesDelCarrito = document.activeElement; $("#cart-close").focus(); }
+    else if (focoAntesDelCarrito && c.contains(document.activeElement)) focoAntesDelCarrito.focus();
   }
 
   // ------------------------------------------------------------------ Init
@@ -867,7 +928,7 @@
     }
     if (!ok && CFG.ajustesUrl) {
       try {
-        const res = await fetch(CFG.ajustesUrl + "?_=" + Date.now(), { cache: "no-store" });
+        const res = await fetch(CFG.ajustesUrl, { cache: "no-cache" });  // pregunta si cambió; si no, no baja nada
         if (res.ok) AJ = Object.assign(AJ, await res.json());
       } catch (e) { console.warn("Sin ajustes.json:", e); }
     }
@@ -911,7 +972,7 @@
 
   async function init() {
     await loadAjustes();
-    document.title = `${CFG.nombre} · Catálogo`;
+    document.title = `${CFG.nombre} · ${CFG.lema || "Catálogo"}`;
     window.pintarMarca($("#store-name"), CFG.nombre);
     $("#store-tagline").textContent = CFG.lema;
     if (CFG.pagoEnvio) $("#como-pago").textContent = CFG.pagoEnvio;
@@ -958,6 +1019,15 @@
     $("#detail").addEventListener("click", (e) => {
       if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#detail").close();
     });
+    $("#detail").addEventListener("close", alCerrarDetalle);
+    $("#enviado-vaciar").addEventListener("click", () => { cart = {}; saveCart(); renderCart(); refresh(); openCart(false); });
+    // Filtros plegables en el celular
+    const ft = $("#filtros-toggle");
+    ft.addEventListener("click", () => {
+      const abiertos = !$(".filters").classList.contains("abiertos");
+      $(".filters").classList.toggle("abiertos", abiertos);
+      ft.setAttribute("aria-expanded", String(abiertos));
+    });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") openCart(false); });
 
     try {
@@ -970,6 +1040,8 @@
     reconcileCart();
     const h = /^#buscar=(.+)$/.exec(location.hash);
     if (h) { $("#f-text").value = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); }
+    cartaDelEnlace();
+    window.addEventListener("popstate", cartaDelEnlace);
     initCuenta();
     buildFilterOptions();
     render();

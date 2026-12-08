@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex">
   <title>Administrador · Catálogo</title>
   <link rel="icon" type="image/png" href="img/favicon.png">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;800&display=swap">
-  <link rel="stylesheet" href="styles.css?v=21">
-  <link rel="stylesheet" href="admin.css?v=3">
+  <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="admin.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -134,6 +135,7 @@
           </select>
         </div>
         <p id="p-status" class="status"></p>
+        <p><button id="p-exportar" class="link-btn" type="button">Exportar estos pedidos a CSV (respaldo)</button></p>
         <ul id="pedidos" class="adm-list"></ul>
         <p class="adm-note">Aquí aparecen los pedidos que clientes con cuenta envían por WhatsApp. Cambiar el estado no toca el stock de Scry.</p>
       </div>
@@ -224,8 +226,8 @@
   </dialog>
 
   <script src="config.js?v=12"></script>
-  <script src="cuenta.js?v=6"></script>
+  <script src="cuenta.js?v=7"></script>
   <script src="importar.js?v=1"></script>
-  <script src="admin.js?v=8"></script>
+  <script src="admin.js?v=9"></script>
 </body>
 </html>
