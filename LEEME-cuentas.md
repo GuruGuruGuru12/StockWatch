@@ -59,8 +59,10 @@ Después de cada sincronización con Scry, la GitHub Action revisa las listas de
 cada cliente con las cartas de su lista que llegaron (un correo por cliente, máximo 40 por corrida). No repite el
 aviso; si la carta se agota y vuelve a llegar, avisa de nuevo. Requiere `07-reservas-y-avisos.sql` y tres
 secretos en GitHub (**Settings › Secrets and variables › Actions › New repository secret**):
-- `SUPABASE_SERVICE_KEY`: la clave **service_role** de Supabase (**Project Settings › API**). Es secreta:
-  nunca la pongas en `config.js` ni en la página.
+- `SUPABASE_SERVICE_KEY`: una clave secreta de Supabase. En **Settings › API Keys**, pestaña
+  "Publishable and secret API keys", sección **Secret keys** (empieza con `sb_secret_`; si no hay, crea una con
+  "Add new secret key"). También sirve la `service_role` de la pestaña de claves Legacy. Es secreta: nunca la
+  pongas en `config.js` ni en la página.
 - `SMTP_USUARIO`: el Gmail que ya envía los códigos.
 - `SMTP_CLAVE`: la contraseña de aplicación de ese Gmail (la misma del paso 2 sirve).
 

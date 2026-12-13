@@ -7,7 +7,8 @@ Lo corre la GitHub Action después de cada sincronización con Scry. Para cada c
 Cada cliente recibe un solo correo por corrida, con todas sus cartas que llegaron.
 
 Necesita estos secretos del repositorio (Settings > Secrets and variables > Actions):
-  SUPABASE_SERVICE_KEY  clave "service_role" de Supabase (Project Settings > API). Es secreta: nunca en la página.
+  SUPABASE_SERVICE_KEY  clave secreta de Supabase (Settings > API Keys: "Secret key" sb_secret_..., o la
+                        "service_role" de la pestaña Legacy). Es secreta: nunca en la página.
   SMTP_USUARIO          correo que envía (el mismo Gmail de los códigos de acceso).
   SMTP_CLAVE            contraseña de aplicación de ese Gmail.
 Opcionales: SMTP_HOST (smtp.gmail.com), SMTP_PUERTO (465), MAX_CORREOS (40 por corrida).
@@ -51,7 +52,10 @@ class Supa:
         self.url, self.clave = url, clave
 
     def pedir(self, ruta, metodo="GET", cuerpo=None, extra=None):
-        h = {"apikey": self.clave, "Authorization": f"Bearer {self.clave}", "Content-Type": "application/json"}
+        h = {"apikey": self.clave, "Content-Type": "application/json"}
+        # Las claves nuevas (sb_secret_...) van solo en "apikey"; la service_role antigua (un JWT) también en Authorization.
+        if self.clave.startswith("eyJ"):
+            h["Authorization"] = f"Bearer {self.clave}"
         h.update(extra or {})
         data = json.dumps(cuerpo).encode() if cuerpo is not None else None
         req = urllib.request.Request(f"{self.url}/rest/v1/{ruta}", data=data, method=metodo, headers=h)
