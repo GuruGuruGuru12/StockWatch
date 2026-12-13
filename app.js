@@ -1033,7 +1033,11 @@
     $("#dl-order").addEventListener("click", downloadOrder);
     for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => showView(b.dataset.view));
     for (const b of document.querySelectorAll("[data-ir]")) b.addEventListener("click", () => showView(b.dataset.ir));
-    const irComo = () => { if (location.hash === "#como-comprar") showView("como"); };
+    // Enlaces directos a una pestaña (los usa links.html): #como-comprar y #lista-de-mazo.
+    const irComo = () => {
+      if (location.hash === "#como-comprar") showView("como");
+      else if (location.hash === "#lista-de-mazo") { showView("lista"); $(".tabs").scrollIntoView({ block: "start" }); }
+    };
     window.addEventListener("hashchange", irComo); irComo();
     $("#deck-search").addEventListener("click", () => { deckEntries = parseDeckList($("#deck-text").value); renderDeck(); });
     $("#deck-text").addEventListener("keydown", (e) => {
