@@ -45,6 +45,34 @@ Desde ese momento:
 - La tienda muestra el botón "Entrar" / "Mi cuenta".
 - `admin.html` pide correo y código en vez del token de GitHub (tu correo ya es administrador).
 
+## Stock reservado por pedidos confirmados
+Corre `supabase/07-reservas-y-avisos.sql` una vez en el SQL Editor. Desde ahí:
+- Al pasar un pedido a **Confirmado** (o Pagado, Enviado, Entregado) en el panel, sus cartas se descuentan de la
+  tienda por 12 horas (`horasReserva` en `config.js`). En ese rato descuéntalas también en Scry; la
+  sincronización (cada 6 horas) trae el stock real. Si cancelas el pedido, las cartas vuelven.
+- Para ventas sin cuenta (WhatsApp, en persona), en la pestaña **Cartas** del panel usa **Vendí 1**.
+  **Deshacer** borra la última venta marcada a mano.
+- La tienda solo puede leer cuántas unidades de cada SKU están reservadas, nunca de quién es el pedido.
+
+## Aviso por correo de cartas deseadas
+Después de cada sincronización con Scry, la GitHub Action revisa las listas de deseados y manda un correo a
+cada cliente con las cartas de su lista que llegaron (un correo por cliente, máximo 40 por corrida). No repite el
+aviso; si la carta se agota y vuelve a llegar, avisa de nuevo. Requiere `07-reservas-y-avisos.sql` y tres
+secretos en GitHub (**Settings › Secrets and variables › Actions › New repository secret**):
+- `SUPABASE_SERVICE_KEY`: la clave **service_role** de Supabase (**Project Settings › API**). Es secreta:
+  nunca la pongas en `config.js` ni en la página.
+- `SMTP_USUARIO`: el Gmail que ya envía los códigos.
+- `SMTP_CLAVE`: la contraseña de aplicación de ese Gmail (la misma del paso 2 sirve).
+
+Sin los secretos, ese paso no hace nada. Para ver qué enviaría sin enviar: `python3 avisar_deseadas.py --prueba`
+con `SUPABASE_SERVICE_KEY` en el entorno.
+
+## Contador de visitas (Cloudflare Web Analytics)
+Gratis y sin cookies. En https://dash.cloudflare.com (la misma cuenta del CAPTCHA) entra a
+**Analytics & Logs › Web Analytics › Add a site**, escribe `guruguruguru12.github.io` y elige la opción manual
+(sin cambiar DNS). Copia el valor de `token` del código que te muestra y pégalo en `analytics` de `config.js`.
+Cuenta las visitas de la tienda, Mi cuenta y la página de enlaces, y muestra de dónde llegan.
+
 ## Seguridad
 - No hay contraseñas guardadas en ningún lado. La clave "anon" es pública: lo que protege los datos son las
   reglas de `setup.sql` (cada cliente ve solo lo suyo; solo administradores cambian ajustes, pedidos y roles).
@@ -55,5 +83,5 @@ Desde ese momento:
 - El panel avisa en rojo cuando un pedido trae un total o precios distintos a los actuales: el precio lo
   calcula el navegador del cliente, así que revísalo antes de cobrar.
 - Las páginas declaran una política de seguridad (Content-Security-Policy, en el `<head>` de `index.html`,
-  `cuenta.html` y `admin.html`): solo se cargan scripts de este sitio y de Cloudflare Turnstile, y solo se
-  conecta con Supabase, Scryfall, GitHub y Google Sheets. Si agregas otro servicio, súmalo ahí en las tres.
+  `cuenta.html` y `admin.html`): solo se cargan scripts de este sitio, de Cloudflare Turnstile y del contador de
+  Cloudflare, y solo se conecta con Supabase, Scryfall, GitHub, Google Sheets y Cloudflare. Si agregas otro servicio, súmalo ahí en las tres.

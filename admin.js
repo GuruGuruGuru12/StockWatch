@@ -178,7 +178,7 @@
     $("#logout").hidden = false;
     $("#login-msg").textContent = "";
     for (const b of document.querySelectorAll("[data-solo-supa]")) b.hidden = !SUPA;
-    await cargarStock();
+    await Promise.all([cargarStock(), cargarReservas()]);
     llenarTienda();
     renderFilas();
     renderExtras();
@@ -204,7 +204,14 @@
           el("div", { class: "adm-pedido-head" }, el("b", {}, `#${x.id}`), ` · ${new Date(x.creado).toLocaleString("es-CL")} · `,
             el("b", {}, CLP.format(x.total)),
             el("select", { "aria-label": "Estado", onchange: async (e) => {
-              try { await C.rest(`pedidos?id=eq.${x.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { estado: e.target.value } }); }
+              try {
+                await C.rest(`pedidos?id=eq.${x.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { estado: e.target.value } });
+                const antes = x.estado; x.estado = e.target.value;
+                await cargarReservas(); renderFilas();
+                if (HORAS_RESERVA && e.target.value === "cancelado") $("#p-status").textContent = `Pedido #${x.id} cancelado: sus cartas vuelven a la tienda.`;
+                else if (HORAS_RESERVA && ["pendiente", "cancelado"].includes(antes) && e.target.value !== "pendiente")
+                  $("#p-status").textContent = `Pedido #${x.id}: sus cartas se descuentan de la tienda por ${HORAS_RESERVA} horas. Descuéntalas también en Scry.`;
+              }
               catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
             } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
           el("div", {}, [x.nombre || u.nombre, u.email, u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
@@ -591,6 +598,39 @@
     });
   }
 
+  // ---------- Reservas (solo con Supabase): unidades vendidas que la tienda descuenta mientras llegan a Scry
+  const HORAS_RESERVA = Math.min(72, Math.max(0, Math.round(Number(CFG.horasReserva ?? 12) || 0)));
+  let reservadas = new Map();   // sku -> unidades reservadas en las últimas HORAS_RESERVA horas
+  async function cargarReservas() {
+    if (!SUPA || !HORAS_RESERVA) return;
+    try {
+      const r = await C.rest(`rpc/stock_reservado?horas=${HORAS_RESERVA}`);
+      reservadas = new Map((r || []).map((x) => [x.sku, Number(x.cantidad) || 0]));
+    } catch { /* falta correr supabase/07-reservas-y-avisos.sql: el panel sigue sin reservas */ }
+  }
+  async function venderUna(r, btn) {
+    btn.disabled = true;
+    try {
+      await C.rest("reservas", { method: "POST", headers: { Prefer: "return=minimal" }, body: { sku: r.sku, cantidad: 1 } });
+      await cargarReservas();
+      $("#q-status").textContent = `${r.nombre}: 1 unidad descontada de la tienda por ${HORAS_RESERVA} horas. Descuéntala también en Scry.`;
+    } catch (e) { $("#q-status").textContent = "No se pudo descontar: " + e.message; }
+    renderFilas();
+  }
+  async function deshacerVenta(r, btn) {
+    btn.disabled = true;
+    try {
+      const ult = await C.rest(`reservas?select=id&sku=eq.${encodeURIComponent(r.sku)}&pedido=is.null&order=creado.desc&limit=1`);
+      if (!ult.length) { $("#q-status").textContent = "Esa reserva viene de un pedido: cancélalo en la pestaña Pedidos."; }
+      else {
+        await C.rest(`reservas?id=eq.${ult[0].id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        await cargarReservas();
+        $("#q-status").textContent = `${r.nombre}: se deshizo la última venta marcada a mano.`;
+      }
+    } catch (e) { $("#q-status").textContent = "No se pudo deshacer: " + e.message; }
+    renderFilas();
+  }
+
   // Vista de una carta: fila original de Scry + cambios hechos a mano
   const CAMPOS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion", "acabado", "cantidad", "imagen", "notas"];
   function vista(raw, extra) {
@@ -622,7 +662,12 @@
       return el("tr", { class: ocul.has(r.sku) ? "adm-oculta" : null },
         el("td", {}, el("b", {}, r.nombre), el("br"), el("small", {}, r.sku + (r.extra ? " · agregada a mano" : r.editada ? " · editada" : ""))),
         el("td", {}, [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado].filter(Boolean).join(" · ")),
-        el("td", {}, String(r.cantidad)),
+        el("td", {}, String(r.cantidad),
+          reservadas.get(r.sku) ? [el("br"), el("small", { class: "adm-reservada" }, `−${reservadas.get(r.sku)} vendida${reservadas.get(r.sku) > 1 ? "s" : ""}`)] : null,
+          SUPA && HORAS_RESERVA ? [el("br"), el("button", { type: "button", class: "link-btn",
+            title: `Descuenta 1 unidad de la tienda por ${HORAS_RESERVA} horas (venta por WhatsApp sin cuenta, en persona, etc.)`,
+            disabled: r.cantidad - (reservadas.get(r.sku) || 0) <= 0, onclick: (e) => venderUna(r, e.currentTarget) }, "Vendí 1")] : null,
+          reservadas.get(r.sku) ? [" ", el("button", { type: "button", class: "link-btn", onclick: (e) => deshacerVenta(r, e.currentTarget) }, "Deshacer")] : null),
         el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
         el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
           placeholder: r.extra ? "" : "igual a Scry", "aria-label": "Precio web",

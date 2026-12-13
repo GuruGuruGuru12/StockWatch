@@ -42,8 +42,10 @@ window.TIENDA = {
 
   // Enlaces a tus redes, se muestran arriba a la derecha.
   redes: [
-    // { nombre: "Instagram", url: "https://instagram.com/tu_tienda" },
-    // { nombre: "Facebook", url: "https://facebook.com/tu_tienda" },
+    { nombre: "Instagram", url: "https://instagram.com/latiendadeljuacomtg" },
+    { nombre: "Scry", url: "https://marketplace.scry.cl/juaco-s-mtg-shop" },
+    { nombre: "Spark TCG", url: "https://sparktcg.store/stores/juacos-mtg-shop" },
+    { nombre: "Más enlaces", url: "links.html" },
   ],
 
   // Precio automático: si dejas "precio" vacío en la planilla, se calcula con el
@@ -51,6 +53,14 @@ window.TIENDA = {
   // Pon 0 para desactivarlo (las cartas sin precio dirán "A consultar").
   tasaUSD: 700,
   redondeo: 100,
+
+  // Horas que la tienda descuenta las cartas de un pedido confirmado (o una venta marcada en el panel),
+  // mientras las descuentas en Scry y la sincronización (cada 6 horas) lo trae. Pon 0 para desactivarlo.
+  horasReserva: 12,
+
+  // Contador de visitas de Cloudflare Web Analytics (gratis, sin cookies). Pega aquí el "token"
+  // que te da Cloudflare (ver LEEME-cuentas.md). Vacío = sin contador.
+  analytics: "",
 
   // Mostrar cartas con cantidad 0 como "Agotada" (true) u ocultarlas (false).
   mostrarAgotadas: false,

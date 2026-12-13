@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Solo se cargan scripts de este sitio y de la verificación anti-bots; ver LEEME.md si agregas otro servicio. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Juaco's MTG Shop · Cartas sueltas de Magic en Chile</title>
   <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y pide por WhatsApp. Envíos por Starken o Chilexpress.">
   <link rel="canonical" href="https://guruguruguru12.github.io/StockWatch/">
@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=23">
+  <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
   <header class="top">
@@ -267,7 +267,8 @@
   <div id="backdrop" class="backdrop" hidden></div>
 
   <footer class="foot">
-    <a href="#como-comprar" class="foot-como">¿Cómo comprar?</a><br>
+    <a href="#como-comprar" class="foot-como">¿Cómo comprar?</a>
+    <nav id="foot-redes" class="foot-redes" aria-label="Síguenos"></nav>
     Imágenes y datos de cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
     Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
   </footer>
@@ -277,8 +278,9 @@
     <div id="cuenta-body"></div>
   </dialog>
 
-  <script src="config.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=7"></script>
-  <script src="app.js?v=19"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>
