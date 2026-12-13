@@ -324,6 +324,9 @@ a.cuenta-btn { text-decoration: none; display: inline-flex; align-items: center;
 .como-cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .como-cta .wa-btn { text-decoration: none; display: inline-flex; align-items: center; width: auto; }
 .foot-como { color: var(--accent); font-weight: 600; }
+.foot-redes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 10px; font-size: .9rem; }
+.foot-redes:empty { display: none; }
+.foot-redes a { color: var(--text); font-weight: 600; }
 .como-sub { font-family: var(--serif); color: var(--accent); margin: 22px 0 10px; font-size: 1.15rem; }
 .pagos { list-style: none; padding: 0; margin: 0 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .pagos li { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 3px; }

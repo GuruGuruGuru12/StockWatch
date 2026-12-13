@@ -6,7 +6,7 @@ name: Sincronizar stock desde Scry
 on:
   push:                       # también corre al cambiar el script o este archivo
     branches: [main]
-    paths: [sync_scry.py, .github/workflows/sync-scry.yml]
+    paths: [sync_scry.py, avisar_deseadas.py, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
   # Cada 6 horas (Scry está al tanto mientras prepara su API):
   # 00:17, 06:17, 12:17 y 18:17 en Chile. GitHub puede atrasar unos minutos los horarios.
@@ -45,3 +45,12 @@ jobs:
           # si alguien subió cambios mientras corría, se integran antes de subir
           git pull --rebase origin main
           git push
+      # Avisa por correo a quien tenga en su lista de deseados una carta que acaba de llegar.
+      # Sin los secretos (ver avisar_deseadas.py) no hace nada; si falla, el stock igual queda guardado.
+      - name: Avisar cartas deseadas que llegaron
+        continue-on-error: true
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_CLAVE: ${{ secrets.SMTP_CLAVE }}
+        run: python3 avisar_deseadas.py

@@ -81,6 +81,26 @@
     textosListos = Promise.resolve();   // el CSV ya trae el texto de reglas
     return parseCSV(await res.text());
   }
+  // Unidades reservadas por pedidos confirmados o ventas marcadas en el panel (Supabase).
+  // Se descuentan del stock de Scry durante CFG.horasReserva horas, mientras la venta llega a Scry.
+  // Si Supabase no responde en 3 s o no está configurado, se muestra el stock de Scry tal cual.
+  function leerReservas() {
+    const h = Number(CFG.horasReserva) || 0;
+    if (!window.Cuenta || !window.Cuenta.activo || h <= 0) return Promise.resolve([]);
+    return Promise.race([
+      window.Cuenta.rest(`rpc/stock_reservado?horas=${Math.min(72, Math.round(h))}`, { auth: false }),
+      new Promise((ok) => setTimeout(() => ok([]), 3000)),
+    ]).then((r) => (Array.isArray(r) ? r : [])).catch(() => []);
+  }
+  function aplicarReservas(list, reservas) {
+    const por = new Map(reservas.map((r) => [String(r.sku), Number(r.cantidad) || 0]));
+    if (!por.size) return;
+    for (const it of list) {
+      const r = por.get(it.sku);
+      if (r > 0) it.cantidad = Math.max(0, it.cantidad - r);
+    }
+  }
+
   // Texto de reglas (en inglés): pesa casi la mitad del stock, así que se pide solo al
   // buscar por texto o al abrir el detalle de una carta.
   let textosListos = null;
@@ -995,6 +1015,7 @@
     // El stock (lo más pesado) se pide al mismo tiempo que los ajustes, no después.
     const stockP = leerStock();
     stockP.catch(() => {});  // el error se muestra más abajo
+    const reservasP = leerReservas();
     await loadAjustes();
     document.title = `${CFG.nombre} · ${CFG.lema || "Catálogo"}`;
     window.pintarMarca($("#store-name"), CFG.nombre);
@@ -1003,8 +1024,11 @@
     if (CFG.whatsapp) { const w = $("#como-wa"); w.href = `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}`; w.hidden = false; }
     $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
     if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }
-    $("#socials").replaceChildren(...(CFG.redes || []).filter((r) => r && r.url)
-      .map((r) => el("a", { href: r.url, target: "_blank", rel: "noopener" }, r.nombre || "Redes")));
+    // Redes arriba (en escritorio) y al pie de la página (también en el celular).
+    const enlacesRedes = () => (CFG.redes || []).filter((r) => r && r.url)
+      .map((r) => el("a", /^https?:/.test(r.url) ? { href: r.url, target: "_blank", rel: "noopener" } : { href: r.url }, r.nombre || "Redes"));
+    $("#socials").replaceChildren(...enlacesRedes());
+    $("#foot-redes").replaceChildren(...enlacesRedes());
 
     let deb;
     $("#f-text").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 150); });
@@ -1061,6 +1085,7 @@
 
     try {
       items = applyAjustes((await stockP).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
+      aplicarReservas(items, await reservasP);
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";
