@@ -506,7 +506,7 @@
     const fecha = FORMATOS.actualizado ? new Date(FORMATOS.actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
     $("#seccion-nota").textContent = mazo
       ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
-      : `Cartas de los mazos Tier 1 y 2 de ${fm.nombre} que tenemos en stock. Según ${FORMATOS.fuente || "mtgdecks.net"}${fecha ? ", " + fecha : ""}.`;
+      : `Cartas de los mazos Tier 1 y 2 de ${fm.nombre} que tenemos en stock. Según ${FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
     const chip = (m, n) => el("a", {
       href: "?formato=" + fm.id + (m ? "&mazo=" + m.id : ""), class: "chip" + ((m || null) === mazo ? " activo" : ""),
       "aria-current": (m || null) === mazo ? "true" : null,
@@ -515,6 +515,8 @@
     const cuenta = (claves) => disp.filter((it) => claves.has(claveCarta(it))).length;
     $("#seccion-mazos").replaceChildren(chip(null, cuenta(fm.todas)),
       ...fm.mazos.map((m) => [m, cuenta(m.claves)]).filter(([, n]) => n).map(([m, n]) => chip(m, n)));
+    const act = $("#seccion-mazos .activo");  // en el celular la fila se desliza: deja visible el mazo elegido
+    if (act) $("#seccion-mazos").scrollLeft = act.offsetLeft - $("#seccion-mazos").offsetLeft - 20;
   }
   function seccionDelEnlace() {
     const q = new URLSearchParams(location.search);

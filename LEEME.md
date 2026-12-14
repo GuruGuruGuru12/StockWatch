@@ -73,6 +73,19 @@ Archidekt o escrita a mano (`4 Lightning Bolt`, `1 Sol Ring (CMM) 410 *F*`). La 
 cuántas tienes de cada una, en qué versiones y a qué precio, le deja agregar todo lo disponible al
 pedido con un botón y le lista lo que te falta para que lo copie.
 
+## Secciones por formato
+
+La portada muestra "Lo que se juega en cada formato". Cada formato tiene su enlace para mandárselo a un cliente,
+por ejemplo `?formato=modern` o `?formato=pauper`, y cada mazo el suyo: `?formato=modern&mazo=boros-aggro`.
+El botón "Compartir esta sección" copia el enlace (o abre el menú de compartir en el celular).
+
+Los datos están en `formatos.json` y salen de MTGTop8 (últimos 2 meses; Duel Commander, últimos 6): los mazos Tier 1 (los que suman la
+mitad del metagame) y Tier 2 (el resto con al menos 1%), y de cada uno las cartas que juega al menos el 20% de
+sus 20 listas más recientes (main y side, sin tierras básicas). Para actualizarlo hay que volver a leer MTGTop8
+desde el navegador, porque la nube no llega a ese sitio.
+
+Formatos: `standard`, `pioneer`, `modern`, `legacy`, `vintage`, `pauper`, `premodern`, `cedh`, `duel-commander`.
+
 ## Cómo funciona el pedido
 El cliente agrega cartas (nunca más que tu stock), escribe su nombre y comuna, y el botón abre WhatsApp con
 el detalle y el total ya escritos. También puede copiar o descargar el pedido como texto. El pedido queda guardado en su navegador si cierra la página.
