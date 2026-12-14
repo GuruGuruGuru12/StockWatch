@@ -375,7 +375,8 @@
       (!f.lang || it.idioma === f.lang) &&
       (!f.foil || (f.foil === "si") === it.foil) &&
       matchesColor(it, f.color) &&
-      matchesAdv(it, a)
+      matchesAdv(it, a) &&
+      enSeccion(it)
     );
     const byName = (a, b) => a.nombre.localeCompare(b.nombre, "es") || a.precio - b.precio;
     const RAR = { mythic: 0, special: 1, bonus: 1, rare: 2, uncommon: 3, common: 4 };
@@ -434,7 +435,7 @@
   let homeHecha = false;
   function sinFiltros() {
     const f = currentFilters();
-    return !f.text && !f.game && !f.set && !f.cond && !f.lang && !f.foil && !f.color && !advCount(advFilters()) && pagina === 0 && f.sort === "nombre";
+    return !seccion && !f.text && !f.game && !f.set && !f.cond && !f.lang && !f.foil && !f.color && !advCount(advFilters()) && pagina === 0 && f.sort === "nombre";
   }
   function renderHome() {
     const show = items.length > 0 && sinFiltros();
@@ -446,12 +447,83 @@
     if (!dest.length) dest = disp.filter((i) => i.precio > 0).sort((a, b) => b.precio - a.precio); // sin elegidas: las más caras
     $("#destacadas").replaceChildren(...dest.slice(0, POR_FILA).map(cardTile));
     $("#nuevas").replaceChildren(...[...disp].sort((a, b) => (b.llegada || 0) - (a.llegada || 0)).slice(0, POR_FILA).map(cardTile));
-    const cuenta = {};
-    for (const it of disp) for (const k of it.legal || "") cuenta[k] = (cuenta[k] || 0) + 1;
-    $("#formatos").replaceChildren(...Object.keys(NOMBRE_FORMATO).filter((k) => cuenta[k])
-      .map((k) => el("button", { type: "button", class: "chip", onclick: () => {
-        $("#a-formato").value = k; render(); $("#status").scrollIntoView({ behavior: "smooth" });
-      } }, NOMBRE_FORMATO[k], el("span", {}, cuenta[k].toLocaleString("es-CL")))));
+    const fmts = (FORMATOS && FORMATOS.formatos || []).map((fm) => [fm, disp.filter((it) => fm.todas.has(claveCarta(it))).length]);
+    $("#formatos").replaceChildren(...fmts.filter(([, n]) => n).map(([fm, n]) =>
+      el("a", { href: "?formato=" + fm.id, class: "chip", onclick: (e) => { e.preventDefault(); abrirSeccion(fm.id); } },
+        fm.nombre, el("span", {}, n.toLocaleString("es-CL")))));
+    $("#formatos").closest(".home-block").hidden = !$("#formatos").childElementCount;
+  }
+
+  // ------------------------------------------------- Secciones por formato
+  // formatos.json trae, por formato, los mazos Tier 1 y 2 y las cartas que juegan. Cada sección
+  // tiene su enlace (?formato=modern, ?formato=modern&mazo=domain-aggro) para mandárselo a un cliente.
+  let FORMATOS = null;
+  let seccion = null;  // { fm, mazo } mientras se ve una sección
+  const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const claveNombre = (n) => norm(String(n).split(" // ")[0]);
+  const claveCarta = (it) => claveNombre(it.nombreEn || it.nombre);
+  async function cargarFormatos() {
+    try {
+      const r = await fetch("formatos.json", { cache: "no-cache" });
+      if (!r.ok) return;
+      const d = await r.json();
+      for (const fm of d.formatos || []) {
+        fm.todas = new Set();
+        for (const m of fm.mazos) {
+          m.id = slug(m.nombre);
+          m.claves = new Set(m.cartas.map(claveNombre));
+          for (const k of m.claves) fm.todas.add(k);
+        }
+      }
+      FORMATOS = d;
+    } catch (e) { console.error(e); }
+  }
+  function enSeccion(it) {
+    if (!seccion) return true;
+    const k = claveCarta(it);
+    return seccion.mazo ? seccion.mazo.claves.has(k) : seccion.fm.todas.has(k);
+  }
+  const enlaceSeccion = () => location.origin + location.pathname + "?formato=" + seccion.fm.id +
+    (seccion.mazo ? "&mazo=" + seccion.mazo.id : "");
+  function abrirSeccion(id, mazoId, historial = true) {
+    const fm = FORMATOS && FORMATOS.formatos.find((f) => f.id === id);
+    seccion = fm ? { fm, mazo: fm.mazos.find((m) => m.id === mazoId) || null } : null;
+    if (historial) {
+      const url = seccion ? "?formato=" + fm.id + (seccion.mazo ? "&mazo=" + seccion.mazo.id : "") : location.pathname;
+      history.pushState(null, "", url);
+    }
+    pintarSeccion();
+    homeHecha = false;
+    render();
+    if (seccion) $("#seccion").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  function pintarSeccion() {
+    $("#seccion").hidden = !seccion;
+    if (!seccion) return;
+    const { fm, mazo } = seccion;
+    const disp = items.filter((it) => it.cantidad > 0);
+    $("#seccion-titulo").textContent = mazo ? `${mazo.nombre} · ${fm.nombre}` : `Lo que se juega en ${fm.nombre}`;
+    const fecha = FORMATOS.actualizado ? new Date(FORMATOS.actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
+    $("#seccion-nota").textContent = mazo
+      ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
+      : `Cartas de los mazos Tier 1 y 2 de ${fm.nombre} que tenemos en stock. Según ${FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
+    const chip = (m, n) => el("a", {
+      href: "?formato=" + fm.id + (m ? "&mazo=" + m.id : ""), class: "chip" + ((m || null) === mazo ? " activo" : ""),
+      "aria-current": (m || null) === mazo ? "true" : null,
+      onclick: (e) => { e.preventDefault(); abrirSeccion(fm.id, m && m.id); },
+    }, m ? m.nombre : "Todos los mazos", el("span", {}, n.toLocaleString("es-CL")));
+    const cuenta = (claves) => disp.filter((it) => claves.has(claveCarta(it))).length;
+    $("#seccion-mazos").replaceChildren(chip(null, cuenta(fm.todas)),
+      ...fm.mazos.map((m) => [m, cuenta(m.claves)]).filter(([, n]) => n).map(([m, n]) => chip(m, n)));
+    const act = $("#seccion-mazos .activo");  // en el celular la fila se desliza: deja visible el mazo elegido
+    if (act) $("#seccion-mazos").scrollLeft = act.offsetLeft - $("#seccion-mazos").offsetLeft - 20;
+  }
+  function seccionDelEnlace() {
+    const q = new URLSearchParams(location.search);
+    const id = q.get("formato");
+    if ((seccion && seccion.fm.id) === id && ((seccion && seccion.mazo && seccion.mazo.id) || null) === q.get("mazo")) return false;
+    abrirSeccion(id, q.get("mazo"), false);
+    return true;
   }
 
   // Flechas para recorrer las filas de Destacadas y Recién llegadas con el mouse (en el celular se desliza con el dedo).
@@ -1014,6 +1086,7 @@
   async function init() {
     // El stock (lo más pesado) se pide al mismo tiempo que los ajustes, no después.
     const stockP = leerStock();
+    const formatosP = cargarFormatos();
     stockP.catch(() => {});  // el error se muestra más abajo
     const reservasP = leerReservas();
     await loadAjustes();
@@ -1094,8 +1167,20 @@
     reconcileCart();
     const h = /^#buscar=(.+)$/.exec(location.hash);
     if (h) { $("#f-text").value = decodeURIComponent(h[1]); history.replaceState(null, "", location.pathname); }
+    await formatosP;
+    const q = new URLSearchParams(location.search);
+    if (q.get("formato")) { seccion = null; abrirSeccion(q.get("formato"), q.get("mazo"), false); }
     cartaDelEnlace();
-    window.addEventListener("popstate", cartaDelEnlace);
+    window.addEventListener("popstate", () => { seccionDelEnlace(); cartaDelEnlace(); });
+    $("#seccion-salir").addEventListener("click", () => abrirSeccion(null));
+    $("#seccion-compartir").addEventListener("click", async (e) => {
+      const btn = e.currentTarget, url = enlaceSeccion();
+      if (navigator.share) {
+        try { await navigator.share({ title: $("#seccion-titulo").textContent + " · " + CFG.nombre, url }); return; }
+        catch (err) { if (err && err.name === "AbortError") return; }
+      }
+      copyText(url, btn);
+    });
     initCuenta();
     buildFilterOptions();
     render();
