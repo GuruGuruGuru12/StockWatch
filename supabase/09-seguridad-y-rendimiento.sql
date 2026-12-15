@@ -104,15 +104,17 @@ create or replace function public.registrar_aviso_pedido(
 language plpgsql security definer set search_path = public as $$
 declare
   conf boolean := coalesce(p_confiable, false);
-begin
   -- Por conexión: 8 por hora si es confiable, 3 si no.
+  tope_origen int := case when coalesce(p_confiable, false) then 8 else 3 end;
+  -- En total: 60 confiables por hora y, aparte, 15 sin verificar. Los bots solo gastan el segundo.
+  tope_total int := case when coalesce(p_confiable, false) then 60 else 15 end;
+begin
   if (select count(*) from public.avisos_pedido
-      where origen = p_origen and creado > now() - interval '1 hour') >= case when conf then 8 else 3 end then
+      where origen = p_origen and creado > now() - interval '1 hour') >= tope_origen then
     return false;
   end if;
-  -- En total: 60 confiables por hora y, aparte, 15 sin verificar. Los bots solo gastan el segundo.
   if (select count(*) from public.avisos_pedido
-      where confiable = conf and creado > now() - interval '1 hour') >= case when conf then 60 else 15 end then
+      where confiable = conf and creado > now() - interval '1 hour') >= tope_total then
     return false;
   end if;
   delete from public.avisos_pedido where creado < now() - interval '180 days';
