@@ -913,7 +913,7 @@
     const lines = cartLines();
     const headers = { "Content-Type": "application/json", apikey: sb.anonKey };
     const body = JSON.stringify({
-      ref, nombre: $("#buyer-name").value.trim(), entrega: entregaTexto(),
+      ref, nombre: $("#buyer-name").value.trim(), telefono: $("#buyer-phone").value.trim(), entrega: entregaTexto(),
       total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
       items: lines.slice(0, 150).map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it),
         cantidad: qty, precio: it.precio || 0, img: it.img || "" })),
@@ -1022,6 +1022,8 @@
     const p = perfilCache || {}, d = dirPrincipal;
     const nombre = (d && d.nombre) || p.nombre;
     if (!$("#buyer-name").value && nombre) $("#buyer-name").value = nombre;
+    const tel = (d && d.telefono) || p.telefono;
+    if (!$("#buyer-phone").value && tel) $("#buyer-phone").value = tel;
     const envio = d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ") : [p.direccion, p.comuna].filter(Boolean).join(", ");
     if (!$("#buyer-ship").value && envio) $("#buyer-ship").value = envio;
   }

@@ -42,6 +42,7 @@ function limpiar(body: any) {
   return {
     ref: texto(body?.ref, 20).replace(/[^A-Za-z0-9-]/g, ""),
     nombre: texto(body?.nombre, 120),
+    telefono: texto(body?.telefono, 30).replace(/[^0-9+() -]/g, "").trim(),
     entrega: texto(body?.entrega, 300),
     items,
     total: items.reduce((t, i) => t + i.cantidad * i.precio, 0),  // se recalcula: no se confía en el de la página
@@ -110,16 +111,22 @@ async function registrar(origen: string, p: ReturnType<typeof limpiar>) {
   return (await r.json()) === true;
 }
 
+// Enlace a WhatsApp para un teléfono chileno (9 dígitos que empiezan con 9 → se antepone 56).
+const linkTel = (t: string) => {
+  const n = t.replace(/\D/g, "");
+  if (n.length < 8) return esc(t);
+  const wa = `https://wa.me/${n.length === 9 && n.startsWith("9") ? "56" + n : n}`;
+  return `<a href="${esc(wa)}" style="color:#fff;">${esc(t)}</a>`;
+};
+
 function bloqueComprador(c: Comprador | null) {
   const fila = (k: string, v: string) => v ? `<div style="font-size:14px;margin-top:3px;"><span style="color:#b9d3cf;">${k}:</span> ${v}</div>` : "";
-  if (!c) return `<div style="font-size:13px;margin-top:10px;color:#b9d3cf;">Compró sin iniciar sesión: solo dejó su nombre. Su número lo verás en el WhatsApp.</div>`;
-  const tel = c.telefono.replace(/\D/g, "");
-  const wa = tel.length >= 8 ? `https://wa.me/${tel.length === 9 && tel.startsWith("9") ? "56" + tel : tel}` : "";
+  if (!c) return `<div style="font-size:13px;margin-top:10px;color:#b9d3cf;">Compró sin iniciar sesión.</div>`;
   return `<div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;">
     <div style="font-size:12px;color:#dda15e;font-weight:700;letter-spacing:1px;">DATOS DE SU CUENTA</div>
     ${fila("Nombre", esc(c.nombre))}
     ${fila("Correo", `<a href="mailto:${esc(c.email)}" style="color:#fff;">${esc(c.email)}</a>`)}
-    ${fila("Teléfono", c.telefono ? (wa ? `<a href="${esc(wa)}" style="color:#fff;">${esc(c.telefono)}</a>` : esc(c.telefono)) : "")}
+    ${fila("Teléfono de la cuenta", c.telefono ? linkTel(c.telefono) : "")}
     ${fila("Dirección", esc(c.direccion))}
     ${fila("Pedidos en su cuenta", c.pedidos ? String(c.pedidos) : "este es el primero")}
   </div>`;
@@ -151,6 +158,7 @@ function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
       <tr><td style="padding:20px 20px 8px;color:#fff;">
         <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">NUEVO PEDIDO POR WHATSAPP${p.ref ? " · REF " + esc(p.ref) : ""}</div>
         <div style="font-size:22px;font-weight:800;margin-top:4px;">${esc(p.nombre || "Cliente sin nombre")}</div>
+        ${p.telefono ? `<div style="font-size:15px;margin-top:6px;"><b>Teléfono:</b> ${linkTel(p.telefono)}</div>` : ""}
         <div style="font-size:15px;margin-top:6px;"><b>Entrega:</b> ${esc(p.entrega || "No indicó")}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${cartas} carta${cartas === 1 ? "" : "s"}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
         ${bloqueComprador(c)}
@@ -166,8 +174,8 @@ function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
 </table></body></html>`;
   const txt = [
     `Nuevo pedido por WhatsApp${p.ref ? " (Ref " + p.ref + ")" : ""}`,
-    `Cliente: ${p.nombre || "sin nombre"}`, `Entrega: ${p.entrega || "no indicó"}`,
-    ...(c ? [`Correo: ${c.email}`, c.telefono && `Teléfono: ${c.telefono}`, c.direccion && `Dirección: ${c.direccion}`,
+    `Cliente: ${p.nombre || "sin nombre"}`, ...(p.telefono ? [`Teléfono: ${p.telefono}`] : []), `Entrega: ${p.entrega || "no indicó"}`,
+    ...(c ? [`Correo: ${c.email}`, c.telefono && `Teléfono de la cuenta: ${c.telefono}`, c.direccion && `Dirección: ${c.direccion}`,
       `Pedidos en su cuenta: ${c.pedidos}`].filter(Boolean) as string[] : ["(Compró sin iniciar sesión)"]),
     "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
