@@ -851,7 +851,7 @@
     const total = lines.reduce((s, l) => s + l.qty * l.it.precio, 0);
     const unpriced = lines.some((l) => !l.it.precio);
     const name = $("#buyer-name").value.trim();
-    const ship = $("#buyer-ship").value.trim();
+    const ship = entregaTexto();
     return [
       `Hola ${CFG.nombre}! Quiero hacer este pedido:`,
       "",
@@ -879,11 +879,64 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // ------------------------------------------------------------ Entrega
+  const ENTREGAS = (Array.isArray(CFG.entregas) ? CFG.entregas : []).filter((e) => e && e.texto);
+  const ENTREGA_KEY = "pedido-entrega";
+  function entregaActual() { const i = $("#buyer-entrega").value; return i === "" ? null : ENTREGAS[+i] || null; }
+  // Lo que va en el WhatsApp, en "Mis pedidos" y en el correo: la forma elegida (y la dirección, si es envío).
+  function entregaTexto() {
+    const e = entregaActual(), dir = $("#buyer-ship").value.trim();
+    if (!e) return ENTREGAS.length ? "" : dir;
+    return e.pideDireccion && dir ? `${e.texto}: ${dir}` : e.texto;
+  }
+  function pintarEntrega() {
+    const e = entregaActual();
+    $("#buyer-ship-wrap").hidden = !(ENTREGAS.length ? e && e.pideDireccion : true);
+    if (e) $("#entrega-falta").hidden = true;
+  }
+  function initEntregas() {
+    const sel = $("#buyer-entrega");
+    if (!ENTREGAS.length) { sel.closest("label").hidden = true; $("#buyer-ship-wrap").firstChild.textContent = "Comuna / forma de entrega "; pintarEntrega(); return; }
+    sel.append(...ENTREGAS.map((e, i) => el("option", { value: String(i) }, e.texto)));
+    try { const g = localStorage.getItem(ENTREGA_KEY); if (g && ENTREGAS[+g]) sel.value = g; } catch { /* nada */ }
+    sel.addEventListener("change", () => {
+      pintarEntrega();
+      try { localStorage.setItem(ENTREGA_KEY, sel.value); } catch { /* nada */ }
+    });
+    pintarEntrega();
+  }
+
+  // Aviso por correo al dueño (función "aviso-pedido" de Supabase). Si falla, el pedido por WhatsApp sigue igual.
+  async function avisarPedido(ref) {
+    const sb = CFG.supabase || {};
+    if (!CFG.avisoPedido || !sb.url || !sb.anonKey) return;
+    const lines = cartLines();
+    const headers = { "Content-Type": "application/json", apikey: sb.anonKey };
+    const body = JSON.stringify({
+      ref, nombre: $("#buyer-name").value.trim(), telefono: $("#buyer-phone").value.trim(), entrega: entregaTexto(),
+      total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
+      items: lines.slice(0, 150).map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it),
+        cantidad: qty, precio: it.precio || 0, img: it.img || "" })),
+    });
+    // Con cuenta iniciada, el correo trae el correo, teléfono y dirección del comprador (la función los lee de Supabase).
+    if (C && C.activo && C.sesion && C.token) {
+      try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va sin datos de cuenta */ }
+    }
+    fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", {
+      method: "POST", keepalive: body.length < 60000, headers, body,
+    }).catch((e) => console.warn("No se pudo avisar el pedido por correo:", e));
+  }
+
   // Referencia corta del pedido (va en el WhatsApp y en "Mis pedidos", para cruzarlos en el panel).
   const nuevaRef = () => (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 4)).toUpperCase();
   let enviando = false;
   function sendWhatsApp() {
     if (!cartLines().length || enviando) return;  // un doble toque no manda (ni guarda) dos pedidos
+    if (ENTREGAS.length && !entregaActual()) {
+      $("#entrega-falta").hidden = false;
+      $("#buyer-entrega").focus();
+      return;
+    }
     enviando = true;
     const btn = $("#send-wa");
     btn.disabled = true;
@@ -892,6 +945,7 @@
     const phone = String(CFG.whatsapp).replace(/\D/g, "");
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
     guardarPedido(ref);  // con cuenta iniciada, el pedido queda en "Mis pedidos" (y en el panel)
+    avisarPedido(ref);   // correo al dueño con el detalle y las imágenes
     $("#enviado").hidden = false;
     setTimeout(() => { enviando = false; renderCart(); }, 4000);
   }
@@ -904,7 +958,7 @@
     C.rest("pedidos", { method: "POST", headers: { Prefer: "return=minimal" }, body: {
       items: lines.map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it), cantidad: qty, precio: it.precio })),
       total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
-      nombre: $("#buyer-name").value.trim(), comuna: $("#buyer-ship").value.trim(), nota: ref ? "Ref " + ref : "",
+      nombre: $("#buyer-name").value.trim(), comuna: entregaTexto().slice(0, 250), nota: ref ? "Ref " + ref : "",
     } }).catch((e) => console.warn("No se pudo guardar el pedido en tu cuenta:", e));
   }
 
@@ -968,6 +1022,8 @@
     const p = perfilCache || {}, d = dirPrincipal;
     const nombre = (d && d.nombre) || p.nombre;
     if (!$("#buyer-name").value && nombre) $("#buyer-name").value = nombre;
+    const tel = (d && d.telefono) || p.telefono;
+    if (!$("#buyer-phone").value && tel) $("#buyer-phone").value = tel;
     const envio = d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ") : [p.direccion, p.comuna].filter(Boolean).join(", ");
     if (!$("#buyer-ship").value && envio) $("#buyer-ship").value = envio;
   }
@@ -1141,6 +1197,7 @@
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#deck-search").click();
     });
     $("#send-wa").addEventListener("click", sendWhatsApp);
+    initEntregas();
     $("#detail").addEventListener("click", (e) => {
       if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#detail").close();
     });

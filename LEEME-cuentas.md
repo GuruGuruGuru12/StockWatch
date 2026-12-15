@@ -87,3 +87,30 @@ Cuenta las visitas de la tienda, Mi cuenta y la página de enlaces, y muestra de
 - Las páginas declaran una política de seguridad (Content-Security-Policy, en el `<head>` de `index.html`,
   `cuenta.html` y `admin.html`): solo se cargan scripts de este sitio, de Cloudflare Turnstile y del contador de
   Cloudflare, y solo se conecta con Supabase, Scryfall, GitHub, Google Sheets y Cloudflare. Si agregas otro servicio, súmalo ahí en las tres.
+
+## Aviso por correo de pedidos por WhatsApp
+Cada vez que alguien toca "Enviar pedido por WhatsApp" (con o sin cuenta), te llega un correo con las cartas,
+cantidades, precios, total, la entrega elegida y la imagen de cada carta. Lo manda la función `aviso-pedido` de
+Supabase con el mismo Gmail de los códigos. Si la función no está instalada o falla, el pedido por WhatsApp sigue
+igual. Límite contra abuso: 8 avisos por hora desde una misma conexión y 40 por hora en total.
+Si el cliente tiene la sesión iniciada, el correo trae además su correo, teléfono, dirección principal y cuántos
+pedidos tiene en su cuenta (la función verifica su sesión con Supabase; la página no puede inventarlos).
+
+Instalación (una sola vez):
+1. **SQL Editor › New query**: pega `supabase/08-aviso-pedidos.sql` y presiona Run.
+2. **Edge Functions › Deploy a new function › Via Editor**: nombre `aviso-pedido`, pega el contenido de
+   `supabase/functions/aviso-pedido/index.ts` y presiona Deploy.
+   (Con la terminal: `supabase functions deploy aviso-pedido --no-verify-jwt`.)
+3. En la función, pestaña **Details**: desactiva **Verify JWT with legacy secret** (la página llama con la clave
+   pública `sb_publishable_...`, que no es un JWT) y guarda.
+4. **Edge Functions › Secrets**: agrega
+   - `SMTP_USUARIO`: tu Gmail
+   - `SMTP_CLAVE`: la contraseña de aplicación de ese Gmail (la misma de SMTP Settings)
+   - `AVISO_CORREO` (opcional): dónde llegan los avisos, si no es solo el mismo Gmail. Para varios, sepáralos
+     con coma (ej: `tienda@gmail.com, otro@gmail.com`); incluye también tu Gmail si lo quieres seguir recibiendo.
+5. Prueba: arma un pedido en la tienda y toca "Enviar pedido por WhatsApp". Si no llega, mira
+   **Edge Functions › aviso-pedido › Logs**.
+
+Los avisos quedan guardados en la tabla `avisos_pedido` (180 días). Para apagarlo, pon `avisoPedido: false` en `config.js`.
+Las formas de entrega del pedido (envío, retiro en Metro Santa Isabel, retiro en Magic4ever) se cambian en `entregas`
+dentro de `config.js`.

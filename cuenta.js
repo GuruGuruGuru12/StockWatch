@@ -124,6 +124,8 @@
     },
     // Acceso a tablas (PostgREST)
     rest: (path, opts = {}) => llamar("/rest/v1/" + path, opts),
+    // Token de la sesión (lo renueva si está por vencer). Lo usa el aviso de pedidos para mostrar tus datos.
+    token,
     async perfil() {
       if (!sesion) return null;
       const r = await llamar(`/rest/v1/perfiles?id=eq.${sesion.id}&select=*`);

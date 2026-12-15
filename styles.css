@@ -68,10 +68,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters input { flex: 3 1 280px; }
 .filters select { flex: 1 1 150px; width: auto; }
-.filters input, .filters select, .cart input {
+.filters input, .filters select, .cart input, .cart select {
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: inherit; width: 100%;
 }
-.filters input:focus, .filters select:focus, .cart input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.filters input:focus, .filters select:focus, .cart input:focus, .cart select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .filters [hidden] { display: none; }
 .status { color: var(--muted); font-size: .9rem; margin: 14px 2px; }
 
@@ -127,6 +127,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 20px 40px; }
 .ci-price { font-weight: 700; min-width: 72px; text-align: right; }
 .cart-foot { padding: 16px 20px 20px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .cart-foot label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+.cart-foot label[hidden] { display: none; }
+.entrega-falta { margin: -4px 0 0; color: #ff8a80; font-size: .85rem; }
 .total { margin: 0; font-size: 1.1rem; }
 .wa-btn { background: var(--wa); color: #06210f; border: 0; border-radius: 8px; padding: 12px; font-weight: 800; }
 .link-btn { background: none; border: 0; color: var(--muted); text-decoration: underline; }
