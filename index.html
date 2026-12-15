@@ -6,7 +6,7 @@
   <!-- Solo se cargan scripts de este sitio y de la verificación anti-bots; ver LEEME.md si agregas otro servicio. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Juaco's MTG Shop · Cartas sueltas de Magic en Chile</title>
-  <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y pide por WhatsApp. Envíos por Starken o Chilexpress.">
+  <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y pide por WhatsApp. Envíos por Starken o Chilexpress, o retiro en Santiago.">
   <link rel="canonical" href="https://guruguruguru12.github.io/StockWatch/">
   <meta name="theme-color" content="#23403d">
   <link rel="icon" type="image/png" href="img/favicon.png">
@@ -223,7 +223,7 @@
         <li><b>Arma tu pedido</b>
           <span>Toca "Agregar" en cada carta. En el botón "Pedido" de arriba puedes revisar las cantidades y el total.</span></li>
         <li><b>Envíame la lista por WhatsApp</b>
-          <span>Pon tu nombre y comuna y toca "Enviar pedido por WhatsApp". Se abre WhatsApp con la lista de cartas lista para mandar. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
+          <span>Pon tu nombre, elige envío o retiro y toca "Enviar pedido por WhatsApp". Se abre WhatsApp con la lista de cartas lista para mandar. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
         <li><b>Pago y entrega</b>
           <span id="como-pago">Te confirmo el stock y el total, eliges cómo pagar y coordinamos la entrega o el envío.</span></li>
       </ol>
@@ -266,7 +266,11 @@
     <div class="cart-foot">
       <p class="total">Total: <strong id="cart-total">$0</strong></p>
       <label>Tu nombre <input id="buyer-name" type="text" autocomplete="name"></label>
-      <label>Comuna / forma de entrega <input id="buyer-ship" type="text" placeholder="Ej: Providencia, retiro"></label>
+      <label>Entrega <select id="buyer-entrega" required>
+        <option value="">Elige cómo recibir tu pedido</option>
+      </select></label>
+      <label id="buyer-ship-wrap" hidden>Comuna y dirección <input id="buyer-ship" type="text" autocomplete="street-address" placeholder="Ej: Providencia, Av. Siempre Viva 123"></label>
+      <p id="entrega-falta" class="entrega-falta" role="alert" hidden>Elige cómo quieres recibir tu pedido.</p>
       <button id="send-wa" class="wa-btn" type="button">Enviar pedido por WhatsApp</button>
       <p id="enviado" class="enviado" role="status" hidden>¿Ya mandaste el mensaje en WhatsApp?
         <button id="enviado-vaciar" class="link-btn" type="button">Sí, vaciar el pedido</button></p>
