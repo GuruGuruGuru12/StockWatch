@@ -184,6 +184,7 @@
     renderExtras();
     marcarCambios();
     if (SUPA) document.querySelector('.adm-bar .tabs [data-tab="dashboard"]').click();
+    avisoSync();
   }
 
   // ---------- Pedidos y usuarios (solo con Supabase)
@@ -502,10 +503,32 @@
     $("#m-valiosas").replaceChildren(barras(top.map(({ v, p }) => ({
       l: `${v.nombre}${v.edicion ? ` (${v.edicion.toUpperCase()})` : ""}${v.acabado !== "Normal" ? " · " + v.acabado : ""}`,
       v: p, txt: `${CLP.format(p)}${v.cantidad > 1 ? ` × ${v.cantidad}` : ""}` })), "No hay cartas con stock."));
-    // Fecha del último commit que tocó el stock (API pública de GitHub, sin token).
-    if (REPO) fetch(`${API}/commits?path=stock.csv&per_page=1`).then((r) => r.ok ? r.json() : Promise.reject())
-      .then((c) => { const f = c[0] && c[0].commit.committer.date; if (f) $("#m-sync").textContent = new Date(f).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); else throw 0; })
-      .catch(() => { const s = $("#m-sync"); if (s) s.textContent = "no disponible"; });
+    // La última sincronización se lee de GitHub Actions (API pública, sin token).
+    ultimaSync().then((f) => { const s = $("#m-sync"); if (s) s.textContent = f ? hace(f) : "no disponible"; });
+  }
+  // Fecha de la última sincronización con Scry que terminó bien (o null si no se sabe).
+  let syncPromesa = null;
+  function ultimaSync() {
+    if (!REPO) return Promise.resolve(null);
+    if (!syncPromesa) syncPromesa = fetch(`${API}/actions/workflows/sync-scry.yml/runs?status=success&per_page=1`)
+      .then((r) => r.ok ? r.json() : Promise.reject())
+      .then((j) => { const r = j.workflow_runs && j.workflow_runs[0]; return r ? new Date(r.updated_at) : null; })
+      .catch(() => null);
+    return syncPromesa;
+  }
+  function hace(f) {
+    const h = (Date.now() - f) / 3600000;
+    const txt = h < 1 ? "hace menos de 1 hora" : h < 48 ? `hace ${Math.floor(h)} h` : `hace ${Math.floor(h / 24)} días`;
+    return `${txt} (${f.toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`;
+  }
+  // GitHub a veces atrasa horas la sincronización programada. Si pasan más de 12 h, se avisa arriba del panel.
+  async function avisoSync() {
+    const f = await ultimaSync();
+    const a = $("#aviso-sync");
+    if (!f || Date.now() - f < 12 * 3600000) { a.hidden = true; return; }
+    a.replaceChildren(`La última sincronización con Scry fue ${hace(f)}. Lo vendido en Scry desde entonces todavía aparece en la tienda. `,
+      el("a", { href: `https://github.com/${REPO}/actions/workflows/sync-scry.yml`, target: "_blank", rel: "noopener" }, "Correrla ahora (botón Run workflow)"));
+    a.hidden = false;
   }
   const NOMBRE_ESTADO = { pendiente: "Pendientes", confirmado: "Confirmados", pagado: "Pagados", enviado: "Enviados", entregado: "Entregados", cancelado: "Cancelados" };
   let cargandoDash = 0;
@@ -585,7 +608,7 @@
       try {
         const r = await fetch("stock.json", { cache: "no-cache" });
         if (r.ok) {
-          const { cols, rows } = await r.json();
+          const { cols, rows } = window.stockFilas(await r.json());
           filas = rows.map((row) => { const o = {}; cols.forEach((c, i) => { o[norm(c)] = row[i] || ""; }); return o; });
         }
       } catch { /* sigue con el CSV */ }
@@ -788,7 +811,12 @@
       const scry = enScry.get(k), extra = enExtra.get(k);
       return { ...r, incluir: true, scry, extra };
     });
-    $("#imp-msg").textContent = `Formato detectado: ${res.formato}. ${impFilas.length} cartas distintas.`;
+    const om = res.omitidas || [];
+    $("#imp-msg").textContent = `Formato detectado: ${res.formato}. ${impFilas.length} cartas distintas.` + (om.length
+      ? ` ${om.length} ${om.length === 1 ? "línea no se importa" : "líneas no se importan"}: ` +
+        om.slice(0, 6).map((o) => `${o.linea ? "línea " + o.linea + " " : ""}"${o.texto}" (${o.motivo})`).join("; ") +
+        (om.length > 6 ? `; y ${om.length - 6} más.` : ".")
+      : "");
     impPintar();
   }
   function impEstado(r) {

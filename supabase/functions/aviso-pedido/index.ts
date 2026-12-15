@@ -7,13 +7,17 @@
 //   SMTP_CLAVE    contraseña de aplicación de ese Gmail
 //   AVISO_CORREO  (opcional) a quién llega el aviso (varios separados por coma); si falta, a SMTP_USUARIO
 //   SERVICE_KEY   (opcional) clave secreta de Supabase; si falta se usa la que Supabase pone sola
+//   TURNSTILE_SECRET (opcional, recomendado) clave secreta de Cloudflare Turnstile (la misma de
+//                 Authentication > Attack Protection). Con ella, los pedidos sin sesión que pasan la
+//                 verificación anti-bots no compiten con los bots por el tope de avisos.
+//   TIENDA_URL    (opcional) dirección de la tienda, para comparar precios con el catálogo publicado.
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const TIENDA = "Juaco's MTG Shop";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info, x-turnstile",
 };
 const env = (k: string) => (Deno.env.get(k) || "").trim();
 const responder = (status: number, data: unknown) =>
@@ -32,7 +36,8 @@ const imagen = (u: unknown) => {
   return /^https:\/\/[^\s"'<>]{1,400}$/.test(s) ? s : "";
 };
 
-type Item = { sku: string; nombre: string; detalle: string; cantidad: number; precio: number; img: string };
+type Item = { sku: string; nombre: string; detalle: string; cantidad: number; precio: number; img: string;
+  catalogo?: number | null };
 
 function limpiar(body: any) {
   const items: Item[] = (Array.isArray(body?.items) ? body.items : []).slice(0, 150).map((i: any) => ({
@@ -100,15 +105,72 @@ async function comprador(req: Request): Promise<Comprador | null> {
   }
 }
 
-async function registrar(origen: string, p: ReturnType<typeof limpiar>) {
+// Pedido "confiable" = con sesión iniciada o que pasó la verificación anti-bots. Los demás tienen un tope
+// más bajo y aparte, así un bot que mande pedidos falsos no puede dejar sin aviso a los clientes reales.
+async function registrar(origen: string, p: ReturnType<typeof limpiar>, confiable: boolean) {
   const { url, h } = servidor();
   const r = await fetch(`${url}/rest/v1/rpc/registrar_aviso_pedido`, {
     method: "POST", headers: h,
     body: JSON.stringify({ p_origen: origen, p_ref: p.ref, p_nombre: p.nombre, p_entrega: p.entrega,
-      p_total: p.total, p_items: p.items }),
+      p_total: p.total, p_items: p.items, p_confiable: confiable }),
   });
   if (!r.ok) throw new Error(`registrar_aviso_pedido: ${r.status} ${await r.text()}`);
   return (await r.json()) === true;
+}
+
+// Verificación anti-bots de Cloudflare Turnstile (token que manda la página en el encabezado x-turnstile).
+async function turnstileOk(req: Request) {
+  const secreto = env("TURNSTILE_SECRET"), token = (req.headers.get("x-turnstile") || "").trim();
+  if (!secreto || !token || token.length > 2048) return false;
+  try {
+    const f = new FormData();
+    f.append("secret", secreto); f.append("response", token);
+    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+    if (ip) f.append("remoteip", ip);
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f });
+    return r.ok && (await r.json())?.success === true;
+  } catch (e) {
+    console.error("aviso-pedido (turnstile):", e);
+    return false;
+  }
+}
+
+// Precios del catálogo publicado (stock.json + ajustes del panel), para marcar en el correo los precios que
+// no calzan: los precios del pedido los arma el navegador del cliente y se podrían cambiar a mano.
+// Se guardan 10 minutos en memoria para no bajar el stock en cada pedido.
+let catalogo: { t: number; precios: Map<string, number> } | null = null;
+async function preciosCatalogo(): Promise<Map<string, number> | null> {
+  if (catalogo && Date.now() - catalogo.t < 600_000) return catalogo.precios;
+  try {
+    const base = (env("TIENDA_URL") || "https://guruguruguru12.github.io/StockWatch/").replace(/\/?$/, "/");
+    const js = await (await fetch(base + "stock.json")).json();
+    const precios = new Map<string, number>();
+    const cols: string[] = js.cols;
+    const iS = cols.indexOf("sku"), iP = cols.indexOf("precio");
+    const valor = (j: number, i: number) => {
+      if (js.rows) return js.rows[i][j];
+      const v = js.data[j][i];
+      return js.dic && js.dic[cols[j]] ? js.dic[cols[j]][v] : v;
+    };
+    const n = js.rows ? js.rows.length : js.n;
+    for (let i = 0; i < n; i++) precios.set(String(valor(iS, i)), parseInt(String(valor(iP, i)), 10) || 0);
+    const { url, h } = servidor();
+    const ra = await fetch(`${url}/rest/v1/ajustes?id=eq.1&select=data`, { headers: h });
+    const aj = ra.ok ? ((await ra.json())[0]?.data || {}) : {};
+    for (const e of aj.extra || []) if (e?.sku) precios.set(String(e.sku), parseInt(e.precio, 10) || 0);
+    for (const [sku, c] of Object.entries(aj.cambios || {})) {
+      const pc = (c as any)?.precio;
+      if (pc != null && pc !== "") precios.set(sku, parseInt(pc, 10) || 0);
+    }
+    for (const [sku, pr] of Object.entries(aj.precios || {})) {
+      if (pr != null && pr !== "") precios.set(sku, parseInt(String(pr), 10) || 0);
+    }
+    catalogo = { t: Date.now(), precios };
+    return precios;
+  } catch (e) {
+    console.error("aviso-pedido (catálogo):", e);
+    return null;
+  }
 }
 
 // Enlace a WhatsApp para un teléfono chileno (9 dígitos que empiezan con 9 → se antepone 56).
@@ -135,6 +197,7 @@ function bloqueComprador(c: Comprador | null) {
 function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
   const cartas = p.items.reduce((t, i) => t + i.cantidad, 0);
   const consultar = p.items.some((i) => !i.precio);
+  const distintos = p.items.filter((i) => i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio);
   const total = clp(p.total) + (consultar ? " + cartas a consultar" : "");
   const filas = p.items.map((i) => `
     <tr>
@@ -149,6 +212,8 @@ function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
       <td style="padding:10px 8px;border-top:1px solid #44706a;vertical-align:top;text-align:right;color:#fff;white-space:nowrap;">
         ${i.cantidad} × ${i.precio ? clp(i.precio) : "a consultar"}<br>
         <b style="color:#dda15e;">${i.precio ? clp(i.cantidad * i.precio) : ""}</b>
+        ${i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio
+          ? `<br><span style="color:#ff9b8a;font-size:12px;">⚠ en el catálogo: ${clp(i.catalogo)}</span>` : ""}
       </td>
     </tr>`).join("");
   const html = `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#2e4f4b;">
@@ -161,6 +226,8 @@ function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
         ${p.telefono ? `<div style="font-size:15px;margin-top:6px;"><b>Teléfono:</b> ${linkTel(p.telefono)}</div>` : ""}
         <div style="font-size:15px;margin-top:6px;"><b>Entrega:</b> ${esc(p.entrega || "No indicó")}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${cartas} carta${cartas === 1 ? "" : "s"}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
+        ${distintos.length ? `<div style="margin-top:10px;padding:8px 12px;background:#5a2620;border-radius:10px;font-size:13px;">
+          ⚠ ${distintos.length === 1 ? "Una carta tiene" : distintos.length + " cartas tienen"} un precio distinto al del catálogo. Revisa antes de confirmar.</div>` : ""}
         ${bloqueComprador(c)}
       </td></tr>
       <tr><td style="padding:4px 12px 12px;">
@@ -178,10 +245,11 @@ function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
     ...(c ? [`Correo: ${c.email}`, c.telefono && `Teléfono de la cuenta: ${c.telefono}`, c.direccion && `Dirección: ${c.direccion}`,
       `Pedidos en su cuenta: ${c.pedidos}`].filter(Boolean) as string[] : ["(Compró sin iniciar sesión)"]),
     "",
-    ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
+    ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}` +
+      (i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio ? ` [OJO: en el catálogo ${clp(i.catalogo)}]` : "")),
     "", `Total: ${total}`,
   ].join("\n");
-  const asunto = `Pedido ${p.ref ? p.ref + " " : ""}de ${p.nombre || "cliente"}: ${cartas} carta${cartas === 1 ? "" : "s"}, ${total}`;
+  const asunto = (distintos.length ? "⚠ " : "") + `Pedido ${p.ref ? p.ref + " " : ""}de ${p.nombre || "cliente"}: ${cartas} carta${cartas === 1 ? "" : "s"}, ${total}`;
   return { asunto: asunto.slice(0, 200), html, txt };
 }
 
@@ -201,8 +269,12 @@ Deno.serve(async (req) => {
   if (!p.items.length) return responder(400, { error: "Pedido vacío" });
 
   try {
-    if (!(await registrar(await huella(req), p))) return responder(429, { error: "Demasiados avisos seguidos" });
-    const { asunto, html, txt } = correo(p, await comprador(req));
+    const c = await comprador(req);
+    const confiable = !!c || await turnstileOk(req);
+    if (!(await registrar(await huella(req), p, confiable))) return responder(429, { error: "Demasiados avisos seguidos" });
+    const precios = await preciosCatalogo();
+    if (precios) for (const i of p.items) i.catalogo = precios.has(i.sku) ? precios.get(i.sku)! : null;
+    const { asunto, html, txt } = correo(p, c);
     const transporte = nodemailer.createTransport({
       host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PUERTO") || 465), secure: true,
       auth: { user: usuario, pass: clave },
