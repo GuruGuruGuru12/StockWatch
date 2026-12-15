@@ -5,7 +5,7 @@
 // Secretos (Edge Functions > Secrets):
 //   SMTP_USUARIO  Gmail que envía (el mismo de los códigos de acceso)
 //   SMTP_CLAVE    contraseña de aplicación de ese Gmail
-//   AVISO_CORREO  (opcional) a quién llega el aviso; si falta, a SMTP_USUARIO
+//   AVISO_CORREO  (opcional) a quién llega el aviso (varios separados por coma); si falta, a SMTP_USUARIO
 //   SERVICE_KEY   (opcional) clave secreta de Supabase; si falta se usa la que Supabase pone sola
 import nodemailer from "npm:nodemailer@6.9.16";
 

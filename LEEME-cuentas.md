@@ -104,7 +104,8 @@ Instalación (una sola vez):
 4. **Edge Functions › Secrets**: agrega
    - `SMTP_USUARIO`: tu Gmail
    - `SMTP_CLAVE`: la contraseña de aplicación de ese Gmail (la misma de SMTP Settings)
-   - `AVISO_CORREO` (opcional): el correo donde quieres recibir los avisos, si no es el mismo Gmail.
+   - `AVISO_CORREO` (opcional): dónde llegan los avisos, si no es solo el mismo Gmail. Para varios, sepáralos
+     con coma (ej: `tienda@gmail.com, otro@gmail.com`); incluye también tu Gmail si lo quieres seguir recibiendo.
 5. Prueba: arma un pedido en la tienda y toca "Enviar pedido por WhatsApp". Si no llega, mira
    **Edge Functions › aviso-pedido › Logs**.
 
