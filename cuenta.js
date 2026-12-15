@@ -74,7 +74,7 @@
     });
     return tsCarga;
   }
-  async function captcha() {
+  async function captcha(contenedor) {
     if (!SITEKEY) return null;
     await cargarTurnstile();
     return new Promise((ok, mal) => {
@@ -83,7 +83,8 @@
       // justo bajo el formulario del correo (o dentro del diálogo abierto)
       const a = document.activeElement;
       const ancla = a && a.closest && a.closest("form, #paso-correo");
-      if (ancla) ancla.after(caja);
+      if (contenedor) contenedor.append(caja);
+      else if (ancla) ancla.after(caja);
       else ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(caja);
       let id = null, listo = false;
       const fin = (f, v) => {
@@ -124,6 +125,8 @@
     },
     // Acceso a tablas (PostgREST)
     rest: (path, opts = {}) => llamar("/rest/v1/" + path, opts),
+    // Verificación anti-bots suelta (la usa el aviso de pedidos sin sesión). Devuelve el token o null.
+    captcha,
     // Token de la sesión (lo renueva si está por vencer). Lo usa el aviso de pedidos para mostrar tus datos.
     token,
     async perfil() {

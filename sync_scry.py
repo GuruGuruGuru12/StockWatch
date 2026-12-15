@@ -19,6 +19,7 @@ Solo usa la biblioteca estándar de Python 3.9+.
 import argparse
 import csv
 import io
+import json
 import os
 import re
 import sys
@@ -26,11 +27,14 @@ import time
 import urllib.request
 from html.parser import HTMLParser
 
+import stock_json
+
 BASE = "https://marketplace.scry.cl"
 POR_PAGINA = 50            # Scry pagina de 50 en 50: /<tienda>/pagina/50, /pagina/100...
 PAUSA_SEG = 1              # pausa entre páginas (una página a la vez), para no cargar el sitio
 MAX_PAGINAS = 400          # tope de seguridad (= 20.000 publicaciones)
-CAIDA_MAXIMA = 0.5         # si el total cae más de 50% vs. el CSV anterior, no se sobrescribe
+CAIDA_MAXIMA = 0.2         # si el total cae más de 20% vs. la lectura anterior, no se sobrescribe (--forzar si es real)
+MAX_RAROS = 0.05           # si más de 5% de las cartas viene sin precio, sin stock o sin entenderse, no se publica
 USER_AGENT = "catalogo-stock-sync/1.1 (lectura de la tienda propia cada 6 horas)"
 
 COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
@@ -204,31 +208,50 @@ def descargar(url, intentos=3):
             time.sleep(espera)
 
 
-def cache_scryfall(path):
-    """Datos de Scryfall que ya estaban en el stock.csv anterior, por (edición, número)."""
-    cache = {}
+def filas_anteriores(path):
+    """Lo publicado en la lectura anterior: el CSV si está (al correrlo en tu computador) o, si no,
+    stock.json + textos.json, que son los que guarda el repositorio."""
     try:
         with open(path, newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if r.get("edicion") and r.get("numero") and r.get("nombre_en"):
-                    d = cache.setdefault((r["edicion"].lower(), r["numero"].lower()),
-                                         {k: r.get(k, "") for k in CAMPOS_SCRYFALL})
-                    # foil especial de la impresión (ej: Surge Foil), que Scry publica como "Foil"
-                    if r.get("acabado") not in ("", "Normal", "Foil", "Etched Foil"):
-                        d["foil_especial"] = r["acabado"]
+            return list(csv.DictReader(f))
     except FileNotFoundError:
         pass
+    carpeta = os.path.dirname(os.path.abspath(path))
+    filas = stock_json.leer(os.path.join(carpeta, "stock.json"))
+    try:
+        with open(os.path.join(carpeta, "textos.json"), encoding="utf-8") as f:
+            textos = json.load(f)
+    except (FileNotFoundError, ValueError):
+        textos = {}
+    for r in filas:
+        r["nombre_en"] = r.get("nombre_en") or (r.get("nombre", "") if r.get("img") else "")
+        r["texto"] = textos.get(r.get("sku"), "")
+    return filas
+
+
+def cache_scryfall(anteriores):
+    """Datos de Scryfall que ya estaban en la lectura anterior, por (edición, número)."""
+    cache = {}
+    for r in anteriores:
+        if r.get("edicion") and r.get("numero") and r.get("nombre_en"):
+            d = cache.setdefault((r["edicion"].lower(), r["numero"].lower()),
+                                 {k: r.get(k, "") for k in CAMPOS_SCRYFALL})
+            # foil especial de la impresión (ej: Surge Foil), que Scry publica como "Foil"
+            if r.get("acabado") not in ("", "Normal", "Foil", "Etched Foil"):
+                d["foil_especial"] = r["acabado"]
     return cache
 
 
 def leer_tienda(tienda):
-    filas, vistos = [], set()
+    """Devuelve (filas, tarjetas): las publicaciones entendidas y cuántas tarjetas traía la página."""
+    filas, vistos, total = [], set(), 0
     offset = 0
     for n in range(MAX_PAGINAS):
         url = f"{BASE}/{tienda}" + (f"/pagina/{offset}" if offset else "")
         print(f"Leyendo {url}", flush=True)
         html = descargar(url)
         nuevas, paginas, tarjetas = parsear(html)
+        total += tarjetas
         if n == 0 and tarjetas == 0:
             raise SystemExit("La primera página no trae publicaciones: ¿nombre de tienda "
                              "correcto, o Scry mostró un desafío anti-bots? No se cambia nada.")
@@ -242,7 +265,7 @@ def leer_tienda(tienda):
             break
         offset = min(siguientes)
         time.sleep(PAUSA_SEG)
-    return filas
+    return filas, total
 
 
 def completar_scryfall(filas, cache=None, completo=False):
@@ -356,7 +379,7 @@ def escribir_json(filas, carpeta):
         elif c == "nombre_en" and v == f.get("nombre"):
             v = ""                       # la página usa el nombre cuando está vacío
         return v
-    datos = {"cols": cols, "rows": [[valor(f, c) for c in cols] for f in filas]}
+    datos = stock_json.codificar(cols, [[valor(f, c) for c in cols] for f in filas])
     textos = {f["sku"]: f["texto"] for f in filas if f.get("texto") and f.get("sku")}
     for nombre, obj in (("stock.json", datos), ("textos.json", textos)):
         ruta = os.path.join(carpeta, nombre)
@@ -365,12 +388,44 @@ def escribir_json(filas, carpeta):
         os.replace(ruta + ".tmp", ruta)
 
 
-def contar_filas(path):
-    try:
-        with open(path, newline="", encoding="utf-8") as f:
-            return sum(1 for _ in csv.DictReader(f))
-    except FileNotFoundError:
-        return 0
+def revisar(filas, tarjetas):
+    """Frena la publicación si la lectura se ve rara (por ejemplo, si Scry cambió su página y
+    el precio o el stock dejaron de leerse). Devuelve la lista de problemas."""
+    n = len(filas)
+    problemas = []
+    sin_precio = sum(1 for f in filas if not f.get("precio") or f["precio"] == "0")
+    sin_stock = sum(1 for f in filas if not f.get("cantidad") or f["cantidad"] == "0")
+    no_entendidas = max(0, tarjetas - n)
+    for cuantas, que in ((sin_precio, "sin precio"), (sin_stock, "sin stock"), (no_entendidas, "que no se entendieron")):
+        if tarjetas and cuantas > tarjetas * MAX_RAROS:
+            problemas.append(f"{cuantas} de {tarjetas} publicaciones {que}")
+    return problemas
+
+
+def resumen(anteriores, filas):
+    """Qué cambió desde la lectura anterior, para el mensaje del commit y el aviso por correo."""
+    antes = {r.get("sku"): r for r in anteriores if r.get("sku", "").startswith("SCRY-")}
+    ahora = {r["sku"]: r for r in filas if r.get("sku")}
+    entran = [k for k in ahora if k not in antes]
+    salen = [k for k in antes if k not in ahora]
+    precio = [k for k in ahora if k in antes and str(antes[k].get("precio")) != str(ahora[k].get("precio"))]
+    cantidad = [k for k in ahora if k in antes and str(antes[k].get("cantidad")) != str(ahora[k].get("cantidad"))]
+    linea = (f"{len(ahora)} publicaciones: {len(entran)} nuevas, {len(salen)} se fueron, "
+             f"{len(precio)} cambiaron de precio, {len(cantidad)} cambiaron de cantidad")
+    detalle = [linea, ""]
+    for titulo, lista, fuente in (("Nuevas", entran, ahora), ("Se fueron", salen, antes)):
+        if lista:
+            detalle.append(f"{titulo}:")
+            detalle += [f"- {fuente[k].get('nombre')} ({str(fuente[k].get('edicion', '')).upper()}) "
+                        f"${fuente[k].get('precio') or '?'}" for k in lista[:60]]
+            if len(lista) > 60:
+                detalle.append(f"- … y {len(lista) - 60} más")
+            detalle.append("")
+    if precio:
+        detalle.append("Cambios de precio:")
+        detalle += [f"- {ahora[k].get('nombre')} ({str(ahora[k].get('edicion', '')).upper()}): "
+                    f"${antes[k].get('precio')} → ${ahora[k].get('precio')}" for k in precio[:60]]
+    return "\n".join(detalle).strip() + "\n"
 
 
 def main():
@@ -381,6 +436,7 @@ def main():
     ap.add_argument("--html", help="probar con un HTML guardado en vez de descargar")
     ap.add_argument("--solo-json", action="store_true", help="solo regenerar stock.json y textos.json desde el CSV")
     ap.add_argument("--forzar", action="store_true", help="escribir aunque el total caiga mucho")
+    ap.add_argument("--resumen", help="guardar aquí el resumen de cambios (para el mensaje del commit)")
     ap.add_argument("--scryfall-completo", action="store_true",
                     help="volver a consultar todas las impresiones en Scryfall (si no, reusa el CSV anterior)")
     args = ap.parse_args()
@@ -392,22 +448,30 @@ def main():
 
     if args.html:
         with open(args.html, encoding="utf-8") as f:
-            filas, _, _ = parsear(f.read())
+            filas, _, tarjetas = parsear(f.read())
     elif args.tienda:
-        filas = leer_tienda(args.tienda.strip().strip("/").split("/")[-1])
+        filas, tarjetas = leer_tienda(args.tienda.strip().strip("/").split("/")[-1])
     else:
         ap.error("indica la tienda (o define SCRY_TIENDA)")
 
     if not filas:
         raise SystemExit("0 cartas leídas: no se cambia stock.csv.")
 
-    anterior = contar_filas(args.salida)
+    anteriores = filas_anteriores(args.salida)
+    anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-"))
     if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
-                         "Parece una lectura incompleta: no se cambia stock.csv (usa --forzar si es real).")
+                         "Parece una lectura incompleta: no se cambia el stock (usa --forzar si es real).")
+    problemas = revisar(filas, tarjetas)
+    if problemas and not args.forzar:
+        raise SystemExit("La lectura se ve rara (" + "; ".join(problemas) + "). Puede que Scry haya cambiado "
+                         "su página: no se cambia el stock (usa --forzar si está bien).")
 
     if not args.html:
-        completar_scryfall(filas, cache_scryfall(args.salida), completo=args.scryfall_completo)
+        completar_scryfall(filas, cache_scryfall(anteriores), completo=args.scryfall_completo)
+    if args.resumen:
+        with open(args.resumen, "w", encoding="utf-8") as f:
+            f.write(resumen(anteriores, filas))
 
     extra = []
     if os.path.exists(args.extra):

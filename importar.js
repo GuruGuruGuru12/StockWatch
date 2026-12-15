@@ -5,7 +5,8 @@
  *  - XML: Cockatrice (.cod), MTGO (.dek) y XML genéricos con nombre y cantidad.
  *  - Texto: listas tipo "4 Lightning Bolt (2XM) 117 *F*", "1x Sol Ring [CMM]" (exportación de
  *    Moxfield, ManaBox, Archidekt, MTG Arena…).
- * Devuelve filas { nombre, edicion, numero, idioma, condicion, acabado, cantidad, precio, aviso }.
+ * Devuelve filas { nombre, edicion, numero, idioma, condicion, acabado, cantidad, precio, aviso }
+ * y "omitidas": las líneas que no se pudieron leer, con el motivo, para mostrarlas antes de guardar.
  */
 (function (root) {
   "use strict";
@@ -97,14 +98,15 @@
     const ix = mapear(head);
     return ix.nombre != null ? sep[0] : null;
   }
+  let omitidas = [];
   function leerCSV(text, sep) {
     const rows = filasCSV(text, sep);
     const ix = mapear(rows.shift());
     const get = (r, k) => (ix[k] != null ? (r[ix[k]] || "").trim() : "");
     const out = [];
-    for (const r of rows) {
+    rows.forEach((r, i) => {
       const nombre = get(r, "nombre");
-      if (!nombre) continue;
+      if (!nombre) { if (r.some((x) => String(x).trim())) omitidas.push({ linea: i + 2, texto: r.join(sep).slice(0, 80), motivo: "no tiene nombre" }); return; }
       let ed = get(r, "edicion");
       // "Edition" de algunas exportaciones trae el nombre completo del set: solo sirve si parece código
       if (ed && !/^[a-z0-9]{2,6}$/i.test(ed)) ed = "";
@@ -112,9 +114,9 @@
       out.push({
         nombre, edicion: ed.toLowerCase(), numero: get(r, "numero"), idioma: idioma(get(r, "idioma")),
         condicion: condicion(get(r, "condicion")), acabado: acabado(foilTxt), cantidad: ix.cantidad != null ? entero(get(r, "cantidad")) : 1,
-        precio: precio(get(r, "precio")), imagen: get(r, "imagen"), notas: get(r, "notas").slice(0, 200),
+        precio: precio(get(r, "precio")), imagen: get(r, "imagen"), notas: get(r, "notas").slice(0, 200), linea: i + 2,
       });
-    }
+    });
     return out;
   }
 
@@ -147,23 +149,25 @@
   const LINEA = /^\s*(?:(\d+)\s*x?\s+)?(.+?)(?:\s+[([]([A-Za-z0-9]{2,6})[)\]](?:\s+([A-Za-z0-9★-]+))?)?(\s+\*[FE]\*|\s+\(foil\)|\s+foil)?(?:\s+\[[^\]]*\])?(?:\s+\^[^^]*\^)?\s*$/i;
   function leerTexto(text) {
     const out = [];
-    for (let l of text.split(/\r?\n/)) {
+    text.split(/\r?\n/).forEach((l, i) => {
       l = l.trim();
-      if (!l || /^(\/\/|#)/.test(l) || /^(deck|sideboard|commander|companion|maybeboard|mazo|banquillo|about|name)\s*:?$/i.test(l)) continue;
+      if (!l || /^(\/\/|#)/.test(l) || /^(deck|sideboard|commander|companion|maybeboard|mazo|banquillo|about|name)\s*:?$/i.test(l)) return;
       const m = LINEA.exec(l.replace(/^SB:\s*/i, ""));
-      if (!m) continue;
+      if (!m) { omitidas.push({ linea: i + 1, texto: l.slice(0, 80), motivo: "no se entendió" }); return; }
       const marca = (m[5] || "").toLowerCase();
       out.push({
         nombre: m[2].trim(), edicion: (m[3] || "").toLowerCase(), numero: m[4] || "", idioma: "EN", condicion: "NM",
         acabado: marca.includes("*e*") ? "Etched Foil" : marca ? "Foil" : "Normal", cantidad: m[1] ? entero(m[1]) : 1, precio: "", imagen: "", notas: "",
+        linea: i + 1,
       });
-    }
+    });
     return out;
   }
 
   // ------------------------------------------------------------ Entrada
   function leer(text, archivo = "") {
     text = String(text || "").replace(/^﻿/, "");
+    omitidas = [];
     const ext = (archivo.split(".").pop() || "").toLowerCase();
     let filas, formato;
     if (/^\s*</.test(text) || ["xml", "cod", "dek"].includes(ext)) { filas = leerXML(text); formato = "XML"; }
@@ -175,12 +179,16 @@
     // Junta repetidos dentro del mismo archivo (misma carta, edición, número, idioma, condición y acabado)
     const mapa = new Map();
     for (const f of filas) {
-      if (!f.nombre || f.cantidad <= 0) continue;
+      if (!f.nombre || f.cantidad <= 0) {
+        if (f.nombre) omitidas.push({ linea: f.linea || "", texto: f.nombre, motivo: "cantidad 0" });
+        continue;
+      }
+      delete f.linea;
       f.nombre = f.nombre.replace(/\s+/g, " ").slice(0, 160);
       const k = [norm(f.nombre), f.edicion, norm(f.numero), f.idioma, f.condicion, f.acabado].join("|");
       if (mapa.has(k)) mapa.get(k).cantidad += f.cantidad; else mapa.set(k, f);
     }
-    return { formato, filas: [...mapa.values()] };
+    return { formato, filas: [...mapa.values()], omitidas };
   }
 
   root.ImportadorCartas = { leer, _: { leerCSV, leerTexto, idioma, condicion, acabado, esCSV, precio } };

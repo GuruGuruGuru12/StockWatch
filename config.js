@@ -66,8 +66,9 @@ window.TIENDA = {
   redondeo: 100,
 
   // Horas que la tienda descuenta las cartas de un pedido confirmado (o una venta marcada en el panel),
-  // mientras las descuentas en Scry y la sincronización (cada 6 horas) lo trae. Pon 0 para desactivarlo.
-  horasReserva: 12,
+  // mientras las descuentas en Scry y la sincronización lo trae. GitHub a veces atrasa la sincronización
+  // programada hasta ~20 horas, por eso 48 (máximo 72). Pon 0 para desactivarlo.
+  horasReserva: 48,
 
   // Contador de visitas de Cloudflare Web Analytics (gratis, sin cookies). Pega aquí el "token"
   // que te da Cloudflare (ver LEEME-cuentas.md). Vacío = sin contador.

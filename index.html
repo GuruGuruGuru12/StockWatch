@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <header class="top">
@@ -58,6 +58,12 @@
   <noscript><p class="notice">El catálogo necesita JavaScript activado para mostrar las cartas. También puedes escribirme por WhatsApp al +56 9 7810 5680.</p></noscript>
   <main>
     <p id="notice" class="notice" hidden></p>
+    <ul class="confianza" aria-label="Por qué comprar aquí">
+      <li><b>Envíos a todo Chile</b><span>Starken o Chilexpress</span></li>
+      <li><b>Retiro en Santiago</b><span>Metro Santa Isabel o Magic4ever</span></li>
+      <li><b>Pago simple</b><span>Transferencia o efectivo</span></li>
+      <li><b>Cartas revisadas</b><span>Confirmamos edición, idioma y estado</span></li>
+    </ul>
     <nav class="tabs" aria-label="Secciones">
       <button type="button" data-view="catalogo" class="active" aria-pressed="true">Catálogo</button>
       <button type="button" data-view="lista" aria-pressed="false"><span class="solo-pc">Buscar por lista de mazo</span><span class="solo-movil">Lista de mazo</span></button>
@@ -69,7 +75,9 @@
       <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre">
       <button id="filtros-toggle" class="filtros-toggle" type="button" aria-expanded="false">Filtros</button>
       <select id="f-game" aria-label="Juego"><option value="">Todos los juegos</option></select>
-      <select id="f-set" aria-label="Edición"><option value="">Todas las ediciones</option></select>
+      <select id="f-set" aria-label="Edición" hidden><option value="">Todas las ediciones</option></select>
+      <input id="f-set-q" type="search" list="f-set-lista" placeholder="Todas las ediciones" autocomplete="off" aria-label="Buscar edición">
+      <datalist id="f-set-lista"></datalist>
       <select id="f-cond" aria-label="Condición"><option value="">Toda condición</option></select>
       <select id="f-lang" aria-label="Idioma"><option value="">Todo idioma</option></select>
       <select id="f-foil" aria-label="Foil">
@@ -85,6 +93,7 @@
         <option value="C">Incoloro</option>
       </select>
       <select id="f-sort" aria-label="Ordenar">
+        <option value="relevancia" selected>Recomendadas</option>
         <option value="nombre">Nombre A-Z</option>
         <option value="precio-asc">Precio menor a mayor</option>
         <option value="precio-desc">Precio mayor a menor</option>
@@ -210,7 +219,10 @@
       <div id="seccion-mazos" class="chips"></div>
     </section>
 
-    <p id="status" class="status">Cargando stock…</p>
+    <div class="status-bar">
+      <p id="status" class="status">Cargando stock…</p>
+      <button id="vista" class="link-btn vista-btn" type="button" aria-pressed="false">Ver en lista</button>
+    </div>
     <section id="grid" class="grid" aria-live="polite"></section>
     </div>
 
@@ -227,6 +239,15 @@
         <li><b>Pago y entrega</b>
           <span id="como-pago">Te confirmo el stock y el total, eliges cómo pagar y coordinamos la entrega o el envío.</span></li>
       </ol>
+      <h3 class="como-sub" id="condiciones">Guía de condiciones</h3>
+      <p class="muted">Cada carta se publica con su estado. Si tienes dudas de una en particular, pídenos fotos por WhatsApp.</p>
+      <dl class="guia-cond">
+        <dt><span class="tag cond-nm">NM</span> Near Mint</dt><dd>Como nueva. Puede tener detalles mínimos que casi no se ven.</dd>
+        <dt><span class="tag cond-lp">LP</span> Lightly Played</dt><dd>Poco uso: bordes o esquinas con desgaste leve. Se juega sin problema en fundas.</dd>
+        <dt><span class="tag cond-mp">MP</span> Moderately Played</dt><dd>Uso visible: desgaste en bordes, algunas rayas o marcas en la superficie.</dd>
+        <dt><span class="tag cond-hp">HP</span> Heavily Played</dt><dd>Mucho uso: desgaste marcado, pliegues leves o marcas notorias.</dd>
+        <dt><span class="tag cond-dmg">DMG</span> Dañada</dt><dd>Rotura, doblez fuerte, agua o tinta. Se indica el detalle al confirmar.</dd>
+      </dl>
       <h3 class="como-sub">Métodos de pago</h3>
       <ul class="pagos">
         <li><span class="pago-ico" aria-hidden="true">🏦</span><b>Transferencia</b><small>Te envío los datos al confirmar el pedido.</small></li>
@@ -286,7 +307,11 @@
   <div id="backdrop" class="backdrop" hidden></div>
 
   <footer class="foot">
-    <a href="#como-comprar" class="foot-como">¿Cómo comprar?</a>
+    <div class="foot-cols">
+      <div><b>Comprar</b><a href="#como-comprar" class="foot-como">¿Cómo comprar?</a><a href="#condiciones" class="foot-cond">Guía de condiciones</a><a href="cuenta.html">Mi cuenta</a></div>
+      <div><b>Entregas</b><span>Envíos a todo Chile por Starken o Chilexpress</span><span>Retiro en Metro Santa Isabel o en Magic4ever</span></div>
+      <div><b>Pagos</b><span>Transferencia o efectivo</span><span>Confirmamos stock antes de cobrar</span></div>
+    </div>
     <nav id="foot-redes" class="foot-redes" aria-label="Síguenos"></nav>
     Imágenes y datos de cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.
     Magic: The Gathering es marca de Wizards of the Coast. Este sitio no está afiliado a Wizards of the Coast.
@@ -297,9 +322,10 @@
     <div id="cuenta-body"></div>
   </dialog>
 
-  <script src="config.js?v=13"></script>
+  <script src="config.js?v=14"></script>
   <script src="analytics.js?v=1"></script>
-  <script src="cuenta.js?v=7"></script>
-  <script src="app.js?v=20"></script>
+  <script src="cuenta.js?v=8"></script>
+  <script src="stock-json.js?v=1"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

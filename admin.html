@@ -8,7 +8,7 @@
   <title>Administrador · Catálogo</title>
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
   <link rel="stylesheet" href="admin.css?v=9">
 </head>
 <body>
@@ -65,6 +65,7 @@
 
     <!-- Panel -->
     <section id="panel" hidden>
+      <p id="aviso-sync" class="notice" role="status" hidden></p>
       <div class="adm-bar">
         <nav class="tabs" aria-label="Secciones del panel">
           <button type="button" data-tab="dashboard" data-solo-supa hidden>Dashboard</button>
@@ -285,9 +286,10 @@
     </form>
   </dialog>
 
-  <script src="config.js?v=13"></script>
-  <script src="cuenta.js?v=7"></script>
+  <script src="config.js?v=14"></script>
+  <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
-  <script src="admin.js?v=14"></script>
+  <script src="stock-json.js?v=1"></script>
+  <script src="admin.js?v=15"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-# Actualiza stock.csv desde tu tienda en marketplace.scry.cl.
+# Actualiza el stock (stock.json y textos.json) desde tu tienda en marketplace.scry.cl.
 # Tienda: juaco-s-mtg-shop. Para cambiarla sin tocar este archivo, crea la variable SCRY_TIENDA
 # en Settings > Secrets and variables > Actions > Variables.
 name: Sincronizar stock desde Scry
@@ -6,12 +6,13 @@ name: Sincronizar stock desde Scry
 on:
   push:                       # también corre al cambiar el script o este archivo
     branches: [main]
-    paths: [sync_scry.py, avisar_deseadas.py, .github/workflows/sync-scry.yml]
+    paths: [sync_scry.py, stock_json.py, avisar_deseadas.py, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
-  # Cada 6 horas (Scry está al tanto mientras prepara su API):
-  # 00:17, 06:17, 12:17 y 18:17 en Chile. GitHub puede atrasar unos minutos los horarios.
+  # Cada 3 horas, a los :17 (Scry está al tanto mientras prepara su API). GitHub atrasa o se salta
+  # muchas ejecuciones programadas: con 4 al día llegaban a pasar 22 horas entre una y otra.
+  # Pedir 8 al día deja la espera real en unas pocas horas. Cada lectura tarda ~8 minutos.
   schedule:
-    - cron: "17 3,9,15,21 * * *"
+    - cron: "17 */3 * * *"
 
 # Nunca dos lecturas a la vez: si una sigue corriendo, la siguiente espera.
 concurrency:
@@ -26,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0, fijada por versión exacta (Python 3 ya viene en ubuntu-latest)
-      - name: Leer tienda y generar stock.csv
+      - name: Leer tienda y generar el stock
         env:
           SCRY_TIENDA: ${{ vars.SCRY_TIENDA || 'juaco-s-mtg-shop' }}
           # Scryfall completo una vez al día (06:17) y al correrlo a mano; el resto reusa lo ya guardado.
@@ -34,14 +35,18 @@ jobs:
         run: |
           case "$(date -u +%H)" in 09|10) COMPLETO=true;; esac
           if [ "$COMPLETO" = "true" ]; then EXTRA=--scryfall-completo; fi
-          python3 sync_scry.py --salida stock.csv --extra stock-extra.csv $EXTRA
+          python3 sync_scry.py --salida stock.csv --extra stock-extra.csv --resumen resumen.txt $EXTRA
       - name: Guardar cambios
         run: |
-          if git diff --quiet -- stock.csv stock.json textos.json && [ -z "$(git ls-files --others --exclude-standard stock.json textos.json)" ]; then echo "Sin cambios"; exit 0; fi
+          # stock.csv ya no se guarda en el repositorio (la página usa stock.json; pesaba 3,4 MB por commit).
+          if git diff --quiet -- stock.json textos.json && [ -z "$(git ls-files --others --exclude-standard stock.json textos.json)" ]; then echo "Sin cambios"; exit 0; fi
           git config user.name "sync-scry"
           git config user.email "sync-scry@users.noreply.github.com"
-          git add stock.csv stock.json textos.json
-          git commit -m "Stock actualizado desde Scry"
+          git add stock.json textos.json
+          # El mensaje lleva el resumen: cuántas cartas entraron, salieron y cambiaron de precio.
+          { echo "Stock actualizado desde Scry"; echo; cat resumen.txt 2>/dev/null; } > mensaje.txt
+          cat resumen.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          git commit -F mensaje.txt
           # si alguien subió cambios mientras corría, se integran antes de subir
           git pull --rebase origin main
           git push
@@ -54,3 +59,13 @@ jobs:
           SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
           SMTP_CLAVE: ${{ secrets.SMTP_CLAVE }}
         run: python3 avisar_deseadas.py
+      # Si la lectura falla (Scry caído, página cambiada, lectura incompleta), te llega un correo con el motivo.
+      # Usa los mismos secretos SMTP de los avisos; sin ellos no hace nada.
+      - name: Avisar por correo si falló
+        if: failure()
+        env:
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_CLAVE: ${{ secrets.SMTP_CLAVE }}
+          AVISO_CORREO: ${{ secrets.AVISO_CORREO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 avisar_falla.py

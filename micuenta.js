@@ -58,7 +58,7 @@
     // stock.json es la versión liviana que genera la Action; si no está, el CSV. Usa la caché del navegador.
     const url = CFG.stockUrl || "stock.csv";
     if (!stockPromesa) stockPromesa = (url === "stock.csv"
-      ? fetch("stock.json").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then(indexarJSON)
+      ? fetch("stock.json").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => indexarJSON(window.stockFilas(j)))
       : Promise.reject())
       .catch(() => fetch(url).then((r) => r.text()).then(indexarStock))
       .catch(() => new Map());

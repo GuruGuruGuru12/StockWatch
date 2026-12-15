@@ -20,6 +20,7 @@ import json
 import os
 import re
 import smtplib
+import stock_json
 import ssl
 import sys
 import unicodedata
@@ -75,9 +76,7 @@ class Supa:
 
 def stock_disponible(ajustes):
     """Mapa nombre normalizado -> filas con stock (sin ocultas, con precios del panel y cartas agregadas a mano)."""
-    with open("stock.json", encoding="utf-8") as f:
-        js = json.load(f)
-    filas = [dict(zip(js["cols"], r)) for r in js["rows"]]
+    filas = stock_json.leer("stock.json")
     cambios = ajustes.get("cambios") or {}
     filas = [dict(r, **(cambios.get(r.get("sku")) or {})) for r in filas]
     filas += [dict(r) for r in (ajustes.get("extra") or [])]

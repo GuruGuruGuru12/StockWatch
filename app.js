@@ -71,7 +71,7 @@
       try {
         const r = await fetch("stock.json");
         if (r.ok) {
-          const { cols, rows } = await r.json();
+          const { cols, rows } = window.stockFilas(await r.json());
           return rows.map((row) => { const o = {}; for (let i = 0; i < cols.length; i++) o[cols[i]] = row[i]; return o; });
         }
       } catch { /* sigue con el CSV */ }
@@ -284,6 +284,8 @@
     for (const i of items) if (i.set) sets.set(i.set, i.setName || i.set.toUpperCase());
     const setList = [...sets.entries()].sort((a, b) => a[1].localeCompare(b[1]));
     fillSelect($("#f-set"), setList.map((s) => s[0]), (v) => `${sets.get(v)} (${v.toUpperCase()})`);
+    // Con más de 200 ediciones, un buscador es más cómodo que una lista desplegable.
+    $("#f-set-lista").replaceChildren(...setList.map(([c, n]) => el("option", { value: `${n} (${c.toUpperCase()})` })));
     fillSelect($("#f-cond"), uniq(items.map((i) => i.cond)).sort((a, b) => COND_ORDER.indexOf(a) - COND_ORDER.indexOf(b)));
     fillSelect($("#f-lang"), uniq(items.map((i) => i.idioma)).sort());
     const orden = (a, b) => (a === "Normal" ? -1 : b === "Normal" ? 1 : a === "Foil" ? -1 : b === "Foil" ? 1 : a.localeCompare(b));
@@ -384,6 +386,7 @@
     if (f.sort === "cmc-asc") out.sort((a, b) => cmcOf(a) - cmcOf(b) || byName(a, b));
     else if (f.sort === "cmc-desc") out.sort((a, b) => (b.cmc ?? -1) - (a.cmc ?? -1) || byName(a, b));
     else if (f.sort === "rareza") out.sort((a, b) => (RAR[a.rareza] ?? 9) - (RAR[b.rareza] ?? 9) || byName(a, b));
+    else if (f.sort === "relevancia") out.sort((a, b) => (b.destacada ? 1 : 0) - (a.destacada ? 1 : 0) || (b.llegada || 0) - (a.llegada || 0) || byName(a, b));
     else if (f.sort === "nuevas") out.sort((a, b) => (b.llegada || 0) - (a.llegada || 0) || byName(a, b));
     else if (f.sort === "stock") out.sort((a, b) => b.cantidad - a.cantidad || byName(a, b));
     else if (f.sort === "precio-asc") out.sort((a, b) => a.precio - b.precio || byName(a, b));
@@ -435,7 +438,7 @@
   let homeHecha = false;
   function sinFiltros() {
     const f = currentFilters();
-    return !seccion && !f.text && !f.game && !f.set && !f.cond && !f.lang && !f.foil && !f.color && !advCount(advFilters()) && pagina === 0 && f.sort === "nombre";
+    return !seccion && !f.text && !f.game && !f.set && !f.cond && !f.lang && !f.foil && !f.color && !advCount(advFilters()) && pagina === 0 && f.sort === "relevancia";
   }
   function renderHome() {
     const show = items.length > 0 && sinFiltros();
@@ -564,6 +567,20 @@
     );
   }
 
+  // Otras publicaciones de la misma carta con stock (otra edición, condición, idioma o foil).
+  let versiones = null;
+  function otrasVersiones(it) {
+    if (!versiones) {
+      versiones = new Map();
+      for (const x of items) if (x.cantidad > 0) {
+        const k = claveCarta(x);
+        if (!versiones.has(k)) versiones.set(k, []);
+        versiones.get(k).push(x);
+      }
+    }
+    return (versiones.get(claveCarta(it)) || []).filter((x) => x !== it);
+  }
+
   function cardTile(it) {
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
@@ -573,6 +590,8 @@
       el("div", { class: "card-body" },
         el("h3", {}, it.nombre),
         tags(it),
+        otrasVersiones(it).length ? el("button", { type: "button", class: "versiones", onclick: () => openDetail(it) },
+          `+${otrasVersiones(it).length} ${otrasVersiones(it).length === 1 ? "versión más" : "versiones más"}`) : null,
         el("div", { class: "card-buy" },
           el("span", { class: "price" }, money(it.precio)),
           el("span", { class: "stock" }, it.cantidad ? `${it.cantidad} disp.` : "Agotada")
@@ -581,7 +600,8 @@
           el("button", {
             class: "add-btn", type: "button", disabled: left <= 0,
             onclick: () => addToCart(it.sku),
-          }, left <= 0 ? (it.cantidad ? "Todo en tu pedido" : "Agotada") : inCart ? `Agregar otra (${inCart})` : "Agregar al pedido"),
+            title: inCart ? `Llevas ${inCart} en tu pedido` : null,
+          }, left <= 0 ? (it.cantidad ? "En tu pedido" : "Agotada") : inCart ? `Agregar (${inCart})` : "Agregar"),
           corazon(it))
       )
     );
@@ -621,6 +641,14 @@
           el("p", { class: "price big" }, money(it.precio)),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
             onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al pedido"),
+          otrasVersiones(it).length ? el("div", { class: "otras" },
+            el("h3", {}, "Otras versiones en stock"),
+            el("ul", {}, ...otrasVersiones(it).sort((a, b) => a.precio - b.precio).map((x) => el("li", {},
+              el("button", { type: "button", class: "link-btn otras-ver", onclick: () => openDetail(x) },
+                [x.set.toUpperCase(), x.cond, x.idioma, x.foil ? (x.acabado !== "Normal" ? x.acabado : "Foil") : null].filter(Boolean).join(" · ")),
+              el("span", { class: "price" }, money(x.precio)),
+              el("button", { type: "button", class: "add-btn small", disabled: x.cantidad - (cart[x.sku] || 0) <= 0,
+                onclick: (e) => { addToCart(x.sku); e.currentTarget.textContent = "Agregada"; } }, "Agregar"))))) : null,
           el("p", { class: "detail-links" },
             el("button", { type: "button", class: "link-btn", onclick: (e) => compartirCarta(it, e.currentTarget) },
               navigator.share ? "Compartir esta carta" : "Copiar enlace a esta carta"),
@@ -922,9 +950,28 @@
     if (C && C.activo && C.sesion && C.token) {
       try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va sin datos de cuenta */ }
     }
+    // Sin sesión, va la verificación anti-bots que se hizo al abrir el pedido (si sigue vigente).
+    const ts = tokenAntibots();
+    if (ts && !headers.Authorization) headers["x-turnstile"] = ts;
     fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", {
       method: "POST", keepalive: body.length < 60000, headers, body,
     }).catch((e) => console.warn("No se pudo avisar el pedido por correo:", e));
+  }
+
+  // Verificación anti-bots para el aviso de pedidos sin sesión. Se hace al abrir el pedido (casi siempre es
+  // invisible), así al enviar no hay que esperar. El token dura 5 minutos y sirve una sola vez.
+  let antibots = null;
+  function prepararAntibots() {
+    if (!CFG.avisoPedido || !C || !C.activo || C.sesion || !C.captcha) return;
+    if (antibots && (antibots.pendiente || Date.now() - antibots.t < 240000)) return;
+    antibots = { pendiente: true, t: 0, token: null };
+    C.captcha($(".cart-foot")).then((token) => { antibots = { token, t: Date.now() }; })
+      .catch(() => { antibots = null; });
+  }
+  function tokenAntibots() {
+    if (!antibots || antibots.pendiente || !antibots.token || Date.now() - antibots.t > 280000) return null;
+    const t = antibots.token; antibots = null;
+    return t;
   }
 
   // Referencia corta del pedido (va en el WhatsApp y en "Mis pedidos", para cruzarlos en el panel).
@@ -1079,7 +1126,7 @@
     c.inert = !open;
     $("#backdrop").hidden = !open;
     $("#cart-btn").setAttribute("aria-expanded", String(open));
-    if (open) { focoAntesDelCarrito = document.activeElement; $("#cart-close").focus(); }
+    if (open) { focoAntesDelCarrito = document.activeElement; $("#cart-close").focus(); if (cartLines().length) prepararAntibots(); }
     else if (focoAntesDelCarrito && c.contains(document.activeElement)) focoAntesDelCarrito.focus();
   }
 
@@ -1164,6 +1211,26 @@
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
     // Búsqueda avanzada
+    const setQ = $("#f-set-q");
+    const elegirEdicion = () => {
+      const q = setQ.value.trim();
+      const op = q ? [...$("#f-set").options].find((o) => o.value && (o.textContent === q || o.value === q.toLowerCase())) : null;
+      const v = op ? op.value : "";
+      if (!q || op) { if ($("#f-set").value !== v) { $("#f-set").value = v; render(); } }
+    };
+    setQ.addEventListener("change", elegirEdicion);
+    setQ.addEventListener("input", () => { if (!setQ.value) elegirEdicion(); else if ([...$("#f-set-lista").options].some((o) => o.value === setQ.value)) elegirEdicion(); });
+    // Vista en cuadrícula o en lista (se recuerda en este dispositivo)
+    const vista = $("#vista");
+    const ponerVista = (lista) => {
+      $("#grid").classList.toggle("lista", lista);
+      vista.textContent = lista ? "Ver en cuadrícula" : "Ver en lista";
+      vista.setAttribute("aria-pressed", String(lista));
+      try { localStorage.setItem("vista-catalogo", lista ? "lista" : "grilla"); } catch { /* nada */ }
+    };
+    let vistaGuardada = null; try { vistaGuardada = localStorage.getItem("vista-catalogo"); } catch { /* nada */ }
+    ponerVista(vistaGuardada === "lista");
+    vista.addEventListener("click", () => ponerVista(!$("#grid").classList.contains("lista")));
     $("#ver-nuevas").addEventListener("click", () => { $("#f-sort").value = "nuevas"; render(); $("#status").scrollIntoView({ behavior: "smooth" }); });
     $("#adv-toggle").addEventListener("click", () => {
       const open = $("#adv").hidden;
@@ -1189,6 +1256,7 @@
     // Enlaces directos a una pestaña (los usa links.html): #como-comprar y #lista-de-mazo.
     const irComo = () => {
       if (location.hash === "#como-comprar") showView("como");
+      else if (location.hash === "#condiciones") { showView("como"); $("#condiciones").scrollIntoView({ block: "start" }); }
       else if (location.hash === "#lista-de-mazo") { showView("lista"); $(".tabs").scrollIntoView({ block: "start" }); }
     };
     window.addEventListener("hashchange", irComo); irComo();
@@ -1216,6 +1284,7 @@
     try {
       items = applyAjustes((await stockP).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
       aplicarReservas(items, await reservasP);
+      versiones = null;
     } catch (e) {
       console.error(e);
       $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";
