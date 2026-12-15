@@ -93,6 +93,8 @@ Cada vez que alguien toca "Enviar pedido por WhatsApp" (con o sin cuenta), te ll
 cantidades, precios, total, la entrega elegida y la imagen de cada carta. Lo manda la función `aviso-pedido` de
 Supabase con el mismo Gmail de los códigos. Si la función no está instalada o falla, el pedido por WhatsApp sigue
 igual. Límite contra abuso: 8 avisos por hora desde una misma conexión y 40 por hora en total.
+Si el cliente tiene la sesión iniciada, el correo trae además su correo, teléfono, dirección principal y cuántos
+pedidos tiene en su cuenta (la función verifica su sesión con Supabase; la página no puede inventarlos).
 
 Instalación (una sola vez):
 1. **SQL Editor › New query**: pega `supabase/08-aviso-pedidos.sql` y presiona Run.

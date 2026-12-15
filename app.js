@@ -907,20 +907,23 @@
   }
 
   // Aviso por correo al dueño (función "aviso-pedido" de Supabase). Si falla, el pedido por WhatsApp sigue igual.
-  function avisarPedido(ref) {
+  async function avisarPedido(ref) {
     const sb = CFG.supabase || {};
     if (!CFG.avisoPedido || !sb.url || !sb.anonKey) return;
     const lines = cartLines();
+    const headers = { "Content-Type": "application/json", apikey: sb.anonKey };
     const body = JSON.stringify({
       ref, nombre: $("#buyer-name").value.trim(), entrega: entregaTexto(),
       total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
       items: lines.slice(0, 150).map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it),
         cantidad: qty, precio: it.precio || 0, img: it.img || "" })),
     });
+    // Con cuenta iniciada, el correo trae el correo, teléfono y dirección del comprador (la función los lee de Supabase).
+    if (C && C.activo && C.sesion && C.token) {
+      try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va sin datos de cuenta */ }
+    }
     fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", {
-      method: "POST", keepalive: body.length < 60000,
-      headers: { "Content-Type": "application/json", apikey: sb.anonKey },
-      body,
+      method: "POST", keepalive: body.length < 60000, headers, body,
     }).catch((e) => console.warn("No se pudo avisar el pedido por correo:", e));
   }
 

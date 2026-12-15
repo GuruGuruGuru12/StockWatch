@@ -54,11 +54,53 @@ async function huella(req: Request) {
   return [...new Uint8Array(h)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function registrar(origen: string, p: ReturnType<typeof limpiar>) {
+function servidor() {
   const url = env("SUPABASE_URL"), clave = env("SERVICE_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !clave) throw new Error("Falta SUPABASE_URL o la clave secreta");
   const h: Record<string, string> = { apikey: clave, "Content-Type": "application/json" };
   if (clave.startsWith("eyJ")) h.Authorization = `Bearer ${clave}`;  // la service_role antigua es un JWT
+  return { url, clave, h };
+}
+
+type Comprador = { email: string; nombre: string; telefono: string; direccion: string; pedidos: number };
+
+// Si el cliente tiene la sesión iniciada, la página manda su token: se verifica con Supabase y se leen sus datos.
+// Sin sesión (o con un token inválido) el correo sale igual, solo con el nombre que escribió en el pedido.
+async function comprador(req: Request): Promise<Comprador | null> {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token.startsWith("eyJ")) return null;  // la clave pública (sb_publishable_...) no es una sesión
+  try {
+    const { url, clave, h } = servidor();
+    const ru = await fetch(`${url}/auth/v1/user`, { headers: { apikey: clave, Authorization: `Bearer ${token}` } });
+    if (!ru.ok) return null;
+    const u = await ru.json();
+    if (!u?.id || !/^[0-9a-f-]{36}$/i.test(u.id)) return null;
+    const leer = async (ruta: string) => {
+      const r = await fetch(`${url}/rest/v1/${ruta}`, { headers: h });
+      return r.ok ? await r.json() : [];
+    };
+    const [perfiles, dirs, peds] = await Promise.all([
+      leer(`perfiles?id=eq.${u.id}&select=nombre,telefono,comuna,direccion`),
+      leer(`direcciones?usuario=eq.${u.id}&principal=eq.true&select=nombre,telefono,direccion,comuna,region&limit=1`),
+      leer(`pedidos?usuario=eq.${u.id}&estado=neq.cancelado&select=id`),
+    ]);
+    const pf = perfiles[0] || {}, d = dirs[0] || null;
+    return {
+      email: texto(u.email, 120),
+      nombre: texto((d && d.nombre) || pf.nombre, 120),
+      telefono: texto((d && d.telefono) || pf.telefono, 30),
+      direccion: texto(d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ")
+        : [pf.direccion, pf.comuna].filter(Boolean).join(", "), 250),
+      pedidos: Array.isArray(peds) ? peds.length : 0,
+    };
+  } catch (e) {
+    console.error("aviso-pedido (datos del comprador):", e);
+    return null;
+  }
+}
+
+async function registrar(origen: string, p: ReturnType<typeof limpiar>) {
+  const { url, h } = servidor();
   const r = await fetch(`${url}/rest/v1/rpc/registrar_aviso_pedido`, {
     method: "POST", headers: h,
     body: JSON.stringify({ p_origen: origen, p_ref: p.ref, p_nombre: p.nombre, p_entrega: p.entrega,
@@ -68,7 +110,22 @@ async function registrar(origen: string, p: ReturnType<typeof limpiar>) {
   return (await r.json()) === true;
 }
 
-function correo(p: ReturnType<typeof limpiar>) {
+function bloqueComprador(c: Comprador | null) {
+  const fila = (k: string, v: string) => v ? `<div style="font-size:14px;margin-top:3px;"><span style="color:#b9d3cf;">${k}:</span> ${v}</div>` : "";
+  if (!c) return `<div style="font-size:13px;margin-top:10px;color:#b9d3cf;">Compró sin iniciar sesión: solo dejó su nombre. Su número lo verás en el WhatsApp.</div>`;
+  const tel = c.telefono.replace(/\D/g, "");
+  const wa = tel.length >= 8 ? `https://wa.me/${tel.length === 9 && tel.startsWith("9") ? "56" + tel : tel}` : "";
+  return `<div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;">
+    <div style="font-size:12px;color:#dda15e;font-weight:700;letter-spacing:1px;">DATOS DE SU CUENTA</div>
+    ${fila("Nombre", esc(c.nombre))}
+    ${fila("Correo", `<a href="mailto:${esc(c.email)}" style="color:#fff;">${esc(c.email)}</a>`)}
+    ${fila("Teléfono", c.telefono ? (wa ? `<a href="${esc(wa)}" style="color:#fff;">${esc(c.telefono)}</a>` : esc(c.telefono)) : "")}
+    ${fila("Dirección", esc(c.direccion))}
+    ${fila("Pedidos en su cuenta", c.pedidos ? String(c.pedidos) : "este es el primero")}
+  </div>`;
+}
+
+function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
   const cartas = p.items.reduce((t, i) => t + i.cantidad, 0);
   const consultar = p.items.some((i) => !i.precio);
   const total = clp(p.total) + (consultar ? " + cartas a consultar" : "");
@@ -96,6 +153,7 @@ function correo(p: ReturnType<typeof limpiar>) {
         <div style="font-size:22px;font-weight:800;margin-top:4px;">${esc(p.nombre || "Cliente sin nombre")}</div>
         <div style="font-size:15px;margin-top:6px;"><b>Entrega:</b> ${esc(p.entrega || "No indicó")}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${cartas} carta${cartas === 1 ? "" : "s"}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
+        ${bloqueComprador(c)}
       </td></tr>
       <tr><td style="padding:4px 12px 12px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table>
@@ -108,7 +166,10 @@ function correo(p: ReturnType<typeof limpiar>) {
 </table></body></html>`;
   const txt = [
     `Nuevo pedido por WhatsApp${p.ref ? " (Ref " + p.ref + ")" : ""}`,
-    `Cliente: ${p.nombre || "sin nombre"}`, `Entrega: ${p.entrega || "no indicó"}`, "",
+    `Cliente: ${p.nombre || "sin nombre"}`, `Entrega: ${p.entrega || "no indicó"}`,
+    ...(c ? [`Correo: ${c.email}`, c.telefono && `Teléfono: ${c.telefono}`, c.direccion && `Dirección: ${c.direccion}`,
+      `Pedidos en su cuenta: ${c.pedidos}`].filter(Boolean) as string[] : ["(Compró sin iniciar sesión)"]),
+    "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
     "", `Total: ${total}`,
   ].join("\n");
@@ -133,7 +194,7 @@ Deno.serve(async (req) => {
 
   try {
     if (!(await registrar(await huella(req), p))) return responder(429, { error: "Demasiados avisos seguidos" });
-    const { asunto, html, txt } = correo(p);
+    const { asunto, html, txt } = correo(p, await comprador(req));
     const transporte = nodemailer.createTransport({
       host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PUERTO") || 465), secure: true,
       auth: { user: usuario, pass: clave },
