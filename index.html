@@ -6,7 +6,7 @@
   <!-- Solo se cargan scripts de este sitio y de la verificación anti-bots; ver LEEME.md si agregas otro servicio. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com/beacon.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Juaco's MTG Shop · Cartas sueltas de Magic en Chile</title>
-  <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y pide por WhatsApp. Envíos por Starken o Chilexpress, o retiro en Santiago.">
+  <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y compra en la página. Envíos por Starken o Blue Express, o retiro en Santiago.">
   <link rel="canonical" href="https://highmarket.cl/">
   <meta name="theme-color" content="#23403d">
   <link rel="icon" type="image/png" href="img/favicon.png">
@@ -16,7 +16,7 @@
   <meta property="og:site_name" content="Juaco's MTG Shop">
   <meta property="og:url" content="https://highmarket.cl/">
   <meta property="og:title" content="Juaco's MTG Shop">
-  <meta property="og:description" content="Cartas sueltas de Magic: The Gathering en Chile. Pide por WhatsApp.">
+  <meta property="og:description" content="Cartas sueltas de Magic: The Gathering en Chile, con envíos a todo el país.">
   <meta property="og:image" content="https://highmarket.cl/img/compartir.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -24,9 +24,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "Store", "name": "Juaco's MTG Shop",
-    "description": "Cartas sueltas de Magic: The Gathering en Chile. Pedidos por WhatsApp.",
+    "description": "Cartas sueltas de Magic: The Gathering en Chile, con envíos a todo el país.",
     "url": "https://highmarket.cl/", "logo": "https://highmarket.cl/img/logo-512.webp", "image": "https://highmarket.cl/img/compartir.jpg",
-    "telephone": "+56978105680", "currenciesAccepted": "CLP", "paymentAccepted": "Transferencia, efectivo",
+    "telephone": "+56978105680", "currenciesAccepted": "CLP", "paymentAccepted": "Transferencia, efectivo, tarjeta",
     "address": {"@type": "PostalAddress", "addressCountry": "CL"}, "areaServed": "CL"}
   </script>
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=26">
+  <link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
   <header class="top">
@@ -59,9 +59,9 @@
   <main>
     <p id="notice" class="notice" hidden></p>
     <ul class="confianza" aria-label="Por qué comprar aquí">
-      <li><b>Envíos a todo Chile</b><span>Starken o Chilexpress</span></li>
+      <li><b>Envíos a todo Chile</b><span>Starken o Blue Express, por pagar</span></li>
       <li><b>Retiro en Santiago</b><span>Metro Santa Isabel o Magic4ever</span></li>
-      <li><b>Pago simple</b><span>Transferencia o efectivo</span></li>
+      <li><b>Pago simple</b><span>Transferencia, efectivo o tarjeta</span></li>
       <li><b>Cartas revisadas</b><span>Confirmamos edición, idioma y estado</span></li>
     </ul>
     <nav class="tabs" aria-label="Secciones">
@@ -325,7 +325,7 @@
   <footer class="foot">
     <div class="foot-cols">
       <div><b>Comprar</b><a href="#como-comprar" class="foot-como">¿Cómo comprar?</a><a href="#condiciones" class="foot-cond">Guía de condiciones</a><a href="cuenta.html">Mi cuenta</a></div>
-      <div><b>Entregas</b><span>Envíos a todo Chile por Starken o Chilexpress</span><span>Retiro en Metro Santa Isabel o en Magic4ever</span></div>
+      <div><b>Entregas</b><span>Envíos a todo Chile por Starken o Blue Express (por pagar)</span><span>Retiro en Metro Santa Isabel o en Magic4ever</span></div>
       <div><b>Pagos</b><span>Transferencia, efectivo o tarjeta al retirar (+ IVA)</span><span>Confirmamos stock antes de cobrar</span></div>
     </div>
     <nav id="foot-redes" class="foot-redes" aria-label="Síguenos"></nav>
@@ -338,7 +338,7 @@
     <div id="cuenta-body"></div>
   </dialog>
 
-  <script src="config.js?v=15"></script>
+  <script src="config.js?v=16"></script>
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
