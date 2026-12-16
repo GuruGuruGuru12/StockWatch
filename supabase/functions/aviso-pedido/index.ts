@@ -1,5 +1,6 @@
-// Supabase Edge Function "aviso-pedido": te manda un correo cada vez que alguien envía un pedido por WhatsApp
-// desde la tienda, con las cartas, cantidades, precios, la entrega elegida y la imagen de cada carta.
+// Supabase Edge Function "aviso-pedido": crea el pedido que el cliente confirma en la tienda (con o sin cuenta),
+// aparta sus cartas (supabase/10-pedidos-en-la-tienda.sql), te manda un correo con el detalle y las imágenes, y
+// le manda al cliente su confirmación con el número de pedido y cómo pagar.
 // Instalación paso a paso en LEEME-cuentas.md ("Aviso por correo de pedidos por WhatsApp").
 //
 // Secretos (Edge Functions > Secrets):
@@ -10,7 +11,8 @@
 //   TURNSTILE_SECRET (opcional, recomendado) clave secreta de Cloudflare Turnstile (la misma de
 //                 Authentication > Attack Protection). Con ella, los pedidos sin sesión que pasan la
 //                 verificación anti-bots no compiten con los bots por el tope de avisos.
-//   TIENDA_URL    (opcional) dirección de la tienda, para comparar precios con el catálogo publicado.
+//   TIENDA_URL    (opcional) dirección de la tienda, para tomar los precios del catálogo publicado.
+// Los datos de transferencia salen del panel (Tienda > "Datos para transferencia").
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const TIENDA = "Juaco's MTG Shop";
@@ -39,19 +41,39 @@ const imagen = (u: unknown) => {
 type Item = { sku: string; nombre: string; detalle: string; cantidad: number; precio: number; img: string;
   catalogo?: number | null };
 
+const PAGOS: Record<string, string> = { transferencia: "Transferencia", efectivo: "Efectivo al retirar", tarjeta: "Tarjeta al retirar (+ IVA)" };
+const conIva = (n: number) => Math.round(n * 1.19);
+
 function limpiar(body: any) {
   const items: Item[] = (Array.isArray(body?.items) ? body.items : []).slice(0, 150).map((i: any) => ({
     sku: texto(i?.sku, 80), nombre: texto(i?.nombre, 150), detalle: texto(i?.detalle, 150),
     cantidad: entero(i?.cantidad, 1, 999), precio: entero(i?.precio, 0, 50_000_000), img: imagen(i?.img),
   })).filter((i: Item) => i.nombre);
   return {
-    ref: texto(body?.ref, 20).replace(/[^A-Za-z0-9-]/g, ""),
+    id: 0,
     nombre: texto(body?.nombre, 120),
+    correo: texto(body?.correo, 120).toLowerCase(),
     telefono: texto(body?.telefono, 30).replace(/[^0-9+() -]/g, "").trim(),
-    entrega: texto(body?.entrega, 300),
+    entrega: texto(body?.entrega, 120),
+    direccion: texto(body?.direccion, 200),
+    envio: body?.envio === true,
+    pago: PAGOS[body?.pago] ? String(body.pago) : "",
     items,
-    total: items.reduce((t, i) => t + i.cantidad * i.precio, 0),  // se recalcula: no se confía en el de la página
+    total: 0,  // se calcula con los precios del catálogo: no se confía en los de la página
   };
+}
+type Pedido = ReturnType<typeof limpiar>;
+
+// Lo que el cliente debe completar sí o sí (la página ya lo pide; esto frena a quien llame directo).
+function faltante(p: Pedido) {
+  if (!p.items.length) return "Tu pedido está vacío.";
+  if (!p.nombre) return "Falta tu nombre.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.correo)) return "Revisa tu correo.";
+  if (p.telefono.replace(/\D/g, "").length < 8) return "Revisa tu teléfono.";
+  if (!p.entrega || (p.envio && !p.direccion)) return "Falta cómo recibir el pedido (y la dirección, si es envío).";
+  if (!p.pago) return "Falta cómo pagar.";
+  if (p.envio && p.pago !== "transferencia") return "Con envío, el pago es por transferencia.";
+  return "";
 }
 
 async function huella(req: Request) {
@@ -68,7 +90,7 @@ function servidor() {
   return { url, clave, h };
 }
 
-type Comprador = { email: string; nombre: string; telefono: string; direccion: string; pedidos: number };
+type Comprador = { id: string; email: string; nombre: string; telefono: string; direccion: string; pedidos: number };
 
 // Si el cliente tiene la sesión iniciada, la página manda su token: se verifica con Supabase y se leen sus datos.
 // Sin sesión (o con un token inválido) el correo sale igual, solo con el nombre que escribió en el pedido.
@@ -92,7 +114,7 @@ async function comprador(req: Request): Promise<Comprador | null> {
     ]);
     const pf = perfiles[0] || {}, d = dirs[0] || null;
     return {
-      email: texto(u.email, 120),
+      id: u.id, email: texto(u.email, 120),
       nombre: texto((d && d.nombre) || pf.nombre, 120),
       telefono: texto((d && d.telefono) || pf.telefono, 30),
       direccion: texto(d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ")
@@ -107,11 +129,11 @@ async function comprador(req: Request): Promise<Comprador | null> {
 
 // Pedido "confiable" = con sesión iniciada o que pasó la verificación anti-bots. Los demás tienen un tope
 // más bajo y aparte, así un bot que mande pedidos falsos no puede dejar sin aviso a los clientes reales.
-async function registrar(origen: string, p: ReturnType<typeof limpiar>, confiable: boolean) {
+async function registrar(origen: string, p: Pedido, confiable: boolean) {
   const { url, h } = servidor();
   const r = await fetch(`${url}/rest/v1/rpc/registrar_aviso_pedido`, {
     method: "POST", headers: h,
-    body: JSON.stringify({ p_origen: origen, p_ref: p.ref, p_nombre: p.nombre, p_entrega: p.entrega,
+    body: JSON.stringify({ p_origen: origen, p_ref: "", p_nombre: p.nombre, p_entrega: p.entrega,
       p_total: p.total, p_items: p.items, p_confiable: confiable }),
   });
   if (!r.ok) throw new Error(`registrar_aviso_pedido: ${r.status} ${await r.text()}`);
@@ -135,11 +157,16 @@ async function turnstileOk(req: Request) {
   }
 }
 
-// Precios del catálogo publicado (stock.json + ajustes del panel), para marcar en el correo los precios que
-// no calzan: los precios del pedido los arma el navegador del cliente y se podrían cambiar a mano.
-// Se guardan 10 minutos en memoria para no bajar el stock en cada pedido.
+// Precios del catálogo publicado (stock.json + ajustes del panel): mandan sobre los que manda la página, que
+// arma el navegador del cliente y se podrían cambiar a mano. Se guardan 10 minutos en memoria para no bajar el
+// stock en cada pedido. Los ajustes (datos de transferencia) se leen siempre, para que un cambio en el panel valga ya.
 let catalogo: { t: number; precios: Map<string, number> } | null = null;
-async function preciosCatalogo(): Promise<Map<string, number> | null> {
+async function leerAjustes(): Promise<any> {
+  const { url, h } = servidor();
+  const ra = await fetch(`${url}/rest/v1/ajustes?id=eq.1&select=data`, { headers: h });
+  return ra.ok ? ((await ra.json())[0]?.data || {}) : {};
+}
+async function preciosCatalogo(aj: any): Promise<Map<string, number> | null> {
   if (catalogo && Date.now() - catalogo.t < 600_000) return catalogo.precios;
   try {
     const base = (env("TIENDA_URL") || "https://highmarket.cl/").replace(/\/?$/, "/");
@@ -154,9 +181,6 @@ async function preciosCatalogo(): Promise<Map<string, number> | null> {
     };
     const n = js.rows ? js.rows.length : js.n;
     for (let i = 0; i < n; i++) precios.set(String(valor(iS, i)), parseInt(String(valor(iP, i)), 10) || 0);
-    const { url, h } = servidor();
-    const ra = await fetch(`${url}/rest/v1/ajustes?id=eq.1&select=data`, { headers: h });
-    const aj = ra.ok ? ((await ra.json())[0]?.data || {}) : {};
     for (const e of aj.extra || []) if (e?.sku) precios.set(String(e.sku), parseInt(e.precio, 10) || 0);
     for (const [sku, c] of Object.entries(aj.cambios || {})) {
       const pc = (c as any)?.precio;
@@ -194,63 +218,107 @@ function bloqueComprador(c: Comprador | null) {
   </div>`;
 }
 
-function correo(p: ReturnType<typeof limpiar>, c: Comprador | null) {
-  const cartas = p.items.reduce((t, i) => t + i.cantidad, 0);
-  const consultar = p.items.some((i) => !i.precio);
-  const distintos = p.items.filter((i) => i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio);
-  const total = clp(p.total) + (consultar ? " + cartas a consultar" : "");
-  const filas = p.items.map((i) => `
+// Tabla de cartas (la usan los dos correos).
+function filasCartas(p: Pedido, conAviso: boolean) {
+  return p.items.map((i) => `
     <tr>
       <td style="padding:10px 8px;border-top:1px solid #44706a;width:92px;vertical-align:top;">
         ${i.img ? `<img src="${esc(i.img)}" width="88" alt="${esc(i.nombre)}" style="display:block;width:88px;height:auto;border-radius:5px;">` : ""}
       </td>
       <td style="padding:10px 8px;border-top:1px solid #44706a;vertical-align:top;color:#fff;">
         <b style="font-size:15px;">${esc(i.nombre)}</b><br>
-        <span style="color:#b9d3cf;font-size:13px;">${esc(i.detalle)}</span><br>
-        <span style="color:#b9d3cf;font-size:12px;">SKU ${esc(i.sku)}</span>
+        <span style="color:#b9d3cf;font-size:13px;">${esc(i.detalle)}</span>
+        ${conAviso ? `<br><span style="color:#b9d3cf;font-size:12px;">SKU ${esc(i.sku)}</span>` : ""}
       </td>
       <td style="padding:10px 8px;border-top:1px solid #44706a;vertical-align:top;text-align:right;color:#fff;white-space:nowrap;">
         ${i.cantidad} × ${i.precio ? clp(i.precio) : "a consultar"}<br>
         <b style="color:#dda15e;">${i.precio ? clp(i.cantidad * i.precio) : ""}</b>
-        ${i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio
-          ? `<br><span style="color:#ff9b8a;font-size:12px;">⚠ en el catálogo: ${clp(i.catalogo)}</span>` : ""}
+        ${conAviso && i.catalogo == null ? `<br><span style="color:#ff9b8a;font-size:12px;">⚠ no está en el catálogo</span>` : ""}
       </td>
     </tr>`).join("");
-  const html = `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#2e4f4b;">
+}
+const marco = (cabeza: string, cuerpo: string, pie: string) => `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#2e4f4b;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#2e4f4b;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;">
   <tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#23403d;border:1px solid #44706a;border-radius:14px;">
-      <tr><td style="padding:20px 20px 8px;color:#fff;">
-        <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">NUEVO PEDIDO POR WHATSAPP${p.ref ? " · REF " + esc(p.ref) : ""}</div>
-        <div style="font-size:22px;font-weight:800;margin-top:4px;">${esc(p.nombre || "Cliente sin nombre")}</div>
-        ${p.telefono ? `<div style="font-size:15px;margin-top:6px;"><b>Teléfono:</b> ${linkTel(p.telefono)}</div>` : ""}
-        <div style="font-size:15px;margin-top:6px;"><b>Entrega:</b> ${esc(p.entrega || "No indicó")}</div>
-        <div style="font-size:15px;margin-top:2px;"><b>${cartas} carta${cartas === 1 ? "" : "s"}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
-        ${distintos.length ? `<div style="margin-top:10px;padding:8px 12px;background:#5a2620;border-radius:10px;font-size:13px;">
-          ⚠ ${distintos.length === 1 ? "Una carta tiene" : distintos.length + " cartas tienen"} un precio distinto al del catálogo. Revisa antes de confirmar.</div>` : ""}
-        ${bloqueComprador(c)}
-      </td></tr>
+      <tr><td style="padding:20px 20px 8px;color:#fff;">${cabeza}</td></tr>
       <tr><td style="padding:4px 12px 12px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${cuerpo}</table>
       </td></tr>
-      <tr><td style="padding:0 20px 20px;color:#b9d3cf;font-size:12px;">
-        El cliente debería escribirte por WhatsApp con este mismo pedido. Si no llega el mensaje, puede que no lo haya enviado.
-      </td></tr>
+      <tr><td style="padding:0 20px 20px;color:#b9d3cf;font-size:13px;">${pie}</td></tr>
     </table>
   </td></tr>
 </table></body></html>`;
+const totalTexto = (p: Pedido) => clp(p.total) + (p.items.some((i) => !i.precio) ? " + cartas a consultar" : "") +
+  (p.pago === "tarjeta" ? ` (con tarjeta: ${clp(conIva(p.total))} con IVA)` : "");
+const nCartas = (p: Pedido) => { const n = p.items.reduce((t, i) => t + i.cantidad, 0); return `${n} carta${n === 1 ? "" : "s"}`; };
+
+// Correo para ti.
+function correo(p: Pedido, c: Comprador | null) {
+  const sinCatalogo = p.items.filter((i) => i.catalogo == null).length;
+  const total = totalTexto(p);
+  const cabeza = `
+        <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">NUEVO PEDIDO #${p.id}</div>
+        <div style="font-size:22px;font-weight:800;margin-top:4px;">${esc(p.nombre)}</div>
+        <div style="font-size:15px;margin-top:6px;"><b>Correo:</b> <a href="mailto:${esc(p.correo)}" style="color:#fff;">${esc(p.correo)}</a></div>
+        <div style="font-size:15px;margin-top:2px;"><b>Teléfono:</b> ${linkTel(p.telefono)}</div>
+        <div style="font-size:15px;margin-top:2px;"><b>Entrega:</b> ${esc(p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega)}</div>
+        <div style="font-size:15px;margin-top:2px;"><b>Pago:</b> ${esc(PAGOS[p.pago])}</div>
+        <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
+        ${sinCatalogo ? `<div style="margin-top:10px;padding:8px 12px;background:#5a2620;border-radius:10px;font-size:13px;">
+          ⚠ ${sinCatalogo === 1 ? "Una carta no está" : sinCatalogo + " cartas no están"} en el catálogo publicado: su precio lo puso la página. Revisa antes de confirmar.</div>` : ""}
+        ${bloqueComprador(c)}`;
+  const html = marco(cabeza, filasCartas(p, true),
+    "Las cartas quedan apartadas en la tienda hasta 7 días mientras el pedido esté Pendiente o Confirmado. Ciérralo o cancélalo en el panel (Pedidos).");
   const txt = [
-    `Nuevo pedido por WhatsApp${p.ref ? " (Ref " + p.ref + ")" : ""}`,
-    `Cliente: ${p.nombre || "sin nombre"}`, ...(p.telefono ? [`Teléfono: ${p.telefono}`] : []), `Entrega: ${p.entrega || "no indicó"}`,
-    ...(c ? [`Correo: ${c.email}`, c.telefono && `Teléfono de la cuenta: ${c.telefono}`, c.direccion && `Dirección: ${c.direccion}`,
-      `Pedidos en su cuenta: ${c.pedidos}`].filter(Boolean) as string[] : ["(Compró sin iniciar sesión)"]),
+    `Nuevo pedido #${p.id}`, `Cliente: ${p.nombre}`, `Correo: ${p.correo}`, `Teléfono: ${p.telefono}`,
+    `Entrega: ${p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega}`, `Pago: ${PAGOS[p.pago]}`,
+    ...(c ? [`Cuenta: ${c.email}`, `Pedidos en su cuenta: ${c.pedidos}`] : ["(Compró sin iniciar sesión)"]),
     "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}` +
-      (i.catalogo != null && i.catalogo > 0 && i.catalogo !== i.precio ? ` [OJO: en el catálogo ${clp(i.catalogo)}]` : "")),
+      (i.catalogo == null ? " [OJO: no está en el catálogo]" : "")),
     "", `Total: ${total}`,
   ].join("\n");
-  const asunto = (distintos.length ? "⚠ " : "") + `Pedido ${p.ref ? p.ref + " " : ""}de ${p.nombre || "cliente"}: ${cartas} carta${cartas === 1 ? "" : "s"}, ${total}`;
+  const asunto = (sinCatalogo ? "⚠ " : "") + `Pedido #${p.id} de ${p.nombre}: ${nCartas(p)}, ${total}`;
   return { asunto: asunto.slice(0, 200), html, txt };
+}
+
+// Correo para el cliente: número de pedido, total y cómo pagar.
+function correoCliente(p: Pedido, transferencia: string) {
+  const total = totalTexto(p);
+  const comoPagar = p.pago === "transferencia"
+    ? (transferencia ? `Transfiere ${clp(p.total)} a:\n${transferencia}\n\nIndica el pedido #${p.id} en el comentario.`
+      : `Te escribiremos con los datos para transferir ${clp(p.total)}.`)
+    : p.pago === "tarjeta" ? `Pagas con tarjeta al retirar: ${clp(conIva(p.total))} (incluye IVA).`
+    : `Pagas ${clp(p.total)} en efectivo al retirar.`;
+  const cabeza = `
+        <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">PEDIDO #${p.id} RECIBIDO</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">¡Gracias, ${esc(p.nombre)}!</div>
+        <div style="font-size:15px;margin-top:8px;">Tus cartas quedan apartadas por 7 días. Te contactamos para confirmar el stock y coordinar la entrega.</div>
+        <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega)}</div>
+        <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
+        <div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>`;
+  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
+  const txt = [`Pedido #${p.id} recibido. ¡Gracias, ${p.nombre}!`,
+    "Tus cartas quedan apartadas por 7 días. Te contactamos para confirmar el stock y coordinar la entrega.", "",
+    ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
+    "", `Total: ${total}`, "", comoPagar].join("\n");
+  return { asunto: `Tu pedido #${p.id} en ${TIENDA}`, html, txt };
+}
+
+// Guarda el pedido (el trigger de la base aparta las cartas) y devuelve su número.
+async function crearPedido(p: Pedido, usuario: string | null) {
+  const { url, h } = servidor();
+  const r = await fetch(`${url}/rest/v1/pedidos?select=id`, {
+    method: "POST", headers: { ...h, Prefer: "return=representation" },
+    body: JSON.stringify({
+      usuario, nombre: p.nombre, correo: p.correo, telefono: p.telefono, pago: p.pago, total: p.total,
+      comuna: (p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega).slice(0, 250),
+      items: p.items.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })),
+    }),
+  });
+  if (!r.ok) throw new Error(`crear pedido: ${r.status} ${await r.text()}`);
+  return Number((await r.json())[0].id);
 }
 
 Deno.serve(async (req) => {
@@ -266,27 +334,39 @@ Deno.serve(async (req) => {
     body = JSON.parse(raw);
   } catch { return responder(400, { error: "JSON inválido" }); }
   const p = limpiar(body);
-  if (!p.items.length) return responder(400, { error: "Pedido vacío" });
+  const falta = faltante(p);
+  if (falta) return responder(400, { error: falta });
 
   try {
     const c = await comprador(req);
-    const confiable = !!c || await turnstileOk(req);
-    if (!(await registrar(await huella(req), p, confiable))) return responder(429, { error: "Demasiados avisos seguidos" });
-    const precios = await preciosCatalogo();
-    if (precios) for (const i of p.items) i.catalogo = precios.has(i.sku) ? precios.get(i.sku)! : null;
-    const { asunto, html, txt } = correo(p, c);
+    // Un pedido aparta cartas: sin sesión, tiene que pasar la verificación anti-bots.
+    if (!c && !(await turnstileOk(req))) return responder(403, { error: "No pudimos comprobar que no eres un robot. Intenta de nuevo." });
+    if (!(await registrar(await huella(req), p, true))) return responder(429, { error: "Demasiados pedidos seguidos. Espera un rato o escríbenos por WhatsApp." });
+    const aj = await leerAjustes();
+    const precios = await preciosCatalogo(aj);
+    for (const i of p.items) {
+      i.catalogo = precios && precios.has(i.sku) ? precios.get(i.sku)! : null;
+      if (i.catalogo) i.precio = i.catalogo;  // shortcut: cartas sin precio en el catálogo (precio automático) usan el de la página y el correo lo marca
+    }
+    p.total = p.items.reduce((t, i) => t + i.cantidad * i.precio, 0);
+    p.id = await crearPedido(p, c ? c.id : null);
     const transporte = nodemailer.createTransport({
       host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PUERTO") || 465), secure: true,
       auth: { user: usuario, pass: clave },
     });
-    await transporte.sendMail({
-      from: { name: TIENDA, address: usuario },
-      to: env("AVISO_CORREO") || usuario,
-      subject: asunto, text: txt, html,
-    });
-    return responder(200, { ok: true });
+    const enviar = (para: string, m: { asunto: string; html: string; txt: string }, responderA?: string) =>
+      transporte.sendMail({ from: { name: TIENDA, address: usuario }, to: para, replyTo: responderA,
+        subject: m.asunto, text: m.txt, html: m.html });
+    // El pedido ya existe: si un correo falla, se registra y la respuesta sigue siendo un éxito.
+    const transferencia = String(aj?.tienda?.transferencia || "").trim().slice(0, 500);
+    const envios = await Promise.allSettled([
+      enviar(env("AVISO_CORREO") || usuario, correo(p, c), p.correo),
+      enviar(p.correo, correoCliente(p, transferencia)),
+    ]);
+    for (const e of envios) if (e.status === "rejected") console.error("aviso-pedido (correo):", e.reason);
+    return responder(200, { ok: true, id: p.id, total: p.total, transferencia });
   } catch (e) {
     console.error("aviso-pedido:", e);
-    return responder(500, { error: "No se pudo enviar el aviso" });
+    return responder(500, { error: "No pudimos crear el pedido. Intenta de nuevo o escríbenos por WhatsApp." });
   }
 });

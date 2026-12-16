@@ -35,7 +35,7 @@ window.TIENDA = {
   },
 
   // Texto que se muestra al pie del pedido.
-  notaPedido: "Pago por transferencia o efectivo. Envío por Starken/Chilexpress o retiro a coordinar en Metro Santa Isabel o en Magic4ever.",
+  notaPedido: "Tus cartas quedan apartadas 7 días. Te llega un correo con el número de pedido y cómo pagar; confirmamos stock antes de cobrar.",
 
   // Formas de entrega que elige el cliente en el pedido. "pideDireccion: true" muestra el campo de comuna y dirección.
   entregas: [
@@ -44,8 +44,8 @@ window.TIENDA = {
     { texto: "Retiro a coordinar en Magic4ever (martes desde las 18:00)" },
   ],
 
-  // Aviso por correo de cada pedido enviado por WhatsApp (función "aviso-pedido" de Supabase,
-  // ver LEEME-cuentas.md). true = activado; si la función no está instalada, el pedido igual se envía.
+  // Pedidos creados en la tienda (función "aviso-pedido" de Supabase, ver LEEME-cuentas.md): aparta las cartas
+  // y manda el correo a ti y al cliente. Si está en false o la función falla, el cliente puede mandarlo por WhatsApp.
   avisoPedido: true,
 
   // Aviso destacado arriba del catálogo (déjalo en "" para no mostrar nada).

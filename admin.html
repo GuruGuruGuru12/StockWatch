@@ -167,7 +167,7 @@
         <p id="p-status" class="status"></p>
         <p><button id="p-exportar" class="link-btn" type="button">Exportar estos pedidos a CSV (respaldo)</button></p>
         <ul id="pedidos" class="adm-list"></ul>
-        <p class="adm-note">Aquí aparecen los pedidos que clientes con cuenta envían por WhatsApp. Cambiar el estado no toca el stock de Scry.</p>
+        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta. Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Cambiar el estado no toca el stock de Scry.</p>
       </div>
 
       <div data-panel="usuarios" hidden>
@@ -234,7 +234,8 @@
           <label class="adm-wide">Lema (bajo el nombre) <input name="lema"></label>
           <label class="adm-wide">Aviso destacado (arriba del catálogo) <input name="aviso"></label>
           <label class="adm-wide">Nota al final de cada pedido <input name="notaPedido"></label>
-          <label class="adm-wide">Pago y entrega (paso 4 de "Cómo comprar") <textarea name="pagoEnvio" rows="2" placeholder="Te confirmo el stock y el total, eliges cómo pagar y coordinamos la entrega o el envío."></textarea></label>
+          <label class="adm-wide">Pago y entrega (paso 4 de "Cómo comprar") <textarea name="pagoEnvio" rows="2" placeholder="Con transferencia, los datos aparecen al confirmar y en el correo. En efectivo o con tarjeta pagas al retirar. Los envíos son por pagar."></textarea></label>
+          <label class="adm-wide">Datos para transferencia (se muestran al cliente al confirmar un pedido y en su correo) <textarea name="transferencia" rows="6" maxlength="500" placeholder="Nombre, RUT, banco, tipo y número de cuenta, correo"></textarea></label>
           <label>WhatsApp para pedidos (ej: 56912345678) <input name="whatsapp" inputmode="numeric" pattern="\d{8,15}"></label>
           <label>Tasa USD → CLP (precio automático; 0 = apagado) <input name="tasaUSD" type="number" min="0"></label>
         </form>

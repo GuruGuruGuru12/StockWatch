@@ -228,16 +228,16 @@
 
     <div id="view-como" class="como" hidden>
       <h2>Cómo comprar</h2>
-      <p class="muted">Compras directo conmigo por WhatsApp, sin registrarte ni pagar en la página.</p>
+      <p class="muted">Compras directo en la página, sin necesidad de crear una cuenta. El pago es por transferencia, en efectivo o con tarjeta al retirar.</p>
       <ol class="como-pasos">
         <li><b>Busca tus cartas</b>
           <span>Usa el catálogo, la búsqueda avanzada o pega tu lista de mazo en "Buscar por lista de mazo" para ver lo que tengo de una vez.</span></li>
         <li><b>Arma tu pedido</b>
           <span>Toca "Agregar" en cada carta. En el botón "Pedido" de arriba puedes revisar las cantidades y el total.</span></li>
-        <li><b>Envíame la lista por WhatsApp</b>
-          <span>Pon tu nombre, elige envío o retiro y toca "Enviar pedido por WhatsApp". Se abre WhatsApp con la lista de cartas lista para mandar. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
+        <li><b>Confirma tu pedido</b>
+          <span>Pon tu nombre, correo y teléfono, elige envío o retiro y cómo pagar, y toca "Confirmar pedido". Tus cartas quedan apartadas 7 días y te llega un correo con el número de pedido. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
         <li><b>Pago y entrega</b>
-          <span id="como-pago">Te confirmo el stock y el total, eliges cómo pagar y coordinamos la entrega o el envío.</span></li>
+          <span id="como-pago">Con transferencia, los datos aparecen al confirmar y en el correo. En efectivo o con tarjeta pagas al retirar. Los envíos son por pagar.</span></li>
       </ol>
       <h3 class="como-sub" id="condiciones">Guía de condiciones</h3>
       <p class="muted">Cada carta se publica con su estado. Si tienes dudas de una en particular, pídenos fotos por WhatsApp.</p>
@@ -250,9 +250,9 @@
       </dl>
       <h3 class="como-sub">Métodos de pago</h3>
       <ul class="pagos">
-        <li><span class="pago-ico" aria-hidden="true">🏦</span><b>Transferencia</b><small>Te envío los datos al confirmar el pedido.</small></li>
-        <li><span class="pago-ico" aria-hidden="true">💵</span><b>Efectivo</b><small>Al momento de la entrega.</small></li>
-        <li class="pronto"><span class="pago-ico" aria-hidden="true">💳</span><b>Tarjeta con máquina</b><small>Débito y crédito en persona.</small><em>Próximamente</em></li>
+        <li><span class="pago-ico" aria-hidden="true">🏦</span><b>Transferencia</b><small>Los datos aparecen al confirmar el pedido.</small></li>
+        <li><span class="pago-ico" aria-hidden="true">💵</span><b>Efectivo</b><small>Al retirar en persona.</small></li>
+        <li><span class="pago-ico" aria-hidden="true">💳</span><b>Tarjeta con máquina</b><small>Débito y crédito al retirar, + 19% de IVA.</small></li>
         <li class="pronto"><span class="pago-ico" aria-hidden="true">🌐</span><b>Portal de pago</b><small>Pago en línea desde la página.</small><em>Próximamente</em></li>
       </ul>
       <div class="como-cta">
@@ -284,25 +284,41 @@
       <button class="close" type="button" id="cart-close" aria-label="Cerrar">×</button>
     </div>
     <ul id="cart-items" class="cart-items"></ul>
-    <div class="cart-foot">
+    <form id="cart-form" class="cart-foot">
       <p class="total">Total: <strong id="cart-total">$0</strong></p>
-      <label>Tu nombre <input id="buyer-name" type="text" autocomplete="name"></label>
-      <label>Teléfono (opcional) <input id="buyer-phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" placeholder="Ej: 9 1234 5678"></label>
-      <label>Entrega <select id="buyer-entrega" required>
-        <option value="">Elige cómo recibir tu pedido</option>
-      </select></label>
-      <label id="buyer-ship-wrap" hidden>Comuna y dirección <input id="buyer-ship" type="text" autocomplete="street-address" placeholder="Ej: Providencia, Av. Siempre Viva 123"></label>
-      <p id="entrega-falta" class="entrega-falta" role="alert" hidden>Elige cómo quieres recibir tu pedido.</p>
-      <button id="send-wa" class="wa-btn" type="button">Enviar pedido por WhatsApp</button>
-      <p id="enviado" class="enviado" role="status" hidden>¿Ya mandaste el mensaje en WhatsApp?
-        <button id="enviado-vaciar" class="link-btn" type="button">Sí, vaciar el pedido</button></p>
-      <div class="cart-tools">
-        <button id="copy-order" class="link-btn" type="button">Copiar pedido</button>
-        <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
-        <button id="cart-clear" class="link-btn" type="button">Vaciar pedido</button>
+      <div id="pedido-datos" class="pedido-datos">
+        <label>Tu nombre <input id="buyer-name" type="text" autocomplete="name" maxlength="120" required></label>
+        <label>Correo <input id="buyer-email" type="email" autocomplete="email" maxlength="120" required placeholder="Ahí te llega la confirmación"></label>
+        <label>Teléfono <input id="buyer-phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required minlength="8" placeholder="Ej: 9 1234 5678"></label>
+        <label>Entrega <select id="buyer-entrega" required>
+          <option value="">Elige cómo recibir tu pedido</option>
+        </select></label>
+        <label id="buyer-ship-wrap" hidden>Comuna y dirección <input id="buyer-ship" type="text" autocomplete="street-address" maxlength="200" placeholder="Ej: Providencia, Av. Siempre Viva 123"></label>
+        <label>Pago <select id="buyer-pago" required>
+          <option value="">Elige cómo pagar</option>
+          <option value="transferencia">Transferencia</option>
+          <option value="efectivo">Efectivo al retirar</option>
+          <option value="tarjeta">Tarjeta al retirar (+ IVA)</option>
+        </select></label>
+        <p id="pago-iva" class="pago-iva" hidden></p>
+        <p id="pedido-error" class="entrega-falta" role="alert" hidden></p>
+        <div id="ts-slot"></div>
+        <button id="send-order" class="wa-btn confirmar" type="submit">Confirmar pedido</button>
+        <div class="cart-tools">
+          <button id="copy-order" class="link-btn" type="button">Copiar pedido</button>
+          <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
+          <button id="cart-clear" class="link-btn" type="button">Vaciar pedido</button>
+        </div>
+        <p class="fine">Tus cartas quedan apartadas 7 días. Te llega un correo con el número de pedido y cómo pagar; confirmamos stock antes de cobrar.</p>
       </div>
-      <p class="fine">Al enviar se abre WhatsApp con tu pedido. Confirmamos stock y coordinamos el pago (transferencia o efectivo).</p>
-    </div>
+      <div id="pedido-listo" class="pedido-listo" role="status" hidden>
+        <h3 id="listo-titulo">Pedido creado</h3>
+        <p id="listo-texto"></p>
+        <pre id="listo-transferencia" class="listo-transferencia" hidden></pre>
+        <a id="listo-wa" class="link-btn" target="_blank" rel="noopener">Avisar por WhatsApp (opcional)</a>
+        <button id="listo-seguir" class="wa-btn confirmar" type="button">Seguir mirando cartas</button>
+      </div>
+    </form>
   </aside>
   <div id="backdrop" class="backdrop" hidden></div>
 
@@ -310,7 +326,7 @@
     <div class="foot-cols">
       <div><b>Comprar</b><a href="#como-comprar" class="foot-como">¿Cómo comprar?</a><a href="#condiciones" class="foot-cond">Guía de condiciones</a><a href="cuenta.html">Mi cuenta</a></div>
       <div><b>Entregas</b><span>Envíos a todo Chile por Starken o Chilexpress</span><span>Retiro en Metro Santa Isabel o en Magic4ever</span></div>
-      <div><b>Pagos</b><span>Transferencia o efectivo</span><span>Confirmamos stock antes de cobrar</span></div>
+      <div><b>Pagos</b><span>Transferencia, efectivo o tarjeta al retirar (+ IVA)</span><span>Confirmamos stock antes de cobrar</span></div>
     </div>
     <nav id="foot-redes" class="foot-redes" aria-label="Síguenos"></nav>
     Imágenes y datos de cartas: <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>.

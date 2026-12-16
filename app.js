@@ -12,6 +12,7 @@
   );
 
   const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+  const conIva = (n) => Math.round(n * 1.19);  // tarjeta en máquina presencial: total + 19% de IVA
   const COND_ORDER = ["NM", "LP", "MP", "HP", "DMG"];
   const COND_LABEL = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Dañada" };
   const CACHE_KEY = "scryfall-cache-v4";
@@ -855,8 +856,9 @@
     const unpriced = lines.some((l) => !l.it.precio);
     $("#cart-total").textContent = CLP.format(total) + (unpriced ? " + cartas a consultar" : "");
     $("#copy-order").disabled = $("#dl-order").disabled = !count;
-    $("#send-wa").disabled = !count || enviando;
-    if (!count) $("#enviado").hidden = true;
+    $("#send-order").disabled = !count || enviando;
+    if (count) cerrarListo();
+    pintarPago(total);
     $("#cart-items").replaceChildren(...(lines.length ? lines.map(({ it, qty }) =>
       el("li", {},
         el("div", { class: "ci-name" }, el("strong", {}, it.nombre), el("small", {}, describe(it))),
@@ -918,9 +920,20 @@
     return e.pideDireccion && dir ? `${e.texto}: ${dir}` : e.texto;
   }
   function pintarEntrega() {
-    const e = entregaActual();
-    $("#buyer-ship-wrap").hidden = !(ENTREGAS.length ? e && e.pideDireccion : true);
-    if (e) $("#entrega-falta").hidden = true;
+    const e = entregaActual(), envio = !!(e && e.pideDireccion);
+    $("#buyer-ship-wrap").hidden = !(ENTREGAS.length ? envio : true);
+    $("#buyer-ship").required = envio;
+    // Efectivo y tarjeta son al retirar en persona: con envío solo queda transferencia.
+    const pago = $("#buyer-pago");
+    for (const o of pago.options) if (o.value === "efectivo" || o.value === "tarjeta") o.disabled = envio;
+    if (envio && pago.value && pago.value !== "transferencia") pago.value = "transferencia";
+    pintarPago();
+  }
+  // Con tarjeta (máquina presencial) se muestra el total con IVA.
+  function pintarPago(total = cartLines().reduce((t, l) => t + l.qty * l.it.precio, 0)) {
+    const p = $("#pago-iva"), tarjeta = $("#buyer-pago").value === "tarjeta" && total > 0;
+    p.hidden = !tarjeta;
+    if (tarjeta) p.textContent = `Con tarjeta pagas ${CLP.format(conIva(total))} (incluye 19% de IVA).`;
   }
   function initEntregas() {
     const sel = $("#buyer-entrega");
@@ -934,38 +947,14 @@
     pintarEntrega();
   }
 
-  // Aviso por correo al dueño (función "aviso-pedido" de Supabase). Si falla, el pedido por WhatsApp sigue igual.
-  async function avisarPedido(ref) {
-    const sb = CFG.supabase || {};
-    if (!CFG.avisoPedido || !sb.url || !sb.anonKey) return;
-    const lines = cartLines();
-    const headers = { "Content-Type": "application/json", apikey: sb.anonKey };
-    const body = JSON.stringify({
-      ref, nombre: $("#buyer-name").value.trim(), telefono: $("#buyer-phone").value.trim(), entrega: entregaTexto(),
-      total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
-      items: lines.slice(0, 150).map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it),
-        cantidad: qty, precio: it.precio || 0, img: it.img || "" })),
-    });
-    // Con cuenta iniciada, el correo trae el correo, teléfono y dirección del comprador (la función los lee de Supabase).
-    if (C && C.activo && C.sesion && C.token) {
-      try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va sin datos de cuenta */ }
-    }
-    // Sin sesión, va la verificación anti-bots que se hizo al abrir el pedido (si sigue vigente).
-    const ts = tokenAntibots();
-    if (ts && !headers.Authorization) headers["x-turnstile"] = ts;
-    fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", {
-      method: "POST", keepalive: body.length < 60000, headers, body,
-    }).catch((e) => console.warn("No se pudo avisar el pedido por correo:", e));
-  }
-
-  // Verificación anti-bots para el aviso de pedidos sin sesión. Se hace al abrir el pedido (casi siempre es
-  // invisible), así al enviar no hay que esperar. El token dura 5 minutos y sirve una sola vez.
+  // Verificación anti-bots para pedidos sin sesión. Se prepara al abrir el pedido (casi siempre es invisible),
+  // así al confirmar no hay que esperar. El token dura 5 minutos y sirve una sola vez.
   let antibots = null;
   function prepararAntibots() {
     if (!CFG.avisoPedido || !C || !C.activo || C.sesion || !C.captcha) return;
     if (antibots && (antibots.pendiente || Date.now() - antibots.t < 240000)) return;
     antibots = { pendiente: true, t: 0, token: null };
-    C.captcha($(".cart-foot")).then((token) => { antibots = { token, t: Date.now() }; })
+    C.captcha($("#ts-slot")).then((token) => { antibots = { token, t: Date.now() }; })
       .catch(() => { antibots = null; });
   }
   function tokenAntibots() {
@@ -974,40 +963,70 @@
     return t;
   }
 
-  // Referencia corta del pedido (va en el WhatsApp y en "Mis pedidos", para cruzarlos en el panel).
-  const nuevaRef = () => (Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2, 4)).toUpperCase();
+  // Crea el pedido en la tienda (función "aviso-pedido" de Supabase): aparta las cartas y manda los correos.
   let enviando = false;
-  function sendWhatsApp() {
-    if (!cartLines().length || enviando) return;  // un doble toque no manda (ni guarda) dos pedidos
-    if (ENTREGAS.length && !entregaActual()) {
-      $("#entrega-falta").hidden = false;
-      $("#buyer-entrega").focus();
-      return;
+  async function crearPedido(ev) {
+    ev.preventDefault();
+    const lines = cartLines(), sb = CFG.supabase || {}, err = $("#pedido-error");
+    if (!lines.length || enviando) return;  // un doble toque no crea dos pedidos
+    const tel = $("#buyer-phone");
+    tel.setCustomValidity(tel.value.replace(/\D/g, "").length >= 8 ? "" : "Escribe un teléfono de al menos 8 dígitos.");
+    if (!ev.currentTarget.reportValidity()) return;
+    enviando = true; err.hidden = true; renderCart();
+    const btn = $("#send-order"), texto = btn.textContent;
+    btn.textContent = "Creando pedido…";
+    try {
+      if (!CFG.avisoPedido || !sb.url || !C || !C.activo) throw new Error("Pedidos en la tienda desactivados");
+      const headers = { "Content-Type": "application/json", apikey: sb.anonKey };
+      if (C.sesion && C.token) {
+        try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va como invitado */ }
+      }
+      if (!headers.Authorization) headers["x-turnstile"] = tokenAntibots() || await C.captcha($("#ts-slot"));
+      const e = entregaActual();
+      const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", { method: "POST", headers, body: JSON.stringify({
+        nombre: $("#buyer-name").value.trim(), correo: $("#buyer-email").value.trim(), telefono: tel.value.trim(),
+        entrega: e ? e.texto : "", envio: !!(e && e.pideDireccion), direccion: $("#buyer-ship").value.trim(),
+        pago: $("#buyer-pago").value,
+        items: lines.slice(0, 150).map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it),
+          cantidad: qty, precio: it.precio || 0, img: it.img || "" })),
+      }) });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.id) throw Object.assign(new Error(res.error || "HTTP " + r.status), { mostrar: r.status < 500 && res.error });  // 4xx: el cliente puede corregirlo
+      pedidoListo(res, lines);
+    } catch (e) {
+      console.warn("No se pudo crear el pedido:", e);
+      err.replaceChildren(e.mostrar || (e.captcha ? "No pudimos comprobar que no eres un robot. Intenta de nuevo." : "No pudimos crear el pedido. Intenta de nuevo o "),
+        e.mostrar || e.captcha ? "" : el("a", { href: waLink(orderText()), target: "_blank", rel: "noopener" }, "mándalo por WhatsApp"), e.mostrar || e.captcha ? "" : ".");
+      err.hidden = false;
+    } finally {
+      enviando = false; btn.textContent = texto; renderCart();
     }
-    enviando = true;
-    const btn = $("#send-wa");
-    btn.disabled = true;
-    const ref = nuevaRef();
-    const msg = orderText().trimEnd() + `\nRef: ${ref}`;
-    const phone = String(CFG.whatsapp).replace(/\D/g, "");
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
-    guardarPedido(ref);  // con cuenta iniciada, el pedido queda en "Mis pedidos" (y en el panel)
-    avisarPedido(ref);   // correo al dueño con el detalle y las imágenes
-    $("#enviado").hidden = false;
-    setTimeout(() => { enviando = false; renderCart(); }, 4000);
   }
+  const waLink = (msg) => `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
+
+  // Pantalla de pedido creado: número, total, cómo pagar y WhatsApp opcional. El carrito se vacía.
+  function pedidoListo(res, lines) {
+    const pago = $("#buyer-pago").value, total = res.total;
+    $("#listo-titulo").textContent = `Pedido #${res.id} creado`;
+    $("#listo-texto").textContent = (pago === "transferencia"
+      ? `Transfiere ${CLP.format(total)} e indica el pedido #${res.id} en el comentario.`
+      : pago === "tarjeta" ? `Pagas ${CLP.format(conIva(total))} con tarjeta al retirar (incluye IVA).`
+      : `Pagas ${CLP.format(total)} en efectivo al retirar.`) +
+      ` Tus cartas quedan apartadas 7 días. Te enviamos el detalle a ${$("#buyer-email").value.trim()}.`;
+    const tr = $("#listo-transferencia");
+    tr.textContent = res.transferencia || "";
+    tr.hidden = !(pago === "transferencia" && res.transferencia);
+    $("#listo-wa").href = waLink(`Hola ${CFG.nombre}! Hice el pedido #${res.id} en la página.`);
+    // Lo apartado deja de estar disponible en esta visita (al recargar lo descuenta Supabase).
+    aplicarReservas(items, lines.map(({ it, qty }) => ({ sku: it.sku, cantidad: qty })));
+    cart = {}; saveCart(); renderCart(); refresh();
+    $("#pedido-datos").hidden = true; $("#pedido-listo").hidden = false; $("#cart").classList.add("listo");
+    $("#listo-seguir").focus();
+  }
+  function cerrarListo() { $("#pedido-datos").hidden = false; $("#pedido-listo").hidden = true; $("#cart").classList.remove("listo"); }
 
   // ------------------------------------------------------------ Mi cuenta
   const C = window.Cuenta;
-  function guardarPedido(ref) {
-    if (!C || !C.activo || !C.sesion) return;
-    const lines = cartLines();
-    C.rest("pedidos", { method: "POST", headers: { Prefer: "return=minimal" }, body: {
-      items: lines.map(({ it, qty }) => ({ sku: it.sku, nombre: it.nombre, detalle: describe(it), cantidad: qty, precio: it.precio })),
-      total: lines.reduce((t, l) => t + l.qty * l.it.precio, 0),
-      nombre: $("#buyer-name").value.trim(), comuna: entregaTexto().slice(0, 250), nota: ref ? "Ref " + ref : "",
-    } }).catch((e) => console.warn("No se pudo guardar el pedido en tu cuenta:", e));
-  }
 
   const ESTADO = { pendiente: "Pendiente", confirmado: "Confirmado", pagado: "Pagado", enviado: "Enviado", entregado: "Entregado", cancelado: "Cancelado" };
   let correoLogin = "";
@@ -1071,6 +1090,7 @@
     if (!$("#buyer-name").value && nombre) $("#buyer-name").value = nombre;
     const tel = (d && d.telefono) || p.telefono;
     if (!$("#buyer-phone").value && tel) $("#buyer-phone").value = tel;
+    if (!$("#buyer-email").value && p.email) $("#buyer-email").value = p.email;
     const envio = d ? [d.direccion, d.comuna, d.region].filter(Boolean).join(", ") : [p.direccion, p.comuna].filter(Boolean).join(", ");
     if (!$("#buyer-ship").value && envio) $("#buyer-ship").value = envio;
   }
@@ -1264,13 +1284,14 @@
     $("#deck-text").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#deck-search").click();
     });
-    $("#send-wa").addEventListener("click", sendWhatsApp);
+    $("#cart-form").addEventListener("submit", crearPedido);
+    $("#buyer-pago").addEventListener("change", () => pintarPago());
+    $("#listo-seguir").addEventListener("click", () => { cerrarListo(); openCart(false); });
     initEntregas();
     $("#detail").addEventListener("click", (e) => {
       if (e.target === e.currentTarget || e.target.hasAttribute("data-close")) $("#detail").close();
     });
     $("#detail").addEventListener("close", alCerrarDetalle);
-    $("#enviado-vaciar").addEventListener("click", () => { cart = {}; saveCart(); renderCart(); refresh(); openCart(false); });
     // Filtros plegables en el celular
     const ft = $("#filtros-toggle");
     ft.addEventListener("click", () => {
