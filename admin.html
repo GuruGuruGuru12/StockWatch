@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=30">
-  <link rel="stylesheet" href="admin.css?v=11">
+  <link rel="stylesheet" href="admin.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -163,6 +163,7 @@
           <ul id="sp-lista" class="adm-list"></ul>
         </section>
         <p id="p-vencen" class="adm-alerta" hidden></p>
+        <p><button id="p-nuevo" class="adm-primary" type="button">+ Nuevo pedido</button></p>
         <div class="filters">
           <input id="p-q" type="search" placeholder="Buscar por n.º de pedido, nombre o correo…" autocomplete="off">
           <select id="p-estado" aria-label="Estado">
@@ -175,7 +176,7 @@
         <p id="p-status" class="status"></p>
         <p><button id="p-exportar" class="link-btn" type="button">Exportar estos pedidos a CSV (respaldo)</button></p>
         <ul id="pedidos" class="adm-list"></ul>
-        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta. Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry".</p>
+        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta, y los que creas con "Nuevo pedido". Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry".</p>
       </div>
 
       <div data-panel="usuarios" hidden>
@@ -275,6 +276,37 @@
     </form>
   </dialog>
 
+  <dialog id="pedido-dlg" class="adm-dialog">
+    <form id="form-pedido">
+      <h2>Nuevo pedido</h2>
+      <p class="adm-note">Para ventas por WhatsApp o en persona. No se manda correo. Aparta las cartas igual que un pedido de la tienda.</p>
+      <div class="adm-grid">
+        <label>Correo (si tiene cuenta, el pedido aparece en su Mi cuenta) <input id="np-correo" type="email" maxlength="120" list="np-cuentas" autocomplete="off" placeholder="opcional"></label>
+        <datalist id="np-cuentas"></datalist>
+        <label>Nombre <input id="np-nombre" maxlength="120" required></label>
+        <label>Teléfono <input id="np-tel" type="tel" maxlength="30" placeholder="opcional"></label>
+      </div>
+      <label>Agregar carta <input id="np-buscar" type="search" autocomplete="off" placeholder="Busca por nombre, edición o SKU…"></label>
+      <ul id="np-resultados" class="np-resultados"></ul>
+      <ul id="np-items" class="adm-items np-items"></ul>
+      <p class="np-total">Total: <b id="np-total" class="adm-total">$0</b> <span id="np-iva" class="adm-note"></span></p>
+      <div class="adm-grid">
+        <label>Forma de pago
+          <select id="np-pago"><option value="">Sin definir</option><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta (+ IVA)</option></select></label>
+        <label>Estado
+          <select id="np-estado"><option value="pendiente" selected>Pendiente</option><option value="confirmado">Confirmado</option><option value="pagado">Pagado</option><option value="enviado">Enviado</option><option value="entregado">Entregado</option></select></label>
+        <label>Entrega <input id="np-entrega" maxlength="250" placeholder="ej: retiro en tienda, envío a Ñuñoa"></label>
+        <label>Nota <input id="np-nota" maxlength="300" placeholder="opcional"></label>
+      </div>
+      <div class="adm-dialog-actions">
+        <button type="submit" id="np-crear" class="adm-primary">Crear pedido</button>
+        <span class="adm-spacer"></span>
+        <button type="button" id="np-cerrar" class="adm-secondary">Cerrar</button>
+      </div>
+      <p id="np-msg" class="adm-msg" role="status"></p>
+    </form>
+  </dialog>
+
   <dialog id="puntos-dlg" class="adm-dialog">
     <form id="form-puntos" method="dialog">
       <h2 id="pts-titulo">Puntos</h2>
@@ -299,6 +331,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=18"></script>
+  <script src="admin.js?v=19"></script>
 </body>
 </html>
