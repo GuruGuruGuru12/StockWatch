@@ -424,13 +424,30 @@
     const list = visibleItems();
     const paginas = Math.max(1, Math.ceil(list.length / POR_PAGINA));
     pagina = Math.min(pagina, paginas - 1);
-    $("#grid").replaceChildren(...list.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(cardTile));
+    $("#grid").replaceChildren(...(list.length || !items.length
+      ? list.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(cardTile)
+      : [sinResultados()]));
     const total = items.filter((i) => i.cantidad > 0).length;
-    $("#status").textContent = list.length
-      ? `${list.length} de ${total} publicaciones`
-      : items.length ? "No hay cartas que coincidan con tu búsqueda." : "Todavía no hay cartas en el stock.";
+    $("#status").textContent = items.length ? `${list.length} de ${total} publicaciones` : "Todavía no hay cartas en el stock.";
     paginador(paginas);
     renderHome();
+  }
+
+  // Búsqueda sin resultados: siempre con una salida.
+  function sinResultados() {
+    const wa = CFG.whatsapp && el("a", { class: "link-btn", target: "_blank", rel: "noopener",
+      href: waLink(`Hola ${CFG.nombre}! Busco esta carta: ${$("#f-text").value.trim()}`) }, "Pedir la carta por WhatsApp");
+    return el("div", { class: "vacio" },
+      el("p", {}, el("b", {}, "No encontramos esa carta en el stock."), " Revisa cómo está escrita o quita algún filtro."),
+      el("div", { class: "vacio-acciones" },
+        el("button", { class: "add-btn", type: "button", onclick: limpiarFiltros }, "Limpiar filtros"),
+        el("button", { class: "btn-sec", type: "button", onclick: () => showView("lista") }, "Buscar por lista de mazo"),
+        wa || null));
+  }
+  function limpiarFiltros() {
+    for (const x of document.querySelectorAll(".filters input, #adv input, #f-text")) { if (x.type === "checkbox") x.checked = false; else x.value = ""; }
+    for (const x of document.querySelectorAll(".filters select:not(#f-sort), #adv select")) x.selectedIndex = 0;
+    render();
   }
 
   // ---------------------------------------------------------------- Portada
@@ -601,8 +618,8 @@
           el("button", {
             class: "add-btn", type: "button", disabled: left <= 0,
             onclick: () => addToCart(it.sku),
-            title: inCart ? `Llevas ${inCart} en tu pedido` : null,
-          }, left <= 0 ? (it.cantidad ? "En tu pedido" : "Agotada") : inCart ? `Agregar (${inCart})` : "Agregar"),
+            title: inCart ? `Llevas ${inCart} en tu carrito` : null,
+          }, left <= 0 ? (it.cantidad ? "En tu carrito" : "Agotada") : inCart ? `Agregar (${inCart})` : "Agregar"),
           corazon(it))
       )
     );
@@ -641,7 +658,7 @@
           ),
           el("p", { class: "price big" }, money(it.precio)),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
-            onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al pedido"),
+            onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al carrito"),
           otrasVersiones(it).length ? el("div", { class: "otras" },
             el("h3", {}, "Otras versiones en stock"),
             el("ul", {}, ...otrasVersiones(it).sort((a, b) => a.precio - b.precio).map((x) => el("li", {},
@@ -782,7 +799,7 @@
     box.replaceChildren(
       el("div", { class: "deck-summary" },
         el("p", {}, el("strong", {}, `Tenemos ${have} de ${wanted} cartas`), ` de tu lista (${found.length} de ${rows.length} nombres).`),
-        found.length ? el("button", { class: "wa-btn", type: "button", onclick: addDeckToCart }, "Agregar todo lo disponible al pedido") : null
+        found.length ? el("button", { class: "wa-btn", type: "button", onclick: addDeckToCart }, "Agregar todo lo disponible al carrito") : null
       ),
       found.length ? el("div", { class: "deck-list" }, ...found.map(({ e, m, have }) =>
         el("article", { class: "deck-row" + (have < e.qty ? " partial" : "") },
@@ -868,7 +885,7 @@
           el("button", { type: "button", "aria-label": "Agregar uno", disabled: qty >= it.cantidad, onclick: () => addToCart(it.sku, 1) }, "+")
         ),
         el("span", { class: "ci-price" }, money(qty * it.precio))
-      )) : [el("li", { class: "empty" }, "Tu pedido está vacío.")]));
+      )) : [el("li", { class: "empty" }, "Tu carrito está vacío.")]));
   }
 
   function describe(it) {
@@ -1131,7 +1148,7 @@
     const b = $("#cuenta-btn");
     if (!b) return;
     b.hidden = !(C && C.activo);
-    b.textContent = C && C.sesion ? "Mi cuenta" : "Entrar";
+    b.textContent = C && C.sesion ? "Mi cuenta" : "Iniciar sesión";
   }
   async function initCuenta() {
     if (!C || !C.activo) return;
@@ -1224,14 +1241,17 @@
     if (CFG.whatsapp) { const w = $("#como-wa"); w.href = `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}`; w.hidden = false; }
     $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
     if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }
-    // Redes arriba (en escritorio) y al pie de la página (también en el celular).
+    // Redes al pie de la página; arriba va el buscador.
     const enlacesRedes = () => (CFG.redes || []).filter((r) => r && r.url)
       .map((r) => el("a", /^https?:/.test(r.url) ? { href: r.url, target: "_blank", rel: "noopener" } : { href: r.url }, r.nombre || "Redes"));
-    $("#socials").replaceChildren(...enlacesRedes());
     $("#foot-redes").replaceChildren(...enlacesRedes());
 
     let deb;
-    $("#f-text").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 150); });
+    $("#f-text").addEventListener("input", () => {
+      // El buscador está en la cabecera: si estás en otra pestaña, te lleva al catálogo.
+      if ($("#view-catalogo").hidden) showView("catalogo");
+      clearTimeout(deb); deb = setTimeout(render, 150);
+    });
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
     // Búsqueda avanzada

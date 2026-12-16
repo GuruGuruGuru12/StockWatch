@@ -8,7 +8,7 @@
   <title>Juaco's MTG Shop · Cartas sueltas de Magic en Chile</title>
   <meta name="description" content="Cartas sueltas de Magic: The Gathering en Chile con precios en pesos. Busca por nombre, edición o lista de mazo y compra en la página. Envíos por Starken o Blue Express, o retiro en Santiago.">
   <link rel="canonical" href="https://highmarket.cl/">
-  <meta name="theme-color" content="#23403d">
+  <meta name="theme-color" content="#122623">
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <meta property="og:type" content="website">
@@ -35,9 +35,10 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=27">
+  <link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
+  <a class="saltar" href="#grid">Saltar al catálogo</a>
   <header class="top">
     <div class="top-inner">
       <div class="brand">
@@ -47,10 +48,12 @@
           <p id="store-tagline"></p>
         </div>
       </div>
-      <nav id="socials" class="socials" aria-label="Redes sociales"></nav>
-      <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Entrar</button>
-      <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido" aria-controls="cart" aria-expanded="false">
-        Pedido <span id="cart-count" class="badge">0</span>
+      <div class="top-search" role="search">
+        <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre" enterkeyhint="search">
+      </div>
+      <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Iniciar sesión</button>
+      <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver carrito" aria-controls="cart" aria-expanded="false">
+        Carrito <span id="cart-count" class="badge">0</span>
       </button>
     </div>
   </header>
@@ -72,7 +75,6 @@
 
     <div id="view-catalogo">
     <section class="filters" aria-label="Filtros">
-      <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre">
       <button id="filtros-toggle" class="filtros-toggle" type="button" aria-expanded="false">Filtros</button>
       <select id="f-game" aria-label="Juego"><option value="">Todos los juegos</option></select>
       <select id="f-set" aria-label="Edición" hidden><option value="">Todas las ediciones</option></select>
@@ -223,7 +225,7 @@
       <p id="status" class="status">Cargando stock…</p>
       <button id="vista" class="link-btn vista-btn" type="button" aria-pressed="false">Ver en lista</button>
     </div>
-    <section id="grid" class="grid" aria-live="polite"></section>
+    <section id="grid" class="grid" aria-live="polite" tabindex="-1"></section>
     </div>
 
     <div id="view-como" class="como" hidden>
@@ -232,8 +234,8 @@
       <ol class="como-pasos">
         <li><b>Busca tus cartas</b>
           <span>Usa el catálogo, la búsqueda avanzada o pega tu lista de mazo en "Buscar por lista de mazo" para ver lo que tengo de una vez.</span></li>
-        <li><b>Arma tu pedido</b>
-          <span>Toca "Agregar" en cada carta. En el botón "Pedido" de arriba puedes revisar las cantidades y el total.</span></li>
+        <li><b>Arma tu carrito</b>
+          <span>Toca "Agregar" en cada carta. En el botón "Carrito" de arriba puedes revisar las cantidades y el total.</span></li>
         <li><b>Confirma tu pedido</b>
           <span>Pon tu nombre, correo y teléfono, elige envío o retiro y cómo pagar, y toca "Confirmar pedido". Tus cartas quedan apartadas 7 días y te llega un correo con el número de pedido. Como las cartas también se venden en Scry, antes de cobrar confirmo que todo siga disponible.</span></li>
         <li><b>Pago y entrega</b>
@@ -277,10 +279,10 @@
     <div id="detail-body"></div>
   </dialog>
 
-  <!-- Pedido -->
-  <aside id="cart" class="cart" aria-hidden="true" aria-label="Tu pedido" inert>
+  <!-- Carrito -->
+  <aside id="cart" class="cart" aria-hidden="true" aria-label="Tu carrito" inert>
     <div class="cart-head">
-      <h2>Tu pedido</h2>
+      <h2>Tu carrito</h2>
       <button class="close" type="button" id="cart-close" aria-label="Cerrar">×</button>
     </div>
     <ul id="cart-items" class="cart-items"></ul>
@@ -307,7 +309,7 @@
         <div class="cart-tools">
           <button id="copy-order" class="link-btn" type="button">Copiar pedido</button>
           <button id="dl-order" class="link-btn" type="button">Descargar pedido</button>
-          <button id="cart-clear" class="link-btn" type="button">Vaciar pedido</button>
+          <button id="cart-clear" class="link-btn" type="button">Vaciar carrito</button>
         </div>
         <p class="fine">Tus cartas quedan apartadas 7 días. Te llega un correo con el número de pedido y cómo pagar; confirmamos stock antes de cobrar.</p>
       </div>
@@ -342,6 +344,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
