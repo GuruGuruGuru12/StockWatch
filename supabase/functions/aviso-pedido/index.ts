@@ -1,16 +1,15 @@
 // Supabase Edge Function "aviso-pedido": crea el pedido que el cliente confirma en la tienda (con o sin cuenta),
 // aparta sus cartas (supabase/10-pedidos-en-la-tienda.sql), te manda un correo con el detalle y las imágenes, y
 // le manda al cliente su confirmación con el número de pedido y cómo pagar.
-// Instalación paso a paso en LEEME-cuentas.md ("Aviso por correo de pedidos por WhatsApp").
+// Instalación paso a paso en LEEME-cuentas.md ("Pedidos en la tienda").
 //
 // Secretos (Edge Functions > Secrets):
 //   SMTP_USUARIO  Gmail que envía (el mismo de los códigos de acceso)
 //   SMTP_CLAVE    contraseña de aplicación de ese Gmail
 //   AVISO_CORREO  (opcional) a quién llega el aviso (varios separados por coma); si falta, a SMTP_USUARIO
 //   SERVICE_KEY   (opcional) clave secreta de Supabase; si falta se usa la que Supabase pone sola
-//   TURNSTILE_SECRET (opcional, recomendado) clave secreta de Cloudflare Turnstile (la misma de
-//                 Authentication > Attack Protection). Con ella, los pedidos sin sesión que pasan la
-//                 verificación anti-bots no compiten con los bots por el tope de avisos.
+//   TURNSTILE_SECRET (obligatoria) clave secreta de Cloudflare Turnstile (la misma de
+//                 Authentication > Attack Protection). Sin ella, los pedidos sin sesión se rechazan.
 //   TIENDA_URL    (opcional) dirección de la tienda, para tomar los precios del catálogo publicado.
 // Los datos de transferencia salen del panel (Tienda > "Datos para transferencia").
 import nodemailer from "npm:nodemailer@6.9.16";
@@ -127,8 +126,7 @@ async function comprador(req: Request): Promise<Comprador | null> {
   }
 }
 
-// Pedido "confiable" = con sesión iniciada o que pasó la verificación anti-bots. Los demás tienen un tope
-// más bajo y aparte, así un bot que mande pedidos falsos no puede dejar sin aviso a los clientes reales.
+// Tope de pedidos por conexión y en total (todos llegan acá con sesión o anti-bots aprobado).
 async function registrar(origen: string, p: Pedido, confiable: boolean) {
   const { url, h } = servidor();
   const r = await fetch(`${url}/rest/v1/rpc/registrar_aviso_pedido`, {
