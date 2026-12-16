@@ -712,6 +712,64 @@
     });
   }
 
+  // ---------- Pedido creado a mano (venta por WhatsApp o en persona; supabase/13-pedidos-a-mano.sql)
+  let npItems = [], npCuentas = [];
+  const disponible = (r) => r.cantidad - (reservadas.get(r.sku) || 0);
+  async function abrirNuevoPedido() {
+    npItems = [];
+    $("#form-pedido").reset(); $("#np-msg").textContent = ""; $("#np-resultados").replaceChildren();
+    pintarNuevo();
+    $("#pedido-dlg").showModal();
+    try {
+      npCuentas = await C.rest("perfiles?select=id,email,nombre,telefono&order=creado.desc&limit=1000");
+      $("#np-cuentas").replaceChildren(...npCuentas.map((u) => el("option", { value: u.email }, u.nombre || "")));
+    } catch { npCuentas = []; }
+  }
+  function npCuenta() { const c = norm($("#np-correo").value); return c ? npCuentas.find((u) => norm(u.email) === c) : null; }
+  function buscarNuevo() {
+    const q = norm($("#np-buscar").value);
+    const lista = q.length < 2 ? [] : todas().filter((r) => r.busca.includes(q) && disponible(r) > 0 && !npItems.some((i) => i.sku === r.sku)).slice(0, 8);
+    $("#np-resultados").replaceChildren(...lista.map((r) => el("li", {}, el("button", { type: "button", onclick: () => {
+      npItems.push({ sku: r.sku, nombre: r.nombre, cantidad: 1, precio: precioActual(r.sku) || r.precio || 0, max: disponible(r),
+        detalle: [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado !== "Normal" && r.acabado].filter(Boolean).join(" · ") });
+      $("#np-buscar").value = ""; $("#np-resultados").replaceChildren(); pintarNuevo(); $("#np-buscar").focus();
+    } }, el("b", {}, r.nombre), " ", el("small", {}, [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado !== "Normal" && r.acabado, `${disponible(r)} disp.`, CLP.format(precioActual(r.sku) || r.precio || 0)].filter(Boolean).join(" · "))))));
+  }
+  const npTotal = () => npItems.reduce((t, i) => t + i.cantidad * i.precio, 0);
+  function pintarNuevo() {
+    $("#np-items").replaceChildren(...npItems.map((i) => el("li", {},
+      el("span", {}, el("b", {}, i.nombre), " ", el("small", {}, i.detalle)),
+      el("span", { class: "np-fila" },
+        el("input", { type: "number", min: "1", max: String(i.max), value: i.cantidad, inputmode: "numeric", "aria-label": `Cantidad de ${i.nombre}`,
+          onchange: (e) => { i.cantidad = Math.min(i.max, Math.max(1, parseInt(e.target.value, 10) || 1)); pintarNuevo(); } }),
+        el("span", {}, "×"),
+        el("input", { type: "number", min: "0", step: "100", value: i.precio, inputmode: "numeric", "aria-label": `Precio unitario de ${i.nombre}`,
+          onchange: (e) => { i.precio = Math.max(0, parseInt(e.target.value, 10) || 0); pintarNuevo(); } }),
+        el("button", { type: "button", class: "link-btn", "aria-label": `Quitar ${i.nombre}`, onclick: () => { npItems = npItems.filter((x) => x !== i); pintarNuevo(); } }, "Quitar")))));
+    const t = npTotal();
+    $("#np-total").textContent = CLP.format(t);
+    $("#np-iva").textContent = $("#np-pago").value === "tarjeta" && t ? `· con tarjeta cobra ${CLP.format(Math.round(t * 1.19))} (incluye IVA)` : "";
+  }
+  async function crearPedidoAMano(e) {
+    e.preventDefault();
+    if (!npItems.length) { $("#np-msg").textContent = "Agrega al menos una carta."; return; }
+    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Creando…";
+    const u = npCuenta(), estado = $("#np-estado").value;
+    try {
+      const r = await C.rest("pedidos?select=id", { method: "POST", headers: { Prefer: "return=representation" }, body: {
+        usuario: u ? u.id : null, nombre: $("#np-nombre").value.trim(), correo: $("#np-correo").value.trim(), telefono: $("#np-tel").value.trim(),
+        pago: $("#np-pago").value, comuna: $("#np-entrega").value.trim(), nota: $("#np-nota").value.trim(), estado, total: npTotal(),
+        items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } });
+      $("#pedido-dlg").close();
+      $("#save-msg").textContent = `Pedido #${r[0].id} creado (${NOMBRE(estado)}).` + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
+      $("#p-estado").value = ""; $("#p-q").value = "";
+      await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
+    } catch (err) {
+      $("#np-msg").textContent = err.status === 403 || err.status === 401 ? "Falta permiso: corre supabase/13-pedidos-a-mano.sql en Supabase." : `No se pudo crear el pedido (${err.message}).`;
+    }
+    btn.disabled = false;
+  }
+
   // ---------- Reservas (solo con Supabase): unidades vendidas que la tienda descuenta mientras llegan a Scry
   const HORAS_RESERVA = Math.min(72, Math.max(0, Math.round(Number(CFG.horasReserva ?? 12) || 0)));
   let reservadas = new Map();   // sku -> unidades reservadas en las últimas HORAS_RESERVA horas
@@ -1013,6 +1071,15 @@
     new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
       .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
     $("#p-exportar").addEventListener("click", exportarPedidos);
+    $("#p-nuevo").addEventListener("click", abrirNuevoPedido);
+    $("#np-buscar").addEventListener("input", buscarNuevo);
+    // Enter en la búsqueda agrega la primera carta en vez de crear el pedido.
+    $("#np-buscar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); const b = $("#np-resultados button"); if (b) b.click(); } });
+    $("#np-pago").addEventListener("change", pintarNuevo);
+    $("#np-correo").addEventListener("change", () => { const u = npCuenta(); if (!u) return;
+      if (!$("#np-nombre").value) $("#np-nombre").value = u.nombre || ""; if (!$("#np-tel").value) $("#np-tel").value = u.telefono || ""; });
+    $("#np-cerrar").addEventListener("click", () => $("#pedido-dlg").close());
+    $("#form-pedido").addEventListener("submit", crearPedidoAMano);
     $("#d-exportar").addEventListener("click", exportarDeseadas);
     $("#d-filtro").addEventListener("change", pintarDeseadas);
     let debD;
