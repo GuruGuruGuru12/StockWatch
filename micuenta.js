@@ -176,7 +176,7 @@
     $("#n-actuales").textContent = act.length || "";
     $("#n-anteriores").textContent = ant.length || "";
     $("#mc-actuales").replaceChildren(...(act.length ? act.map(pedidoItem)
-      : [el("li", { class: "muted mc-vacio" }, "No tienes pedidos en curso. Los pedidos que envíes por WhatsApp con tu sesión iniciada aparecen aquí.")]));
+      : [el("li", { class: "muted mc-vacio" }, "No tienes pedidos en curso. Los pedidos que confirmes con tu sesión iniciada aparecen aquí.")]));
     $("#mc-anteriores").replaceChildren(...(ant.length ? ant.map(pedidoItem)
       : [el("li", { class: "muted mc-vacio" }, "Todavía no tienes pedidos entregados o cancelados.")]));
   }

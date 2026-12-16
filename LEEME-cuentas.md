@@ -88,16 +88,17 @@ Cuenta las visitas de la tienda, Mi cuenta y la página de enlaces, y muestra de
   `cuenta.html` y `admin.html`): solo se cargan scripts de este sitio, de Cloudflare Turnstile y del contador de
   Cloudflare, y solo se conecta con Supabase, Scryfall, GitHub, Google Sheets y Cloudflare. Si agregas otro servicio, súmalo ahí en las tres.
 
-## Aviso por correo de pedidos por WhatsApp
-Cada vez que alguien toca "Enviar pedido por WhatsApp" (con o sin cuenta), te llega un correo con las cartas,
-cantidades, precios, total, la entrega elegida y la imagen de cada carta. Lo manda la función `aviso-pedido` de
-Supabase con el mismo Gmail de los códigos. Si la función no está instalada o falla, el pedido por WhatsApp sigue
-igual. Límite contra abuso: 8 avisos por hora desde una misma conexión y 40 por hora en total.
-Si el cliente tiene la sesión iniciada, el correo trae además su correo, teléfono, dirección principal y cuántos
-pedidos tiene en su cuenta (la función verifica su sesión con Supabase; la página no puede inventarlos).
+## Pedidos en la tienda (función `aviso-pedido`)
+Cuando el cliente toca "Confirmar pedido" (con o sin cuenta), la función `aviso-pedido` de Supabase crea el pedido,
+toma los precios del catálogo publicado (no los que manda la página), aparta las cartas, te manda un correo con el
+detalle y las imágenes, y le manda al cliente su confirmación con el número de pedido y cómo pagar (los datos de
+transferencia salen del panel: Tienda > "Datos para transferencia"). Sin sesión, el pedido tiene que pasar la
+verificación anti-bots de Turnstile. Límite contra abuso: 8 pedidos por hora desde una misma conexión y 60 en total.
+Pendiente y Confirmado apartan las cartas hasta 7 días; Pagado, Enviado y Entregado, `horasReserva` horas más.
+Requiere `supabase/10-pedidos-en-la-tienda.sql`. Si la función falla, el cliente ve un enlace para mandarlo por WhatsApp.
 
 Instalación (una sola vez):
-1. **SQL Editor › New query**: pega `supabase/08-aviso-pedidos.sql` y presiona Run.
+1. **SQL Editor › New query**: pega `supabase/08-aviso-pedidos.sql` y presiona Run; luego lo mismo con `supabase/10-pedidos-en-la-tienda.sql`.
 2. **Edge Functions › Deploy a new function › Via Editor**: nombre `aviso-pedido`, pega el contenido de
    `supabase/functions/aviso-pedido/index.ts` y presiona Deploy.
    (Con la terminal: `supabase functions deploy aviso-pedido --no-verify-jwt`.)
@@ -108,7 +109,9 @@ Instalación (una sola vez):
    - `SMTP_CLAVE`: la contraseña de aplicación de ese Gmail (la misma de SMTP Settings)
    - `AVISO_CORREO` (opcional): dónde llegan los avisos, si no es solo el mismo Gmail. Para varios, sepáralos
      con coma (ej: `tienda@gmail.com, otro@gmail.com`); incluye también tu Gmail si lo quieres seguir recibiendo.
-5. Prueba: arma un pedido en la tienda y toca "Enviar pedido por WhatsApp". Si no llega, mira
+   - `TURNSTILE_SECRET`: la clave secreta de Cloudflare Turnstile (la misma de Authentication › Attack Protection).
+     **Obligatoria**: sin ella, los pedidos sin sesión se rechazan.
+5. Prueba: arma un pedido en la tienda y toca "Confirmar pedido". Si no llega, mira
    **Edge Functions › aviso-pedido › Logs**.
 
 Los avisos quedan guardados en la tabla `avisos_pedido` (180 días). Para apagarlo, pon `avisoPedido: false` en `config.js`.

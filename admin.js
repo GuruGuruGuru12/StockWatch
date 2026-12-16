@@ -194,7 +194,7 @@
     $("#p-status").textContent = "Cargando…";
     try {
       const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${filtro ? "&estado=eq." + filtro : ""}`);
-      const ids = [...new Set(pedidos.map((x) => x.usuario))];
+      const ids = [...new Set(pedidos.map((x) => x.usuario).filter(Boolean))];  // los de invitados no tienen cuenta
       const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
       pedidosVistos = pedidos; perfilesVistos = perfiles;
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
@@ -210,12 +210,13 @@
                 const antes = x.estado; x.estado = e.target.value;
                 await cargarReservas(); renderFilas();
                 if (HORAS_RESERVA && e.target.value === "cancelado") $("#p-status").textContent = `Pedido #${x.id} cancelado: sus cartas vuelven a la tienda.`;
-                else if (HORAS_RESERVA && ["pendiente", "cancelado"].includes(antes) && e.target.value !== "pendiente")
-                  $("#p-status").textContent = `Pedido #${x.id}: sus cartas se descuentan de la tienda por ${HORAS_RESERVA} horas. Descuéntalas también en Scry.`;
+                else if (HORAS_RESERVA && ["pagado", "enviado", "entregado"].includes(e.target.value) && !["pagado", "enviado", "entregado"].includes(antes))
+                  $("#p-status").textContent = `Pedido #${x.id} vendido: descuenta sus cartas en Scry. La tienda las sigue apartando ${HORAS_RESERVA} horas.`;
               }
               catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
             } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
-          el("div", {}, [x.nombre || u.nombre, u.email, u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+          el("div", {}, [x.nombre || u.nombre, x.correo || u.email, x.telefono || u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+          x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago] + (x.pago === "tarjeta" ? ` (${CLP.format(Math.round(x.total * 1.19))} con IVA)` : "") + (x.usuario ? "" : " · sin cuenta")) : null,
           x.nota ? el("div", { class: "adm-note" }, x.nota) : null,
           el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")),
           revisarPrecios(x));
@@ -239,13 +240,14 @@
     if (distintos.length) avisos.push(`precio distinto al actual en: ${distintos.map((i) => `${i.nombre} (${CLP.format(i.precio || 0)} vs ${CLP.format(precioActual(i.sku))})`).join(", ")}`);
     return avisos.length ? el("p", { class: "adm-alerta" }, "Revisa antes de cobrar: " + avisos.join("; ") + ".") : null;
   }
+  const PAGOS = { transferencia: "transferencia", efectivo: "efectivo al retirar", tarjeta: "tarjeta al retirar" };
   let pedidosVistos = [], perfilesVistos = [];
   function exportarPedidos() {
     const porId = Object.fromEntries(perfilesVistos.map((u) => [u.id, u]));
     const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`.replace(/^"([=+\-@])/, '"\'$1');
-    const filas = [["pedido", "fecha", "estado", "total", "nombre", "correo", "telefono", "entrega", "nota", "cartas"]]
+    const filas = [["pedido", "fecha", "estado", "total", "pago", "nombre", "correo", "telefono", "entrega", "nota", "cartas"]]
       .concat(pedidosVistos.map((x) => { const u = porId[x.usuario] || {};
-        return [x.id, x.creado, x.estado, x.total, x.nombre || u.nombre, u.email, u.telefono, x.comuna, x.nota,
+        return [x.id, x.creado, x.estado, x.total, x.pago, x.nombre || u.nombre, x.correo || u.email, x.telefono || u.telefono, x.comuna, x.nota,
           (x.items || []).map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle}) ${i.precio}`).join(" | ")]; }));
     const csv = "\ufeff" + filas.map((f) => f.map(q).join(",")).join("\r\n");
     const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })),
@@ -882,7 +884,7 @@
   }
 
   // ------------------------------------------------------------ Tienda
-  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio"];
+  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio", "transferencia"];
   function llenarTienda() {
     const f = $("#form-tienda");
     for (const k of CAMPOS_TIENDA) { f.elements[k].value = AJ.tienda[k] ?? ""; if (CFG[k] != null) f.elements[k].placeholder = String(CFG[k]); }
