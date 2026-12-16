@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=26">
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -157,6 +157,13 @@
       </div>
 
       <div data-panel="pedidos" hidden>
+        <section id="sp" class="adm-card" hidden>
+          <h2>Pendientes de bajar en Scry</h2>
+          <p class="adm-note">Cartas vendidas (pedidos pagados, enviados o entregados, y "Vendí 1") que todavía aparecen en Scry.
+            Bájalas allá y marca "Listo". Hasta entonces la tienda las sigue apartando.</p>
+          <ul id="sp-lista" class="adm-list"></ul>
+        </section>
+        <p id="p-vencen" class="adm-alerta" hidden></p>
         <div class="filters">
           <select id="p-estado" aria-label="Estado">
             <option value="">Todos los estados</option><option value="pendiente">Pendientes</option>
@@ -167,7 +174,7 @@
         <p id="p-status" class="status"></p>
         <p><button id="p-exportar" class="link-btn" type="button">Exportar estos pedidos a CSV (respaldo)</button></p>
         <ul id="pedidos" class="adm-list"></ul>
-        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta. Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Cambiar el estado no toca el stock de Scry.</p>
+        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta. Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry".</p>
       </div>
 
       <div data-panel="usuarios" hidden>
@@ -291,6 +298,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=16"></script>
+  <script src="admin.js?v=17"></script>
 </body>
 </html>

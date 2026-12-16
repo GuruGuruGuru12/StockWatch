@@ -197,6 +197,13 @@
       const ids = [...new Set(pedidos.map((x) => x.usuario).filter(Boolean))];  // los de invitados no tienen cuenta
       const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
       pedidosVistos = pedidos; perfilesVistos = perfiles;
+      const abiertos = pedidos.filter((x) => ABIERTOS.includes(x.estado));
+      const pronto = abiertos.filter((x) => diasApartado(x) > 0 && diasApartado(x) <= 1).length;
+      const vencidos = abiertos.filter((x) => diasApartado(x) <= 0).length;
+      $("#p-vencen").hidden = !pronto && !vencidos;
+      $("#p-vencen").textContent = [pronto && `${pronto === 1 ? "1 pedido sin pagar libera" : pronto + " pedidos sin pagar liberan"} sus cartas en menos de 24 horas.`,
+        vencidos && `${vencidos === 1 ? "1 pedido venció" : vencidos + " pedidos vencieron"} sin pago: cancélalos o márcalos como pagados.`].filter(Boolean).join(" ");
+      renderPendientesScry();
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
       $("#p-status").textContent = `${pedidos.length} pedidos${pedidos.length === 200 ? " (los 200 más recientes)" : ""}`;
       $("#pedidos").replaceChildren(...pedidos.map((x) => {
@@ -211,11 +218,15 @@
                 await cargarReservas(); renderFilas();
                 if (HORAS_RESERVA && e.target.value === "cancelado") $("#p-status").textContent = `Pedido #${x.id} cancelado: sus cartas vuelven a la tienda.`;
                 else if (HORAS_RESERVA && ["pagado", "enviado", "entregado"].includes(e.target.value) && !["pagado", "enviado", "entregado"].includes(antes))
-                  $("#p-status").textContent = `Pedido #${x.id} vendido: descuenta sus cartas en Scry. La tienda las sigue apartando ${HORAS_RESERVA} horas.`;
+                  $("#p-status").textContent = `Pedido #${x.id} vendido: sus cartas quedan en "Pendientes de bajar en Scry".`;
+                renderPendientesScry();
               }
               catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
             } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
           el("div", {}, [x.nombre || u.nombre, x.correo || u.email, x.telefono || u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+          ABIERTOS.includes(x.estado) ? el(diasApartado(x) <= 1 ? "p" : "small", diasApartado(x) <= 1 ? { class: "adm-alerta" } : {}, diasApartado(x) > 0
+            ? `Cartas apartadas por ${diasApartado(x) < 1 ? Math.max(1, Math.round(diasApartado(x) * 24)) + " horas" : Math.floor(diasApartado(x)) + " días"} más.`
+            : "Venció sin pago: sus cartas ya volvieron a la tienda. Cancélalo o márcalo como pagado.") : null,
           x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago] + (x.pago === "tarjeta" ? ` (${CLP.format(Math.round(x.total * 1.19))} con IVA)` : "") + (x.usuario ? "" : " · sin cuenta")) : null,
           x.nota ? el("div", { class: "adm-note" }, x.nota) : null,
           el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")),
@@ -239,6 +250,32 @@
     const distintos = items.filter((i) => { const p = precioActual(i.sku); return p != null && p > 0 && p !== i.precio; });
     if (distintos.length) avisos.push(`precio distinto al actual en: ${distintos.map((i) => `${i.nombre} (${CLP.format(i.precio || 0)} vs ${CLP.format(precioActual(i.sku))})`).join(", ")}`);
     return avisos.length ? el("p", { class: "adm-alerta" }, "Revisa antes de cobrar: " + avisos.join("; ") + ".") : null;
+  }
+  // Pendiente y Confirmado apartan las cartas 7 días desde que se creó el pedido (supabase/10-pedidos-en-la-tienda.sql).
+  const ABIERTOS = ["pendiente", "confirmado"];
+  const diasApartado = (x) => 7 - (Date.now() - new Date(x.creado)) / 864e5;
+
+  // Ventas que faltan por bajar en Scry (supabase/11-pendientes-scry.sql).
+  async function renderPendientesScry() {
+    let rs;
+    try { rs = await C.rest("reservas?select=id,sku,cantidad,creado,pedido,pedidos(estado)&bajada=is.null&order=creado.asc&limit=500"); }
+    catch { $("#sp").hidden = true; return; }  // falta correr el SQL 11
+    rs = rs.filter((r) => !r.pedidos || !ABIERTOS.includes(r.pedidos.estado));
+    $("#sp").hidden = !rs.length;
+    $("#sp-lista").replaceChildren(...rs.map((r) => {
+      const c = stock.find((y) => y.sku === r.sku) || AJ.extra.find((y) => y.sku === r.sku) || {};
+      return el("li", {},
+        el("span", {}, el("b", {}, `${r.cantidad} × ${c.nombre || r.sku}`), " ",
+          el("small", {}, [c.edicion && c.edicion.toUpperCase(), c.numero && "#" + c.numero, c.condicion, c.idioma, c.acabado !== "Normal" && c.acabado]
+            .filter(Boolean).join(" · ") + ` · ${r.pedido ? "pedido #" + r.pedido : "Vendí 1"} · ${new Date(r.creado).toLocaleDateString("es-CL")}`)),
+        el("button", { type: "button", class: "link-btn", onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            await C.rest(`reservas?id=eq.${r.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { bajada: new Date().toISOString() } });
+            renderPendientesScry();
+          } catch { e.target.disabled = false; $("#p-status").textContent = "No se pudo marcar. Intenta de nuevo."; }
+        } }, "Listo, bajada en Scry"));
+    }));
   }
   const PAGOS = { transferencia: "transferencia", efectivo: "efectivo al retirar", tarjeta: "tarjeta al retirar" };
   let pedidosVistos = [], perfilesVistos = [];
@@ -638,7 +675,7 @@
     try {
       await C.rest("reservas", { method: "POST", headers: { Prefer: "return=minimal" }, body: { sku: r.sku, cantidad: 1 } });
       await cargarReservas();
-      $("#q-status").textContent = `${r.nombre}: 1 unidad descontada de la tienda por ${HORAS_RESERVA} horas. Descuéntala también en Scry.`;
+      $("#q-status").textContent = `${r.nombre}: 1 unidad descontada de la tienda. Quedó en Pedidos > "Pendientes de bajar en Scry".`;
     } catch (e) { $("#q-status").textContent = "No se pudo descontar: " + e.message; }
     renderFilas();
   }
@@ -690,7 +727,7 @@
         el("td", {}, String(r.cantidad),
           reservadas.get(r.sku) ? [el("br"), el("small", { class: "adm-reservada" }, `−${reservadas.get(r.sku)} vendida${reservadas.get(r.sku) > 1 ? "s" : ""}`)] : null,
           SUPA && HORAS_RESERVA ? [el("br"), el("button", { type: "button", class: "link-btn",
-            title: `Descuenta 1 unidad de la tienda por ${HORAS_RESERVA} horas (venta por WhatsApp sin cuenta, en persona, etc.)`,
+            title: "Descuenta 1 unidad de la tienda hasta que la bajes en Scry (venta en persona, por WhatsApp, etc.)",
             disabled: r.cantidad - (reservadas.get(r.sku) || 0) <= 0, onclick: (e) => venderUna(r, e.currentTarget) }, "Vendí 1")] : null,
           reservadas.get(r.sku) ? [" ", el("button", { type: "button", class: "link-btn", onclick: (e) => deshacerVenta(r, e.currentTarget) }, "Deshacer")] : null),
         el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
