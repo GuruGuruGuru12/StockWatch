@@ -4,8 +4,8 @@ Clientes y administradores entran con su correo y un código de 8 dígitos (sin 
 - **Clientes**: guardan nombre, teléfono, comuna y dirección; ven "Mis pedidos". Los pedidos que envían por
   WhatsApp con la sesión iniciada quedan registrados.
 - **Administradores**: entran a `admin.html`. Toda cuenta nueva es cliente; solo un administrador puede subir a
-  otra cuenta a administrador (pestaña Usuarios).
-- **Puntos** (1 punto = $1): en Usuarios, el botón "pts" de cada cuenta abre una ventana para sumar o quitar
+  otra cuenta a administrador (pestaña Clientes).
+- **Puntos** (1 punto = $1): en Clientes, el botón "pts" de cada cuenta abre una ventana para sumar o quitar
   puntos con un motivo. El cliente ve su saldo y sus movimientos en Mi cuenta › Mis puntos.
   Requiere correr una vez `supabase/06-puntos.sql` en el SQL Editor.
 - Los ajustes del panel (precios, destacadas, cambios, cartas extra, textos) pasan a guardarse en Supabase.
@@ -19,8 +19,10 @@ Clientes y administradores entran con su correo y un código de 8 dígitos (sin 
 2. **SQL Editor › New query**: pega `supabase/setup.sql`, cambia `TU_CORREO@ejemplo.com` por tu correo y presiona Run.
    Después corre también `supabase/02-mi-cuenta.sql` y `supabase/03-limites.sql` (límites contra abuso:
    tamaño de pedidos, 10 pedidos por hora por cliente, máximo de deseadas y direcciones) y
-   `supabase/04-metricas.sql` (los números del Dashboard del panel; solo los administradores pueden verlos) y
+   `supabase/04-metricas.sql` (los números de la pestaña Métricas del panel; solo los administradores pueden verlos) y
    `supabase/05-lista-deseados.sql` (cuántas copias busca cada cliente en su lista de deseados).
+   Los archivos siguientes, en orden, suman funciones; `supabase/12-pedidos-de-invitado.sql` hace que los pedidos
+   hechos sin cuenta aparezcan en Mi cuenta de quien entre con ese mismo correo.
 3. **Authentication › Sign In / Providers › Email**: deja Email activado. Activa "Confirm email".
 4. **Authentication › Emails › Templates**: en **Magic Link** y en **Confirm signup**, reemplaza el cuerpo por:
 

@@ -19,7 +19,8 @@
   const CLP = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
   const NUM = new Intl.NumberFormat("es-CL");
   const fecha = (d) => new Date(d).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" });
-  const msg = (t) => { $("#mc-msg").textContent = t; };
+  let msgTimer;  // los avisos flotan abajo y se borran solos
+  const msg = (t) => { $("#mc-msg").textContent = t; clearTimeout(msgTimer); if (t && !/…$/.test(t)) msgTimer = setTimeout(() => { $("#mc-msg").textContent = ""; }, 7000); };
 
   const PASOS = ["pendiente", "confirmado", "pagado", "enviado", "entregado"];
   const ETIQUETA = { pendiente: "Pendiente", confirmado: "Confirmado", pagado: "Pagado", enviado: "Enviado", entregado: "Entregado", cancelado: "Cancelado" };
@@ -120,11 +121,14 @@
       ]);
     } catch (e) {
       if (e.status === 401) { await C.salir(); $("#mc-app").hidden = true; initLogin(); return; }
-      msg(e.status === 404 ? "Falta activar las direcciones y cartas deseadas en la base de datos (el administrador debe correr supabase/02-mi-cuenta.sql)." : "No se pudo cargar tu cuenta. Recarga la página.");
+      $("#mc-msg").textContent = (e.status === 404 ? "Falta activar las direcciones y cartas deseadas en la base de datos (el administrador debe correr supabase/02-mi-cuenta.sql)." : "No se pudo cargar tu cuenta. Recarga la página.");  // sin msg(): este aviso no se borra solo
       return;
     }
     msg("");
     perfil = perfil || {};
+    // Un administrador puede leer todos los pedidos: aquí solo van los suyos (con cuenta o hechos sin cuenta con su correo).
+    const yo = (C.sesion.email || "").trim().toLowerCase();
+    pedidos = pedidos.filter((p) => p.usuario === C.sesion.id || (!p.usuario && (p.correo || "").trim().toLowerCase() === yo));
     $("#mc-saludo").textContent = perfil.nombre ? `Hola, ${perfil.nombre.split(" ")[0]}` : "Hola";
     $("#mc-email-txt").textContent = C.sesion.email;
     $("#mc-admin").hidden = perfil.rol !== "admin";
@@ -132,6 +136,9 @@
     f.elements.nombre.value = perfil.nombre || "";
     f.elements.telefono.value = perfil.telefono || "";
     pintarPedidos(); pintarDeseadas(); pintarDirs();
+    // Los datos de transferencia los escribe el administrador en el panel (Tienda); se leen igual que la tienda.
+    C.rest("ajustes?id=eq.1&select=data", { auth: false })
+      .then((r) => { tienda = (r[0] && r[0].data && r[0].data.tienda) || {}; pintarPedidos(); }).catch(() => {});
     cargarPuntos();
     const tab = (location.hash || "").slice(1);
     if (tab) mostrarTab(tab);
@@ -156,16 +163,43 @@
   }
 
   // ------------------------------------------------------------ Pedidos
+  // Para el cliente, Pendiente y Confirmado son lo mismo ("Recibido"); con retiro no hay paso "Enviado".
+  const PAGO = { transferencia: "Transferencia", efectivo: "Efectivo al retirar", tarjeta: "Tarjeta al retirar (+ IVA)" };
+  const esEnvio = (p) => (CFG.entregas || []).some((e) => e.pideDireccion && (p.comuna || "").startsWith(e.texto)) || /^env[ií]o/i.test(p.comuna || "");
+  const etiqueta = (s) => s === "pendiente" || s === "confirmado" ? "Recibido" : ETIQUETA[s] || s;
+  let tienda = {};  // datos de transferencia y WhatsApp del panel (ajustes), si se pudieron leer
+  function comoPagar(p) {
+    const hasta = new Date(new Date(p.creado).getTime() + 7 * 864e5);
+    const vencido = hasta < new Date();
+    const tr = p.pago === "transferencia" && (tienda.transferencia || "").trim();
+    const wa = String(tienda.whatsapp || CFG.whatsapp || "").replace(/\D/g, "");
+    return el("div", { class: "mc-pagar" },
+      el("b", {}, vencido ? "El apartado venció" : "Para completar tu compra"),
+      el("p", {}, vencido ? "Tus cartas volvieron a la tienda. Escríbenos si aún quieres el pedido."
+        : `Tus cartas quedan apartadas hasta el ${hasta.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })}.`),
+      p.pago ? el("p", {}, "Pago: ", el("b", {}, PAGO[p.pago] || p.pago),
+        p.pago === "tarjeta" ? ` · total con IVA ${CLP.format(Math.round(p.total * 1.19))}` : "") : null,
+      tr && !vencido ? [el("p", {}, `Transfiere ${CLP.format(p.total)} a estos datos e indica el pedido #${p.id} en el comentario:`),
+        el("pre", { class: "mc-transf" }, tr),
+        el("button", { type: "button", class: "link-btn", onclick: (e) => {
+          navigator.clipboard.writeText(tr).then(() => { e.target.textContent = "¡Copiado!"; }, () => { e.target.textContent = "No se pudo copiar"; });
+        } }, "Copiar datos")] : null,
+      wa ? el("a", { class: "add-btn mc-wa", target: "_blank", rel: "noopener",
+        href: `https://wa.me/${wa}?text=${encodeURIComponent(p.pago === "transferencia" ? `Hola, te envío el comprobante del pedido #${p.id}.` : `Hola, te escribo por mi pedido #${p.id}.`)}` },
+        p.pago === "transferencia" ? "Enviar comprobante por WhatsApp" : "Escribir por WhatsApp") : null);
+  }
   function pedidoItem(p) {
     const actual = ACTUALES.has(p.estado);
-    const paso = PASOS.indexOf(p.estado);
+    const pasos = ["recibido", "pagado", ...(esEnvio(p) || p.estado === "enviado" ? ["enviado"] : []), "entregado"];
+    const paso = pasos.indexOf(p.estado === "pendiente" || p.estado === "confirmado" ? "recibido" : p.estado);
     return el("li", { class: "mc-card mc-pedido" },
       el("div", { class: "mc-pedido-head" },
         el("b", {}, `Pedido #${p.id}`), el("span", { class: "muted" }, fecha(p.creado)),
-        el("span", { class: "estado estado-" + p.estado }, ETIQUETA[p.estado] || p.estado),
+        el("span", { class: "estado estado-" + p.estado }, etiqueta(p.estado)),
         el("b", { class: "mc-total" }, CLP.format(p.total))),
       actual ? el("ol", { class: "mc-pasos", "aria-label": "Avance del pedido" },
-        PASOS.map((s, i) => el("li", { class: i <= paso ? "hecho" : null }, ETIQUETA[s]))) : null,
+        pasos.map((s, i) => el("li", { class: i <= paso ? "hecho" : null, "aria-current": i === paso ? "step" : null }, s === "recibido" ? "Recibido" : ETIQUETA[s]))) : null,
+      actual && paso === 0 ? comoPagar(p) : null,
       el("ul", { class: "mc-items" }, p.items.map((i) => el("li", {},
         el("span", {}, `${i.cantidad} × ${i.nombre}`), el("small", { class: "muted" }, i.detalle || ""),
         el("span", {}, i.precio ? CLP.format(i.precio * i.cantidad) : "a consultar")))),
@@ -176,9 +210,9 @@
     $("#n-actuales").textContent = act.length || "";
     $("#n-anteriores").textContent = ant.length || "";
     $("#mc-actuales").replaceChildren(...(act.length ? act.map(pedidoItem)
-      : [el("li", { class: "muted mc-vacio" }, "No tienes pedidos en curso. Los pedidos que confirmes con tu sesión iniciada aparecen aquí.")]));
-    $("#mc-anteriores").replaceChildren(...(ant.length ? ant.map(pedidoItem)
-      : [el("li", { class: "muted mc-vacio" }, "Todavía no tienes pedidos entregados o cancelados.")]));
+      : [el("li", { class: "muted mc-vacio" }, "No tienes pedidos en curso. Los pedidos que hagas con este correo aparecen aquí.")]));
+    $("#mc-ant").hidden = !ant.length;
+    $("#mc-anteriores").replaceChildren(...ant.map(pedidoItem));
   }
 
   // ------------------------------------------------------------ Deseadas
@@ -349,6 +383,7 @@
 
   // ------------------------------------------------------------ Pestañas
   function mostrarTab(t) {
+    t = { actuales: "pedidos", anteriores: "pedidos", direcciones: "datos" }[t] || t;  // enlaces de antes
     const b = [...document.querySelectorAll(".mc-tabs button")].find((x) => x.dataset.tab === t);
     if (!b) return;  // un enlace con un # desconocido no rompe la página
     for (const x of document.querySelectorAll(".mc-tabs button")) x.classList.toggle("active", x === b);

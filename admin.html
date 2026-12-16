@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=29">
-  <link rel="stylesheet" href="admin.css?v=10">
+  <link rel="stylesheet" href="admin.css?v=11">
 </head>
 <body>
   <header class="top">
@@ -36,7 +36,7 @@
           <button id="enviar-codigo" class="adm-primary" type="button">Enviarme el código</button>
         </div>
         <div id="paso-codigo" hidden>
-          <label>Código <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+          <label>Código <input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="12345678"></label>
           <button id="verificar" class="adm-primary" type="button">Entrar</button>
           <button id="otro-correo" class="adm-secondary" type="button">Usar otro correo o pedir otro código</button>
         </div>
@@ -68,21 +68,21 @@
       <p id="aviso-sync" class="notice" role="status" hidden></p>
       <div class="adm-bar">
         <nav class="tabs" aria-label="Secciones del panel">
-          <button type="button" data-tab="dashboard" data-solo-supa hidden>Dashboard</button>
+          <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos <span class="mc-n" id="n-pedidos"></span></button>
           <button type="button" data-tab="cartas" class="active">Cartas</button>
-          <button type="button" data-tab="agregar">Agregar carta</button>
+          <button type="button" data-tab="agregar">Agregar</button>
           <button type="button" data-tab="importar">Importar</button>
+          <button type="button" data-tab="deseadas" data-solo-supa hidden>Deseados</button>
+          <button type="button" data-tab="usuarios" data-solo-supa hidden>Clientes</button>
           <button type="button" data-tab="tienda">Tienda</button>
-          <button type="button" data-tab="pedidos" data-solo-supa hidden>Pedidos</button>
-          <button type="button" data-tab="usuarios" data-solo-supa hidden>Usuarios</button>
-          <button type="button" data-tab="deseadas" data-solo-supa hidden>Lista de deseados</button>
+          <button type="button" data-tab="dashboard" data-solo-supa hidden>Métricas</button>
         </nav>
-        <div class="adm-save">
-          <span id="pendientes" class="adm-msg"></span>
+        <div class="adm-save" hidden>
+          <span id="pendientes"></span>
           <button id="guardar" class="adm-primary" type="button" disabled>Guardar cambios</button>
         </div>
       </div>
-      <p id="save-msg" class="adm-msg"></p>
+      <p id="save-msg" class="adm-toast" role="status"></p>
 
       <div data-panel="dashboard" hidden>
         <div class="filters">
@@ -159,13 +159,14 @@
       <div data-panel="pedidos" hidden>
         <section id="sp" class="adm-card" hidden>
           <h2>Pendientes de bajar en Scry</h2>
-          <p class="adm-note">Cartas vendidas (pedidos pagados, enviados o entregados, y "Vendí 1") que todavía aparecen en Scry.
-            Bájalas allá y marca "Listo". Hasta entonces la tienda las sigue apartando.</p>
+          <p class="adm-note">Ya vendidas: bájalas en Scry y marca "Listo". Mientras, la tienda las sigue apartando.</p>
           <ul id="sp-lista" class="adm-list"></ul>
         </section>
         <p id="p-vencen" class="adm-alerta" hidden></p>
         <div class="filters">
+          <input id="p-q" type="search" placeholder="Buscar por n.º de pedido, nombre o correo…" autocomplete="off">
           <select id="p-estado" aria-label="Estado">
+            <option value="atender" selected>Por atender</option>
             <option value="">Todos los estados</option><option value="pendiente">Pendientes</option>
             <option value="confirmado">Confirmados</option><option value="pagado">Pagados</option>
             <option value="enviado">Enviados</option><option value="entregado">Entregados</option><option value="cancelado">Cancelados</option>
@@ -298,6 +299,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=17"></script>
+  <script src="admin.js?v=18"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=29">
-  <link rel="stylesheet" href="micuenta.css?v=5">
+  <link rel="stylesheet" href="micuenta.css?v=6">
 </head>
 <body>
   <header class="top">
@@ -32,7 +32,7 @@
         <button class="add-btn" type="submit">Enviarme el código</button>
       </form>
       <form id="mc-paso2" class="cuenta-form" hidden>
-        <label>Código <input id="mc-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456"></label>
+        <label>Código <input id="mc-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="12345678"></label>
         <button class="add-btn" type="submit">Entrar</button>
         <button id="mc-otro" class="link-btn" type="button">Usar otro correo o pedir otro código</button>
       </form>
@@ -46,19 +46,18 @@
           <button id="mc-salir" class="link-btn" type="button">Cerrar sesión</button></div>
       </div>
       <nav class="tabs mc-tabs" aria-label="Secciones de mi cuenta">
-        <button type="button" data-tab="actuales" class="active">Pedidos actuales <span class="mc-n" id="n-actuales"></span></button>
-        <button type="button" data-tab="anteriores">Pedidos anteriores <span class="mc-n" id="n-anteriores"></span></button>
-        <button type="button" data-tab="deseadas">Lista de deseados <span class="mc-n" id="n-deseadas"></span></button>
-        <button type="button" data-tab="direcciones">Direcciones <span class="mc-n" id="n-direcciones"></span></button>
-        <button type="button" data-tab="puntos" id="tab-puntos" hidden>Mis puntos <span class="mc-n" id="n-puntos"></span></button>
-        <button type="button" data-tab="datos">Mis datos</button>
+        <button type="button" data-tab="pedidos" class="active">Pedidos <span class="mc-n" id="n-actuales"></span></button>
+        <button type="button" data-tab="deseadas">Deseados <span class="mc-n" id="n-deseadas"></span></button>
+        <button type="button" data-tab="puntos" id="tab-puntos" hidden>Puntos <span class="mc-n" id="n-puntos"></span></button>
+        <button type="button" data-tab="datos">Datos</button>
       </nav>
 
-      <section data-panel="actuales">
+      <section data-panel="pedidos">
         <ul id="mc-actuales" class="mc-pedidos"></ul>
-      </section>
-      <section data-panel="anteriores" hidden>
-        <ul id="mc-anteriores" class="mc-pedidos"></ul>
+        <details id="mc-ant" class="mc-ant" hidden>
+          <summary>Pedidos anteriores <span class="mc-n" id="n-anteriores"></span></summary>
+          <ul id="mc-anteriores" class="mc-pedidos"></ul>
+        </details>
       </section>
 
       <section data-panel="deseadas" hidden>
@@ -76,23 +75,6 @@
         <ul id="mc-deseadas" class="mc-deseadas"></ul>
       </section>
 
-      <section data-panel="direcciones" hidden>
-        <ul id="mc-dirs" class="mc-dirs"></ul>
-        <form id="mc-dir-form" class="mc-card cuenta-form cuenta-grid">
-          <h3 class="mc-wide" id="mc-dir-titulo">Agregar dirección</h3>
-          <input type="hidden" name="id">
-          <label>Nombre de la dirección<input name="alias" maxlength="40" placeholder="ej: Casa, Trabajo"></label>
-          <label>Quién recibe<input name="nombre" maxlength="120" autocomplete="name"></label>
-          <label class="mc-wide">Dirección<input name="direccion" required minlength="3" maxlength="200" autocomplete="street-address" placeholder="Calle, número, depto."></label>
-          <label>Comuna<input name="comuna" maxlength="80" autocomplete="address-level2"></label>
-          <label>Región<input name="region" maxlength="80" autocomplete="address-level1"></label>
-          <label>Teléfono<input name="telefono" maxlength="30" autocomplete="tel" inputmode="tel"></label>
-          <label>Indicaciones<input name="notas" maxlength="200" placeholder="ej: dejar en conserjería"></label>
-          <label class="mc-check mc-wide"><input type="checkbox" name="principal"> Usar como dirección principal para mis pedidos</label>
-          <div class="mc-wide mc-acc"><button class="add-btn" type="submit">Guardar dirección</button>
-            <button id="mc-dir-cancel" class="link-btn" type="button" hidden>Cancelar edición</button></div>
-        </form>
-      </section>
 
       <section data-panel="puntos" hidden>
         <div class="mc-card mc-pts">
@@ -110,6 +92,22 @@
           <label>Teléfono<input name="telefono" autocomplete="tel" inputmode="tel"></label>
           <button class="add-btn" type="submit">Guardar mis datos</button>
         </form>
+        <h3 class="mc-pts-h">Mis direcciones <span class="mc-n" id="n-direcciones"></span></h3>
+        <ul id="mc-dirs" class="mc-dirs"></ul>
+        <form id="mc-dir-form" class="mc-card cuenta-form cuenta-grid">
+          <h3 class="mc-wide" id="mc-dir-titulo">Agregar dirección</h3>
+          <input type="hidden" name="id">
+          <label>Nombre de la dirección<input name="alias" maxlength="40" placeholder="ej: Casa, Trabajo"></label>
+          <label>Quién recibe<input name="nombre" maxlength="120" autocomplete="name"></label>
+          <label class="mc-wide">Dirección<input name="direccion" required minlength="3" maxlength="200" autocomplete="street-address" placeholder="Calle, número, depto."></label>
+          <label>Comuna<input name="comuna" maxlength="80" autocomplete="address-level2"></label>
+          <label>Región<input name="region" maxlength="80" autocomplete="address-level1"></label>
+          <label>Teléfono<input name="telefono" maxlength="30" autocomplete="tel" inputmode="tel"></label>
+          <label>Indicaciones<input name="notas" maxlength="200" placeholder="ej: dejar en conserjería"></label>
+          <label class="mc-check mc-wide"><input type="checkbox" name="principal"> Usar como dirección principal para mis pedidos</label>
+          <div class="mc-wide mc-acc"><button class="add-btn" type="submit">Guardar dirección</button>
+            <button id="mc-dir-cancel" class="link-btn" type="button" hidden>Cancelar edición</button></div>
+        </form>
       </section>
       <p id="mc-msg" class="cuenta-msg" role="status"></p>
     </div>
@@ -119,6 +117,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="micuenta.js?v=12"></script>
+  <script src="micuenta.js?v=13"></script>
 </body>
 </html>

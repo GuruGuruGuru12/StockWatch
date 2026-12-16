@@ -164,7 +164,7 @@
     let p;
     try { p = await C.perfil(); } catch { await C.salir(); $("#login-msg").textContent = "Tu sesión venció. Entra de nuevo."; return; }
     if (!p || p.rol !== "admin") {
-      $("#login-msg").textContent = "Tu cuenta existe, pero no es administradora. Pide a un administrador que te dé acceso en la pestaña Usuarios.";
+      $("#login-msg").textContent = "Tu cuenta existe, pero no es administradora. Pide a un administrador que te dé acceso en la pestaña Clientes.";
       await C.salir();
       $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true;
       return;
@@ -180,23 +180,60 @@
     for (const b of document.querySelectorAll("[data-solo-supa]")) b.hidden = !SUPA;
     await Promise.all([cargarStock(), cargarReservas()]);
     llenarTienda();
+    leerTienda(); original = JSON.stringify(AJ);  // mismo contenido en el orden del formulario: no cuenta como cambio
     renderFilas();
     renderExtras();
     marcarCambios();
-    if (SUPA) document.querySelector('.adm-bar .tabs [data-tab="dashboard"]').click();
+    if (SUPA) { document.querySelector('.adm-bar .tabs [data-tab="pedidos"]').click(); contarPorAtender(); }
     avisoSync();
   }
 
   // ---------- Pedidos y usuarios (solo con Supabase)
   const ESTADOS = ["pendiente", "confirmado", "pagado", "enviado", "entregado", "cancelado"];
+  const POR_ATENDER = ["pendiente", "confirmado", "pagado"];
+  const NOMBRE = (s) => s[0].toUpperCase() + s.slice(1);
+  // Con envío, la entrega se guarda como "<texto de la entrega>: <dirección>" (aviso-pedido).
+  const esEnvio = (x) => (CFG.entregas || []).some((e) => e.pideDireccion && (x.comuna || "").startsWith(e.texto)) || /^env[ií]o/i.test(x.comuna || "");
+  function siguiente(x) {
+    if (ABIERTOS.includes(x.estado)) return "pagado";
+    if (x.estado === "pagado") return esEnvio(x) ? "enviado" : "entregado";
+    if (x.estado === "enviado") return "entregado";
+    return null;
+  }
+  // WhatsApp acepta el número con código de país; un celular chileno de 9 dígitos se completa con 56.
+  function linkWhatsapp(tel, texto) {
+    let n = String(tel || "").replace(/\D/g, "");
+    if (/^9\d{8}$/.test(n)) n = "56" + n;
+    return n.length >= 8 ? `https://wa.me/${n}?text=${encodeURIComponent(texto)}` : null;
+  }
+  async function contarPorAtender() {
+    try {
+      const r = await C.rest(`pedidos?select=id&estado=in.(${POR_ATENDER.join(",")})&limit=200`);
+      $("#n-pedidos").textContent = r.length || "";
+    } catch { /* sin contador */ }
+  }
+  async function cambiarEstado(x, nuevo) {
+    const antes = x.estado;
+    try {
+      await C.rest(`pedidos?id=eq.${x.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { estado: nuevo } });
+    } catch { $("#save-msg").textContent = `No se pudo cambiar el pedido #${x.id}. Intenta de nuevo.`; renderPedidos(); return; }
+    x.estado = nuevo;
+    const vendido = (s) => ["pagado", "enviado", "entregado"].includes(s);
+    $("#save-msg").textContent = HORAS_RESERVA && nuevo === "cancelado" ? `Pedido #${x.id} cancelado: sus cartas vuelven a la tienda.`
+      : HORAS_RESERVA && vendido(nuevo) && !vendido(antes) ? `Pedido #${x.id} ${nuevo}: sus cartas quedan en "Pendientes de bajar en Scry".`
+      : `Pedido #${x.id}: ${NOMBRE(nuevo)}.`;
+    await cargarReservas(); renderFilas();
+    renderPedidos(); contarPorAtender();
+  }
+  let porCancelar = null;
   async function renderPedidos() {
     const filtro = $("#p-estado").value;
     $("#p-status").textContent = "Cargando…";
     try {
-      const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${filtro ? "&estado=eq." + filtro : ""}`);
+      const est = filtro === "atender" ? "&estado=in.(" + POR_ATENDER.join(",") + ")" : filtro ? "&estado=eq." + filtro : "";
+      const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${est}`);
       const ids = [...new Set(pedidos.map((x) => x.usuario).filter(Boolean))];  // los de invitados no tienen cuenta
       const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
-      pedidosVistos = pedidos; perfilesVistos = perfiles;
       const abiertos = pedidos.filter((x) => ABIERTOS.includes(x.estado));
       const pronto = abiertos.filter((x) => diasApartado(x) > 0 && diasApartado(x) <= 1).length;
       const vencidos = abiertos.filter((x) => diasApartado(x) <= 0).length;
@@ -205,33 +242,47 @@
         vencidos && `${vencidos === 1 ? "1 pedido venció" : vencidos + " pedidos vencieron"} sin pago: cancélalos o márcalos como pagados.`].filter(Boolean).join(" ");
       renderPendientesScry();
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
-      $("#p-status").textContent = `${pedidos.length} pedidos${pedidos.length === 200 ? " (los 200 más recientes)" : ""}`;
-      $("#pedidos").replaceChildren(...pedidos.map((x) => {
+      const q = norm($("#p-q").value).replace(/^#/, "");
+      const lista = pedidos.filter((x) => { const u = porId[x.usuario] || {};
+        return !q || String(x.id) === q || norm(`${x.nombre} ${u.nombre} ${x.correo} ${u.email}`).includes(q); });
+      pedidosVistos = lista; perfilesVistos = perfiles;
+      $("#p-status").textContent = `${lista.length} pedidos${pedidos.length === 200 ? " (de los 200 más recientes)" : ""}`;
+      $("#pedidos").replaceChildren(...(lista.length ? lista.map((x) => {
         const u = porId[x.usuario] || {};
+        const nombre = x.nombre || u.nombre || "", correo = x.correo || u.email, tel = x.telefono || u.telefono;
+        const sig = siguiente(x);
+        const wa = linkWhatsapp(tel, `Hola${nombre ? " " + nombre.split(" ")[0] : ""}, te escribo por tu pedido #${x.id} de ${CLP.format(x.total)} en ${CFG.nombre || "la tienda"}.`);
         return el("li", { class: "adm-pedido" },
-          el("div", { class: "adm-pedido-head" }, el("b", {}, `#${x.id}`), ` · ${new Date(x.creado).toLocaleString("es-CL")} · `,
-            el("b", {}, CLP.format(x.total)),
-            el("select", { "aria-label": "Estado", onchange: async (e) => {
-              try {
-                await C.rest(`pedidos?id=eq.${x.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { estado: e.target.value } });
-                const antes = x.estado; x.estado = e.target.value;
-                await cargarReservas(); renderFilas();
-                if (HORAS_RESERVA && e.target.value === "cancelado") $("#p-status").textContent = `Pedido #${x.id} cancelado: sus cartas vuelven a la tienda.`;
-                else if (HORAS_RESERVA && ["pagado", "enviado", "entregado"].includes(e.target.value) && !["pagado", "enviado", "entregado"].includes(antes))
-                  $("#p-status").textContent = `Pedido #${x.id} vendido: sus cartas quedan en "Pendientes de bajar en Scry".`;
-                renderPendientesScry();
-              }
-              catch { e.target.value = x.estado; $("#p-status").textContent = "No se pudo cambiar el estado."; }
-            } }, ESTADOS.map((s) => el("option", { value: s, selected: s === x.estado }, s[0].toUpperCase() + s.slice(1))))),
-          el("div", {}, [x.nombre || u.nombre, x.correo || u.email, x.telefono || u.telefono, x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ")].filter(Boolean).join(" · ")),
+          el("div", { class: "adm-pedido-head" }, el("b", {}, `#${x.id}`),
+            el("span", { class: "estado estado-" + x.estado }, NOMBRE(x.estado)),
+            el("span", { class: "adm-note" }, new Date(x.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })),
+            el("b", { class: "adm-total" }, CLP.format(x.total))),
+          el("div", {}, el("b", {}, nombre || "Sin nombre"), x.usuario ? "" : el("span", { class: "adm-note" }, " · sin cuenta"),
+            el("br"), [correo, tel].filter(Boolean).join(" · ")),
+          el("div", {}, "Entrega: ", x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ") || "—"),
+          x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago], x.pago === "tarjeta" ? el("b", { class: "adm-total" }, ` · cobrar ${CLP.format(Math.round(x.total * 1.19))} con IVA`) : null) : null,
           ABIERTOS.includes(x.estado) ? el(diasApartado(x) <= 1 ? "p" : "small", diasApartado(x) <= 1 ? { class: "adm-alerta" } : {}, diasApartado(x) > 0
             ? `Cartas apartadas por ${diasApartado(x) < 1 ? Math.max(1, Math.round(diasApartado(x) * 24)) + " horas" : Math.floor(diasApartado(x)) + " días"} más.`
             : "Venció sin pago: sus cartas ya volvieron a la tienda. Cancélalo o márcalo como pagado.") : null,
-          x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago] + (x.pago === "tarjeta" ? ` (${CLP.format(Math.round(x.total * 1.19))} con IVA)` : "") + (x.usuario ? "" : " · sin cuenta")) : null,
-          x.nota ? el("div", { class: "adm-note" }, x.nota) : null,
-          el("small", {}, x.items.map((i) => `${i.cantidad} x ${i.nombre} (${i.detalle})`).join(" · ")),
-          revisarPrecios(x));
-      }));
+          x.nota ? el("div", { class: "adm-nota-cliente" }, "Nota del cliente: ", x.nota) : null,
+          el("ul", { class: "adm-items" }, (x.items || []).map((i) => el("li", {},
+            el("span", {}, `${i.cantidad} × ${i.nombre} `, el("small", {}, i.detalle || "")),
+            el("span", {}, i.precio ? CLP.format(i.precio * i.cantidad) : "—")))),
+          revisarPrecios(x),
+          el("div", { class: "adm-pedido-acc" },
+            sig ? el("button", { type: "button", class: "adm-primary", onclick: (e) => { e.currentTarget.disabled = true; cambiarEstado(x, sig); } }, `Marcar ${sig}`) : null,
+            wa ? el("a", { class: "adm-secondary", href: wa, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
+            correo ? el("a", { class: "adm-secondary", href: `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(`Pedido #${x.id}`)}` }, "Correo") : null,
+            el("span", { class: "adm-spacer" }),
+            x.estado !== "cancelado" && x.estado !== "entregado" ? el("button", { type: "button", class: "link-btn", onclick: (e) => {
+              // Sin diálogos del navegador: el primer clic pide confirmar.
+              if (porCancelar !== x.id) { porCancelar = x.id; e.currentTarget.textContent = "¿Seguro? Toca otra vez para cancelar"; setTimeout(() => { if (porCancelar === x.id) porCancelar = null; }, 5000); return; }
+              porCancelar = null; cambiarEstado(x, "cancelado");
+            } }, "Cancelar pedido") : null,
+            el("select", { "aria-label": `Cambiar estado del pedido #${x.id}`, onchange: (e) => cambiarEstado(x, e.target.value) },
+              el("option", { value: x.estado, selected: true }, "Otro estado…"),
+              ESTADOS.filter((s) => s !== x.estado).map((s) => el("option", { value: s }, NOMBRE(s))))));
+      }) : [el("li", { class: "adm-vacio" }, filtro === "atender" && !q ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro.")]));
     } catch (e) { $("#p-status").textContent = "No se pudieron cargar los pedidos."; }
   }
   // Los precios del pedido los calcula el navegador del cliente: aquí se comparan con los de hoy.
@@ -448,8 +499,8 @@
     const pct = Math.round(((act - ant) / ant) * 100);
     return `${pct > 0 ? "▲ +" : pct < 0 ? "▼ " : ""}${pct}% vs. período anterior`;
   }
-  function tile(etiqueta, valor, nota) {
-    return el("div", { class: "dash-kpi" }, el("span", { class: "dash-kpi-l" }, etiqueta),
+  function tile(etiqueta, valor, nota, onclick) {
+    return el(onclick ? "button" : "div", { class: "dash-kpi", type: onclick ? "button" : null, onclick }, el("span", { class: "dash-kpi-l" }, etiqueta),
       el("b", { class: "dash-kpi-v" }, valor), nota ? el("span", { class: "dash-kpi-n" }, nota) : null);
   }
   // Lista con barra horizontal (una sola serie: un solo color, el valor escrito al lado).
@@ -591,7 +642,8 @@
       tile("Ventas cobradas", CLP.format(r.ventas), variacion(r.ventas, a && a.ventas) || `${r.pedidos_cobrados} pedidos pagados o enviados`),
       tile("Pedidos recibidos", NUM.format(r.pedidos), variacion(r.pedidos, a && a.pedidos) || `${CLP.format(r.monto_pedidos)} en total`),
       tile("Ticket promedio", r.pedidos ? CLP.format(Math.round(r.monto_pedidos / r.pedidos)) : "—", `${NUM.format(r.unidades)} cartas pedidas`),
-      tile("Pendientes por atender", NUM.format(r.pendientes), r.pendientes ? "revisa la pestaña Pedidos" : "todo al día"),
+      tile("Pendientes por atender", NUM.format(r.pendientes), r.pendientes ? "toca para verlos" : "todo al día",
+        () => document.querySelector('.adm-bar .tabs [data-tab="pedidos"]').click()),
       tile("Clientes nuevos", NUM.format(r.clientes_nuevos), variacion(r.clientes_nuevos, a && a.clientes_nuevos) || `${NUM.format(r.clientes_total)} cuentas en total`),
       tile("Clientes que repiten", NUM.format(r.recurrentes), `${NUM.format(r.compradores)} compraron en el período`));
     graficoSerie(m);
@@ -675,21 +727,21 @@
     try {
       await C.rest("reservas", { method: "POST", headers: { Prefer: "return=minimal" }, body: { sku: r.sku, cantidad: 1 } });
       await cargarReservas();
-      $("#q-status").textContent = `${r.nombre}: 1 unidad descontada de la tienda. Quedó en Pedidos > "Pendientes de bajar en Scry".`;
-    } catch (e) { $("#q-status").textContent = "No se pudo descontar: " + e.message; }
+      $("#save-msg").textContent = `${r.nombre}: 1 unidad descontada de la tienda. Quedó en Pedidos > "Pendientes de bajar en Scry".`;
+    } catch (e) { $("#save-msg").textContent = "No se pudo descontar: " + e.message; }
     renderFilas();
   }
   async function deshacerVenta(r, btn) {
     btn.disabled = true;
     try {
       const ult = await C.rest(`reservas?select=id&sku=eq.${encodeURIComponent(r.sku)}&pedido=is.null&order=creado.desc&limit=1`);
-      if (!ult.length) { $("#q-status").textContent = "Esa reserva viene de un pedido: cancélalo en la pestaña Pedidos."; }
+      if (!ult.length) { $("#save-msg").textContent = "Esa reserva viene de un pedido: cancélalo en la pestaña Pedidos."; }
       else {
         await C.rest(`reservas?id=eq.${ult[0].id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
         await cargarReservas();
-        $("#q-status").textContent = `${r.nombre}: se deshizo la última venta marcada a mano.`;
+        $("#save-msg").textContent = `${r.nombre}: se deshizo la última venta marcada a mano.`;
       }
-    } catch (e) { $("#q-status").textContent = "No se pudo deshacer: " + e.message; }
+    } catch (e) { $("#save-msg").textContent = "No se pudo deshacer: " + e.message; }
     renderFilas();
   }
 
@@ -732,7 +784,7 @@
           reservadas.get(r.sku) ? [" ", el("button", { type: "button", class: "link-btn", onclick: (e) => deshacerVenta(r, e.currentTarget) }, "Deshacer")] : null),
         el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
         el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
-          placeholder: r.extra ? "" : "igual a Scry", "aria-label": "Precio web",
+          placeholder: r.extra ? "" : "= Scry", "aria-label": "Precio web",
           onchange: (e) => {
             const v = e.target.value.trim();
             if (r.extra) { const x = AJ.extra.find((y) => y.sku === r.sku); if (x) x.precio = v; }
@@ -940,7 +992,9 @@
   function marcarCambios() {
     const c = hayCambios();
     $("#guardar").disabled = !c;
-    $("#pendientes").textContent = c ? "Cambios sin guardar" : "";
+    // La barra de guardar solo aparece con cambios: pedidos, puntos y "Vendí 1" se guardan al instante.
+    $(".adm-save").hidden = !c;
+    $("#pendientes").textContent = c ? "Tienes cambios sin guardar en cartas o tienda" : "";
   }
 
   // ------------------------------------------------------------ Inicio
@@ -953,6 +1007,11 @@
     $("#codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") verificarCodigo(); });
     $("#otro-correo").addEventListener("click", () => { $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true; $("#login-msg").textContent = ""; });
     $("#p-estado").addEventListener("change", renderPedidos);
+    let debP;
+    $("#p-q").addEventListener("input", () => { clearTimeout(debP); debP = setTimeout(renderPedidos, 300); });
+    let toast;  // los avisos de #save-msg flotan abajo y se borran solos
+    new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
+      .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
     $("#p-exportar").addEventListener("click", exportarPedidos);
     $("#d-exportar").addEventListener("click", exportarDeseadas);
     $("#d-filtro").addEventListener("change", pintarDeseadas);
