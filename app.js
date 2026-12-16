@@ -949,18 +949,18 @@
 
   // Verificación anti-bots para pedidos sin sesión. Se prepara al abrir el pedido (casi siempre es invisible),
   // así al confirmar no hay que esperar. El token dura 5 minutos y sirve una sola vez.
-  let antibots = null;
+  let antibots = null;  // { p: promesa del token, listo: cuándo llegó }
   function prepararAntibots() {
     if (!CFG.avisoPedido || !C || !C.activo || C.sesion || !C.captcha) return;
-    if (antibots && (antibots.pendiente || Date.now() - antibots.t < 240000)) return;
-    antibots = { pendiente: true, t: 0, token: null };
-    C.captcha($("#ts-slot")).then((token) => { antibots = { token, t: Date.now() }; })
-      .catch(() => { antibots = null; });
+    if (antibots && (!antibots.listo || Date.now() - antibots.listo < 240000)) return;
+    const a = antibots = { p: C.captcha($("#ts-slot")), listo: 0 };
+    a.p.then(() => { a.listo = Date.now(); }, () => { if (antibots === a) antibots = null; });
   }
+  // Usa la verificación ya preparada (o en curso) en vez de abrir una segunda casilla.
   function tokenAntibots() {
-    if (!antibots || antibots.pendiente || !antibots.token || Date.now() - antibots.t > 280000) return null;
-    const t = antibots.token; antibots = null;
-    return t;
+    prepararAntibots();
+    const a = antibots; antibots = null;
+    return a ? a.p : C.captcha($("#ts-slot"));
   }
 
   // Crea el pedido en la tienda (función "aviso-pedido" de Supabase): aparta las cartas y manda los correos.
@@ -981,7 +981,11 @@
       if (C.sesion && C.token) {
         try { headers.Authorization = "Bearer " + await C.token(); } catch { /* sesión vencida: va como invitado */ }
       }
-      if (!headers.Authorization) headers["x-turnstile"] = tokenAntibots() || await C.captcha($("#ts-slot"));
+      if (!headers.Authorization) {
+        btn.textContent = "Verificando… (si aparece una casilla, márcala)";
+        headers["x-turnstile"] = await tokenAntibots();
+        btn.textContent = "Creando pedido…";
+      }
       const e = entregaActual();
       const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", { method: "POST", headers, body: JSON.stringify({
         nombre: $("#buyer-name").value.trim(), correo: $("#buyer-email").value.trim(), telefono: tel.value.trim(),
