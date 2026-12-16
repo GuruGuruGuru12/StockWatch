@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=27">
+  <link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
   <header class="top">
@@ -47,7 +47,9 @@
           <p id="store-tagline"></p>
         </div>
       </div>
-      <nav id="socials" class="socials" aria-label="Redes sociales"></nav>
+      <div class="top-search" role="search">
+        <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre" enterkeyhint="search">
+      </div>
       <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Entrar</button>
       <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver pedido" aria-controls="cart" aria-expanded="false">
         Pedido <span id="cart-count" class="badge">0</span>
@@ -72,7 +74,6 @@
 
     <div id="view-catalogo">
     <section class="filters" aria-label="Filtros">
-      <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre">
       <button id="filtros-toggle" class="filtros-toggle" type="button" aria-expanded="false">Filtros</button>
       <select id="f-game" aria-label="Juego"><option value="">Todos los juegos</option></select>
       <select id="f-set" aria-label="Edición" hidden><option value="">Todas las ediciones</option></select>
@@ -342,6 +343,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

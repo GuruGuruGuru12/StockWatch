@@ -1224,14 +1224,17 @@
     if (CFG.whatsapp) { const w = $("#como-wa"); w.href = `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}`; w.hidden = false; }
     $(".fine").textContent = CFG.notaPedido || $(".fine").textContent;
     if (CFG.aviso) { $("#notice").textContent = CFG.aviso; $("#notice").hidden = false; }
-    // Redes arriba (en escritorio) y al pie de la página (también en el celular).
+    // Redes al pie de la página; arriba va el buscador.
     const enlacesRedes = () => (CFG.redes || []).filter((r) => r && r.url)
       .map((r) => el("a", /^https?:/.test(r.url) ? { href: r.url, target: "_blank", rel: "noopener" } : { href: r.url }, r.nombre || "Redes"));
-    $("#socials").replaceChildren(...enlacesRedes());
     $("#foot-redes").replaceChildren(...enlacesRedes());
 
     let deb;
-    $("#f-text").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(render, 150); });
+    $("#f-text").addEventListener("input", () => {
+      // El buscador está en la cabecera: si estás en otra pestaña, te lleva al catálogo.
+      if ($("#view-catalogo").hidden) showView("catalogo");
+      clearTimeout(deb); deb = setTimeout(render, 150);
+    });
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
     // Búsqueda avanzada
