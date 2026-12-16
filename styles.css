@@ -625,3 +625,31 @@ h1, h2, h3 { text-wrap: balance; }
   .top-inner { column-gap: 6px; }
 }
 @media (max-width: 380px) { .brand h1 { font-size: .95rem; } .brand-logo { width: 32px; height: 32px; } }
+
+/* Portada: banner de recién llegadas y fila de ediciones */
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; margin: 10px 0 4px; padding: 18px 22px; overflow: hidden;
+  background: linear-gradient(120deg, var(--panel) 0%, var(--panel-2) 60%, var(--bg-2) 100%); border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 150px; transition: border-color .15s; }
+.banner[hidden] { display: none; }
+.banner:hover, .banner:focus-visible { border-color: var(--accent); }
+.banner-txt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.banner-txt b { font-size: 1.5rem; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.banner-sub { color: var(--muted); font-size: .92rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.banner-cta { align-self: flex-start; margin-top: 6px; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: .92rem; white-space: nowrap; }
+.banner-cartas { flex: none; display: flex; padding-right: 8px; }
+.banner-cartas img { width: 104px; height: auto; aspect-ratio: 146 / 204; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.45); margin-left: -34px; transform: rotate(-6deg); }
+.banner-cartas img:first-child { margin-left: 0; }
+.banner-cartas img:nth-child(2) { transform: translateY(-6px); z-index: 1; }
+.banner-cartas img:nth-child(3) { transform: rotate(6deg); }
+#ediciones .chip { cursor: pointer; font: inherit; font-weight: 500; }
+#ediciones .chip img { width: 18px; height: 18px; filter: invert(1); opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .banner { transition: none; } }
+@media (max-width: 640px) {
+  .banner { min-height: 0; padding: 12px 14px; gap: 10px; }
+  .banner-txt b { font-size: 1.1rem; }
+  .banner-sub { font-size: .8rem; -webkit-line-clamp: 1; }
+  .banner-cta { padding: 6px 12px; font-size: .82rem; margin-top: 2px; }
+  .banner-cartas img { width: 62px; margin-left: -24px; }
+  .fila-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  .fila-chips .chip { flex: none; padding: 6px 12px; font-size: .92rem; }
+}

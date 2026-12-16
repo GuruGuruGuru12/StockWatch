@@ -467,12 +467,36 @@
     let dest = disp.filter((i) => i.destacada);
     if (!dest.length) dest = disp.filter((i) => i.precio > 0).sort((a, b) => b.precio - a.precio); // sin elegidas: las más caras
     $("#destacadas").replaceChildren(...dest.slice(0, POR_FILA).map(cardTile));
-    $("#nuevas").replaceChildren(...[...disp].sort((a, b) => (b.llegada || 0) - (a.llegada || 0)).slice(0, POR_FILA).map(cardTile));
+    const nuevas = [...disp].sort((a, b) => (b.llegada || 0) - (a.llegada || 0));
+    $("#nuevas").replaceChildren(...nuevas.slice(0, POR_FILA).map(cardTile));
+    // Banner: las 3 últimas que llegaron, con sus imágenes en abanico.
+    const tres = nuevas.filter((i) => i.img).slice(0, 3);
+    $("#banner").hidden = !tres.length;
+    $("#banner-sub").textContent = tres.map((i) => i.nombre).join(" · ");
+    $("#banner-cartas").replaceChildren(...tres.map((i) => el("img", { src: i.img, alt: "", width: 146, height: 204, decoding: "async" })));
+    // Ediciones con más cartas disponibles; el símbolo viene de Scryfall y se oculta si no existe.
+    const porSet = new Map();
+    for (const i of disp) if (i.set) porSet.set(i.set, (porSet.get(i.set) || 0) + 1);
+    $("#ediciones").replaceChildren(...[...porSet].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([code, n]) => {
+      const nombre = $(`#f-set option[value="${CSS.escape(code)}"]`)?.textContent || code.toUpperCase();
+      return el("button", { type: "button", class: "chip", onclick: () => elegirSet(code, nombre) },
+        el("img", { src: `https://svgs.scryfall.io/sets/${code}.svg`, alt: "", width: 18, height: 18, loading: "lazy", onerror: (e) => e.currentTarget.remove() }),
+        nombre.replace(/ \([A-Z0-9]+\)$/, ""), el("span", {}, n.toLocaleString("es-CL")));
+    }));
+    $("#ediciones").closest(".home-block").hidden = !$("#ediciones").childElementCount;
     const fmts = (FORMATOS && FORMATOS.formatos || []).map((fm) => [fm, disp.filter((it) => fm.todas.has(claveCarta(it))).length]);
     $("#formatos").replaceChildren(...fmts.filter(([, n]) => n).map(([fm, n]) =>
       el("a", { href: "?formato=" + fm.id, class: "chip", onclick: (e) => { e.preventDefault(); abrirSeccion(fm.id); } },
         fm.nombre, el("span", {}, n.toLocaleString("es-CL")))));
     $("#formatos").closest(".home-block").hidden = !$("#formatos").childElementCount;
+  }
+
+  // Tocar una edición de la portada es lo mismo que elegirla en el filtro.
+  function elegirSet(code, nombre) {
+    $("#f-set").value = code;
+    $("#f-set-q").value = nombre;
+    render();
+    $("#status").scrollIntoView({ behavior: "smooth" });
   }
 
   // ------------------------------------------------- Secciones por formato
@@ -1276,6 +1300,7 @@
     ponerVista(vistaGuardada === "lista");
     vista.addEventListener("click", () => ponerVista(!$("#grid").classList.contains("lista")));
     $("#ver-nuevas").addEventListener("click", () => { $("#f-sort").value = "nuevas"; render(); $("#status").scrollIntoView({ behavior: "smooth" }); });
+    $("#banner").addEventListener("click", () => $("#ver-nuevas").click());
     $("#adv-toggle").addEventListener("click", () => {
       const open = $("#adv").hidden;
       $("#adv").hidden = !open;
