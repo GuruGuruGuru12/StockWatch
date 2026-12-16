@@ -39,7 +39,7 @@ window.TIENDA = {
 
   // Formas de entrega que elige el cliente en el pedido. "pideDireccion: true" muestra el campo de comuna y dirección.
   entregas: [
-    { texto: "Envío por Starken o Chilexpress", pideDireccion: true },
+    { texto: "Envío por pagar con Starken o Blue Express", pideDireccion: true },
     { texto: "Retiro a coordinar en Metro Santa Isabel" },
     { texto: "Retiro a coordinar en Magic4ever (martes desde las 18:00)" },
   ],
@@ -49,7 +49,7 @@ window.TIENDA = {
   avisoPedido: true,
 
   // Aviso destacado arriba del catálogo (déjalo en "" para no mostrar nada).
-  aviso: "Confirmamos edición, idioma y foil de cada carta antes de cerrar la venta.",
+  aviso: "",
 
   // Enlaces a tus redes, se muestran arriba a la derecha.
   redes: [

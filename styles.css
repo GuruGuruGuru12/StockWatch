@@ -456,7 +456,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 @media (max-width: 900px) { .confianza { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) {
   .confianza { display: flex; overflow-x: auto; gap: 8px; scrollbar-width: none; margin-bottom: 12px; }
-  .confianza li { flex: none; padding: 8px 12px; }
+  .confianza li { flex: none; padding: 6px 12px; }
+  .confianza span { display: none; }  /* en el celular, solo el título: las cartas tienen que verse sin bajar */
 }
 
 /* Celular: la portada ocupa menos alto, las cartas aparecen antes */
