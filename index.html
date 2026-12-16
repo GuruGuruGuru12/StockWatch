@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=29">
+  <link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
   <a class="saltar" href="#grid">Saltar al catálogo</a>
@@ -192,6 +192,18 @@
     </section>
 
     <section id="home" class="home" hidden>
+      <button id="banner" class="banner" type="button" hidden>
+        <span class="banner-txt">
+          <b>Llegaron cartas nuevas</b>
+          <span id="banner-sub" class="banner-sub"></span>
+          <span class="banner-cta">Ver recién llegadas</span>
+        </span>
+        <span id="banner-cartas" class="banner-cartas" aria-hidden="true"></span>
+      </button>
+      <div class="home-block">
+        <h2>Ediciones</h2>
+        <div id="ediciones" class="chips fila-chips"></div>
+      </div>
       <div class="home-block">
         <h2>Lo que se juega en cada formato</h2>
         <div id="formatos" class="chips"></div>
@@ -344,6 +356,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
