@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from email.message import EmailMessage
 from email.utils import formataddr
 
-TIENDA_URL = "https://guruguruguru12.github.io/StockWatch/"
+TIENDA_URL = "https://highmarket.cl/"
 NOMBRE_TIENDA = "Juaco's MTG Shop"
 
 

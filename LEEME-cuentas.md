@@ -71,7 +71,7 @@ con `SUPABASE_SERVICE_KEY` en el entorno.
 
 ## Contador de visitas (Cloudflare Web Analytics)
 Gratis y sin cookies. En https://dash.cloudflare.com (la misma cuenta del CAPTCHA) entra a
-**Analytics & Logs › Web Analytics › Add a site**, escribe `guruguruguru12.github.io` y elige la opción manual
+**Analytics & Logs › Web Analytics › Add a site**, escribe `highmarket.cl` y elige la opción manual
 (sin cambiar DNS). Copia el valor de `token` del código que te muestra y pégalo en `analytics` de `config.js`.
 Cuenta las visitas de la tienda, Mi cuenta y la página de enlaces, y muestra de dónde llegan.
 

@@ -142,7 +142,7 @@ let catalogo: { t: number; precios: Map<string, number> } | null = null;
 async function preciosCatalogo(): Promise<Map<string, number> | null> {
   if (catalogo && Date.now() - catalogo.t < 600_000) return catalogo.precios;
   try {
-    const base = (env("TIENDA_URL") || "https://guruguruguru12.github.io/StockWatch/").replace(/\/?$/, "/");
+    const base = (env("TIENDA_URL") || "https://highmarket.cl/").replace(/\/?$/, "/");
     const js = await (await fetch(base + "stock.json")).json();
     const precios = new Map<string, number>();
     const cols: string[] = js.cols;
