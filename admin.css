@@ -114,3 +114,4 @@
 .adm-list .adm-des-quien li { display: flex; flex-wrap: wrap; gap: 4px 12px; background: var(--panel-2); padding: 6px 10px; }
 .adm-des-quien a { margin-left: auto; color: var(--accent); }
 .adm-reservada { color: #e0a85a; font-weight: 600; }
+#sp { max-width: none; margin: 0 0 12px; }
