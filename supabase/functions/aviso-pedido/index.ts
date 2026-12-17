@@ -12,6 +12,8 @@
 //                 Authentication > Attack Protection). Sin ella, los pedidos sin sesión se rechazan.
 //   TIENDA_URL    (opcional) dirección de la tienda, para tomar los precios del catálogo publicado.
 // Los datos de transferencia salen del panel (Tienda > "Datos para transferencia").
+// Con { cambio: <n.º de pedido> } y la sesión de un administrador, avisa al cliente del último cambio hecho
+// con "Editar" en el panel (supabase/14-editar-pedidos.sql): motivo, cartas agregadas/sacadas y total nuevo.
 import nodemailer from "npm:nodemailer@6.9.16";
 
 const TIENDA = "Juaco's MTG Shop";
@@ -319,6 +321,69 @@ async function crearPedido(p: Pedido, usuario: string | null) {
   return Number((await r.json())[0].id);
 }
 
+// ---------- Aviso de pedido editado (lo pide el panel; los datos se leen de la base, no del navegador)
+async function esAdmin(req: Request) {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token.startsWith("eyJ")) return false;
+  const { url, clave, h } = servidor();
+  const ru = await fetch(`${url}/auth/v1/user`, { headers: { apikey: clave, Authorization: `Bearer ${token}` } });
+  if (!ru.ok) return false;
+  const u = await ru.json();
+  if (!u?.id || !/^[0-9a-f-]{36}$/i.test(u.id)) return false;
+  const rp = await fetch(`${url}/rest/v1/perfiles?id=eq.${u.id}&select=rol`, { headers: h });
+  return rp.ok && (await rp.json())[0]?.rol === "admin";
+}
+
+function correoCambio(x: any, antes: any, motivo: string, transferencia: string) {
+  const items: Item[] = (x.items || []).map((i: any) => ({ sku: texto(i.sku, 80), nombre: texto(i.nombre, 150), detalle: texto(i.detalle, 150),
+    cantidad: entero(i.cantidad, 1, 999), precio: entero(i.precio, 0, 50_000_000), img: "" }));
+  const p: Pedido = { id: x.id, nombre: texto(x.nombre, 120), correo: x.correo, telefono: x.telefono, entrega: texto(x.comuna, 250),
+    direccion: "", envio: false, pago: PAGOS[x.pago] ? x.pago : "", items, total: entero(x.total, 0, 100_000_000) };
+  const cuenta = (l: any[]) => { const m = new Map<string, { nombre: string; n: number }>();
+    for (const i of l || []) { const k = String(i.sku); const a = m.get(k) || { nombre: texto(i.nombre, 150), n: 0 }; a.n += entero(i.cantidad, 0, 999); m.set(k, a); }
+    return m; };
+  const va = cuenta(antes?.items), vd = cuenta(x.items), cambios: string[] = [];
+  for (const [k, d] of vd) { const n = d.n - (va.get(k)?.n || 0); if (n > 0) cambios.push(`+ ${n} × ${d.nombre}`); }
+  for (const [k, a] of va) { const n = a.n - (vd.get(k)?.n || 0); if (n > 0) cambios.push(`− ${n} × ${a.nombre}`); }
+  if (antes && antes.total !== x.total) cambios.push(`Total: ${clp(entero(antes.total, 0, 1e9))} → ${clp(p.total)}`);
+  const total = totalTexto(p);
+  const comoPagar = ["pagado", "enviado", "entregado", "cancelado"].includes(x.estado) ? ""
+    : p.pago === "transferencia" ? (transferencia ? `Transfiere ${clp(p.total)} a:\n${transferencia}\n\nIndica el pedido #${p.id} en el comentario.` : "")
+    : p.pago === "tarjeta" ? `Pagas con tarjeta al retirar: ${clp(conIva(p.total))} (incluye IVA).`
+    : p.pago === "efectivo" ? `Pagas ${clp(p.total)} en efectivo al retirar.` : "";
+  const cabeza = `
+        <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">TU PEDIDO #${p.id} CAMBIÓ</div>
+        <div style="font-size:20px;font-weight:800;margin-top:4px;">Hola${p.nombre ? ", " + esc(p.nombre) : ""}</div>
+        ${motivo ? `<div style="font-size:15px;margin-top:8px;"><b>Motivo:</b> ${esc(motivo)}</div>` : ""}
+        ${cambios.length ? `<div style="margin-top:10px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(cambios.join("\n"))}</div>` : ""}
+        <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.entrega || "por coordinar")}</div>
+        <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
+        ${comoPagar ? `<div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>` : ""}`;
+  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
+  const txt = [`Tu pedido #${p.id} cambió.`, motivo ? `Motivo: ${motivo}` : "", ...cambios, "",
+    ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre}${i.detalle ? ` (${i.detalle})` : ""}: ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
+    "", `Total: ${total}`, "", comoPagar].join("\n");
+  return { asunto: `Tu pedido #${p.id} en ${TIENDA} cambió`, html, txt };
+}
+
+async function avisarCambio(req: Request, id: number, usuario: string, clave: string) {
+  if (!(await esAdmin(req))) return responder(403, { error: "Solo un administrador puede avisar cambios" });
+  const { url, h } = servidor();
+  const leer = async (ruta: string) => { const r = await fetch(`${url}/rest/v1/${ruta}`, { headers: h }); return r.ok ? await r.json() : []; };
+  const [ps, cs] = await Promise.all([leer(`pedidos?id=eq.${id}&select=*`), leer(`pedido_cambios?pedido=eq.${id}&order=creado.desc&limit=1&select=motivo,antes`)]);
+  const x = ps[0];
+  if (!x) return responder(404, { error: "No existe ese pedido" });
+  let para = texto(x.correo, 120);
+  if (!para && x.usuario) para = texto((await leer(`perfiles?id=eq.${x.usuario}&select=email`))[0]?.email, 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(para)) return responder(200, { ok: true, enviado: false });
+  const aj = await leerAjustes();
+  const m = correoCambio(x, cs[0]?.antes, texto(cs[0]?.motivo, 300), String(aj?.tienda?.transferencia || "").trim().slice(0, 500));
+  const transporte = nodemailer.createTransport({
+    host: env("SMTP_HOST") || "smtp.gmail.com", port: Number(env("SMTP_PUERTO") || 465), secure: true, auth: { user: usuario, pass: clave } });
+  await transporte.sendMail({ from: { name: TIENDA, address: usuario }, to: para, subject: m.asunto, text: m.txt, html: m.html });
+  return responder(200, { ok: true, enviado: true, para });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return responder(405, { error: "Solo POST" });
@@ -331,6 +396,11 @@ Deno.serve(async (req) => {
     if (raw.length > 120_000) return responder(413, { error: "Pedido demasiado grande" });
     body = JSON.parse(raw);
   } catch { return responder(400, { error: "JSON inválido" }); }
+  const cambio = Number((body as any)?.cambio);
+  if (Number.isInteger(cambio) && cambio > 0) {
+    try { return await avisarCambio(req, cambio, usuario, clave); }
+    catch (e) { console.error("aviso-pedido (cambio):", e); return responder(500, { error: "No se pudo mandar el aviso" }); }
+  }
   const p = limpiar(body);
   const falta = faltante(p);
   if (falta) return responder(400, { error: falta });
