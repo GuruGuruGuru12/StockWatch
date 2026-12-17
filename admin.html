@@ -145,7 +145,7 @@
           <label>Idioma <select name="idioma"><option>EN</option><option>ES</option><option>JA</option><option>PT</option><option>DE</option><option>FR</option><option>IT</option><option>KO</option><option>RU</option><option>ZHS</option><option>ZHT</option></select></label>
           <label>Condición <select name="condicion"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></label>
           <label>Acabado <select name="acabado"><option>Normal</option><option>Foil</option><option>Etched Foil</option><option>Surge Foil</option><option>Galaxy Foil</option><option>Textured Foil</option><option>Otro foil</option></select></label>
-          <label>Precio (CLP, sin puntos) <input name="precio" type="number" min="0" step="100"></label>
+          <label>Precio (CLP, sin puntos) <input name="precio" type="number" min="0" step="1"></label>
           <label>Cantidad <input name="cantidad" type="number" min="0" value="1" required></label>
           <label class="adm-wide">Imagen propia (URL, opcional; útil para otros TCG) <input name="imagen" type="url"></label>
           <label class="adm-wide">Notas <input name="notas"></label>
@@ -213,7 +213,7 @@
           <label>o pega aquí <textarea id="imp-texto" rows="7" placeholder="4 Lightning Bolt (2XM) 117 *F*&#10;1 Sol Ring (CMM) 410"></textarea></label>
           <div class="adm-grid adm-imp-ops">
             <label>Precio para las que no traen precio (CLP)
-              <input id="imp-precio" type="number" min="0" step="100" placeholder="vacío = precio automático (USD × tasa)"></label>
+              <input id="imp-precio" type="number" min="0" step="1" placeholder="vacío = precio automático (USD × tasa)"></label>
             <label>Si la carta ya está en tu stock de Scry
               <select id="imp-scry"><option value="omitir">No importarla</option><option value="agregar">Importarla igual (queda duplicada)</option></select></label>
             <label>Si ya la habías agregado a mano
@@ -263,7 +263,7 @@
       <label>Idioma <select name="idioma"><option>EN</option><option>ES</option><option>JA</option><option>PT</option><option>DE</option><option>FR</option><option>IT</option><option>KO</option><option>RU</option><option>ZHS</option><option>ZHT</option></select></label>
       <label>Condición <select name="condicion"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></label>
       <label>Acabado <select name="acabado"><option>Normal</option><option>Foil</option><option>Etched Foil</option><option>Surge Foil</option><option>Galaxy Foil</option><option>Textured Foil</option><option>Halo Foil</option><option>Confetti Foil</option><option>Oil Slick Foil</option><option>Rainbow Foil</option><option>Otro foil</option></select></label>
-      <label>Precio web (CLP; vacío = el de Scry) <input name="precio" type="number" min="0" step="100"></label>
+      <label>Precio web (CLP; vacío = el de Scry) <input name="precio" type="number" min="0" step="1"></label>
       <label>Cantidad disponible <input name="cantidad" type="number" min="0" required></label>
       <label class="adm-wide">Imagen propia (URL, opcional) <input name="imagen" type="url"></label>
       <label class="adm-wide">Notas <input name="notas"></label>
@@ -335,6 +335,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=20"></script>
+  <script src="admin.js?v=21"></script>
 </body>
 </html>
