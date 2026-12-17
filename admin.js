@@ -765,7 +765,7 @@
         el("input", { type: "number", min: "1", max: String(i.max), value: i.cantidad, inputmode: "numeric", "aria-label": `Cantidad de ${i.nombre}`,
           onchange: (e) => { i.cantidad = Math.min(i.max, Math.max(1, parseInt(e.target.value, 10) || 1)); pintarNuevo(); } }),
         el("span", {}, "×"),
-        el("input", { type: "number", min: "0", step: "100", value: i.precio, inputmode: "numeric", "aria-label": `Precio unitario de ${i.nombre}`,
+        el("input", { type: "number", min: "0", step: "1", value: i.precio, inputmode: "numeric", "aria-label": `Precio unitario de ${i.nombre}`,
           onchange: (e) => { i.precio = Math.max(0, parseInt(e.target.value, 10) || 0); pintarNuevo(); } }),
         el("button", { type: "button", class: "link-btn", "aria-label": `Quitar ${i.nombre}`, onclick: () => { npItems = npItems.filter((x) => x !== i); pintarNuevo(); } }, "Quitar")))));
     const t = npTotal();
@@ -918,7 +918,7 @@
             disabled: r.cantidad - (reservadas.get(r.sku) || 0) <= 0, onclick: (e) => venderUna(r, e.currentTarget) }, "Vendí 1")] : null,
           reservadas.get(r.sku) ? [" ", el("button", { type: "button", class: "link-btn", onclick: (e) => deshacerVenta(r, e.currentTarget) }, "Deshacer")] : null),
         el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
-        el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
+        el("td", {}, el("input", { type: "number", min: "0", step: "1", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
           placeholder: r.extra ? "" : "= Scry", "aria-label": "Precio web",
           onchange: (e) => {
             const v = e.target.value.trim();
@@ -1062,7 +1062,7 @@
         el("td", {}, r.idioma), el("td", {}, r.condicion), el("td", {}, r.acabado),
         el("td", {}, el("input", { type: "number", min: "1", class: "adm-precio adm-cant", value: r.cantidad, "aria-label": "Cantidad",
           onchange: (ev) => { r.cantidad = Math.max(1, parseInt(ev.target.value, 10) || 1); impResumen(); } })),
-        el("td", {}, el("input", { type: "number", min: "0", step: "100", class: "adm-precio", value: r.precio, placeholder: "auto", "aria-label": "Precio",
+        el("td", {}, el("input", { type: "number", min: "0", step: "1", class: "adm-precio", value: r.precio, placeholder: "auto", "aria-label": "Precio",
           onchange: (ev) => { r.precio = ev.target.value.trim(); } })),
         el("td", { class: e.cls }, e.txt));
     }));
