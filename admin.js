@@ -273,6 +273,8 @@
             sig ? el("button", { type: "button", class: "adm-primary", onclick: (e) => { e.currentTarget.disabled = true; cambiarEstado(x, sig); } }, `Marcar ${sig}`) : null,
             wa ? el("a", { class: "adm-secondary", href: wa, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
             correo ? el("a", { class: "adm-secondary", href: `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(`Pedido #${x.id}`)}` }, "Correo") : null,
+            el("button", { type: "button", class: "adm-secondary", onclick: () => abrirNuevoPedido(x) }, "Editar"),
+            el("button", { type: "button", class: "link-btn", onclick: (e) => verCambios(x, e.currentTarget.closest(".adm-pedido").querySelector(".np-cambios"), e.currentTarget) }, "Ver cambios"),
             el("span", { class: "adm-spacer" }),
             x.estado !== "cancelado" && x.estado !== "entregado" ? el("button", { type: "button", class: "link-btn", onclick: (e) => {
               // Sin diálogos del navegador: el primer clic pide confirmar.
@@ -281,7 +283,8 @@
             } }, "Cancelar pedido") : null,
             el("select", { "aria-label": `Cambiar estado del pedido #${x.id}`, onchange: (e) => cambiarEstado(x, e.target.value) },
               el("option", { value: x.estado, selected: true }, "Otro estado…"),
-              ESTADOS.filter((s) => s !== x.estado).map((s) => el("option", { value: s }, NOMBRE(s))))));
+              ESTADOS.filter((s) => s !== x.estado).map((s) => el("option", { value: s }, NOMBRE(s))))),
+          el("ul", { class: "np-cambios adm-items", hidden: true }));
       }) : [el("li", { class: "adm-vacio" }, filtro === "atender" && !q ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro.")]));
     } catch (e) { $("#p-status").textContent = "No se pudieron cargar los pedidos."; }
   }
@@ -713,11 +716,30 @@
   }
 
   // ---------- Pedido creado a mano (venta por WhatsApp o en persona; supabase/13-pedidos-a-mano.sql)
-  let npItems = [], npCuentas = [];
+  // El mismo formulario edita un pedido ya hecho (supabase/14-editar-pedidos.sql): npEditando es ese pedido.
+  let npItems = [], npCuentas = [], npEditando = null;
   const disponible = (r) => r.cantidad - (reservadas.get(r.sku) || 0);
-  async function abrirNuevoPedido() {
-    npItems = [];
+  const soloCartas = (l) => JSON.stringify(l.map(({ sku, cantidad, precio }) => [sku, cantidad, precio]));
+  async function abrirNuevoPedido(x) {
+    npEditando = x && x.id ? x : null;
     $("#form-pedido").reset(); $("#np-msg").textContent = ""; $("#np-resultados").replaceChildren();
+    $("#np-titulo").textContent = npEditando ? `Editar pedido #${x.id}` : "Nuevo pedido";
+    $("#np-crear").textContent = npEditando ? "Guardar cambios" : "Crear pedido";
+    for (const n of document.querySelectorAll("[data-np-editar]")) n.hidden = !npEditando;
+    for (const n of document.querySelectorAll("[data-np-nuevo]")) n.hidden = !!npEditando;
+    npItems = !npEditando ? [] : (x.items || []).map((i) => {
+      const r = todas().find((y) => y.sku === i.sku);
+      // Sus propias unidades ya están apartadas: se pueden mantener aunque la tienda muestre 0 disponibles.
+      const max = Math.max(i.cantidad, (r ? disponible(r) : 0) + (x.estado === "cancelado" ? 0 : i.cantidad));
+      return { sku: i.sku, nombre: i.nombre, detalle: i.detalle || "", cantidad: i.cantidad, precio: parseInt(i.precio, 10) || 0, max };
+    });
+    if (npEditando) {
+      const u = perfilesVistos.find((y) => y.id === x.usuario) || {};
+      $("#np-correo").value = x.correo || u.email || ""; $("#np-nombre").value = x.nombre || u.nombre || "";
+      $("#np-tel").value = x.telefono || u.telefono || ""; $("#np-pago").value = x.pago || "";
+      $("#np-estado").value = x.estado; $("#np-entrega").value = x.comuna || ""; $("#np-nota").value = x.nota || "";
+      $("#np-avisar").checked = true;
+    }
     pintarNuevo();
     $("#pedido-dlg").showModal();
     try {
@@ -753,6 +775,7 @@
   async function crearPedidoAMano(e) {
     e.preventDefault();
     if (!npItems.length) { $("#np-msg").textContent = "Agrega al menos una carta."; return; }
+    if (npEditando) return guardarEdicion();
     const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Creando…";
     const u = npCuenta(), estado = $("#np-estado").value;
     try {
@@ -768,6 +791,60 @@
       $("#np-msg").textContent = err.status === 403 || err.status === 401 ? "Falta permiso: corre supabase/13-pedidos-a-mano.sql en Supabase." : `No se pudo crear el pedido (${err.message}).`;
     }
     btn.disabled = false;
+  }
+  async function guardarEdicion() {
+    const x = npEditando, motivo = $("#np-motivo").value.trim();
+    const cambiaCartas = soloCartas(npItems) !== soloCartas((x.items || []).map((i) => ({ ...i, precio: parseInt(i.precio, 10) || 0 })));
+    if (cambiaCartas && !motivo) { $("#np-msg").textContent = "Cambiaste cartas: escribe el motivo."; $("#np-motivo").focus(); return; }
+    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Guardando…";
+    const u = npCuenta(), estado = $("#np-estado").value;
+    let r;
+    try {
+      r = await C.rest("rpc/editar_pedido", { method: "POST", body: { p_id: x.id, p_motivo: motivo, p_datos: {
+        usuario: u ? u.id : (norm($("#np-correo").value) === norm((perfilesVistos.find((y) => y.id === x.usuario) || {}).email) ? x.usuario : null),
+        nombre: $("#np-nombre").value.trim(), correo: $("#np-correo").value.trim(), telefono: $("#np-tel").value.trim(),
+        pago: $("#np-pago").value, comuna: $("#np-entrega").value.trim(), nota: $("#np-nota").value.trim(), estado,
+        items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } } });
+    } catch (err) {
+      $("#np-msg").textContent = err.status === 404 ? "Falta activar la edición: corre supabase/14-editar-pedidos.sql en Supabase." : `No se pudo guardar (${err.message}).`;
+      btn.disabled = false; return;
+    }
+    const devolver = (r && r.devolver) || [];
+    let aviso = "";
+    if ($("#np-avisar").checked) aviso = await avisarCambio(x.id);
+    $("#pedido-dlg").close(); btn.disabled = false;
+    $("#save-msg").textContent = [`Pedido #${x.id} guardado.`, aviso,
+      devolver.length && `Ya las habías bajado en Scry: súbelas de nuevo (${devolver.map((d) => `${d.cantidad} × ${d.nombre}`).join(", ")}).`].filter(Boolean).join(" ");
+    await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
+  }
+  // El correo lo arma la función aviso-pedido con los datos guardados (no con los del navegador).
+  async function avisarCambio(id) {
+    const sb = CFG.supabase || {};
+    try {
+      const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: sb.anonKey, Authorization: "Bearer " + await C.token() }, body: JSON.stringify({ cambio: id }) });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) return "No se pudo mandar el correo al cliente.";
+      return res.enviado ? `Avisamos a ${res.para}.` : "El pedido no tiene correo: avísale por WhatsApp.";
+    } catch { return "No se pudo mandar el correo al cliente."; }
+  }
+  // Historial de ediciones de un pedido: fecha, motivo y qué cartas cambiaron.
+  async function verCambios(x, caja, btn) {
+    if (!caja.hidden) { caja.hidden = true; return; }
+    btn.disabled = true;
+    let cs = [];
+    try { cs = await C.rest(`pedido_cambios?pedido=eq.${x.id}&select=creado,motivo,antes,despues&order=creado.desc&limit=50`); } catch { /* sin SQL 14 */ }
+    btn.disabled = false; caja.hidden = false;
+    const cuenta = (l) => { const m = new Map(); for (const i of l || []) { const a = m.get(i.sku) || { nombre: i.nombre, n: 0 }; a.n += i.cantidad; m.set(i.sku, a); } return m; };
+    caja.replaceChildren(...(cs.length ? cs.map((c) => {
+      const a = cuenta(c.antes.items), d = cuenta(c.despues.items), dif = [];
+      for (const [k, v] of d) if (v.n > (a.get(k) || { n: 0 }).n) dif.push(`+${v.n - (a.get(k) || { n: 0 }).n} ${v.nombre}`);
+      for (const [k, v] of a) if (v.n > (d.get(k) || { n: 0 }).n) dif.push(`−${v.n - (d.get(k) || { n: 0 }).n} ${v.nombre}`);
+      if (c.antes.total !== c.despues.total) dif.push(`total ${CLP.format(c.antes.total)} → ${CLP.format(c.despues.total)}`);
+      if (c.antes.estado !== c.despues.estado) dif.push(`${NOMBRE(c.antes.estado)} → ${NOMBRE(c.despues.estado)}`);
+      return el("li", {}, el("small", {}, new Date(c.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })), " ",
+        c.motivo ? el("b", {}, c.motivo) : el("span", { class: "adm-note" }, "sin motivo (datos del cliente o entrega)"), dif.length ? " · " + dif.join(", ") : "");
+    }) : [el("li", { class: "adm-note" }, "Sin cambios registrados.")]));
   }
 
   // ---------- Reservas (solo con Supabase): unidades vendidas que la tienda descuenta mientras llegan a Scry
@@ -1071,7 +1148,7 @@
     new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
       .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
     $("#p-exportar").addEventListener("click", exportarPedidos);
-    $("#p-nuevo").addEventListener("click", abrirNuevoPedido);
+    $("#p-nuevo").addEventListener("click", () => abrirNuevoPedido());
     $("#np-buscar").addEventListener("input", buscarNuevo);
     // Enter en la búsqueda agrega la primera carta en vez de crear el pedido.
     $("#np-buscar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); const b = $("#np-resultados button"); if (b) b.click(); } });
@@ -1079,6 +1156,7 @@
     $("#np-correo").addEventListener("change", () => { const u = npCuenta(); if (!u) return;
       if (!$("#np-nombre").value) $("#np-nombre").value = u.nombre || ""; if (!$("#np-tel").value) $("#np-tel").value = u.telefono || ""; });
     $("#np-cerrar").addEventListener("click", () => $("#pedido-dlg").close());
+    $("#np-motivo").addEventListener("input", () => { $("#np-msg").textContent = ""; });
     $("#form-pedido").addEventListener("submit", crearPedidoAMano);
     $("#d-exportar").addEventListener("click", exportarDeseadas);
     $("#d-filtro").addEventListener("change", pintarDeseadas);

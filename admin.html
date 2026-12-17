@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=30">
-  <link rel="stylesheet" href="admin.css?v=12">
+  <link rel="stylesheet" href="admin.css?v=13">
 </head>
 <body>
   <header class="top">
@@ -278,8 +278,8 @@
 
   <dialog id="pedido-dlg" class="adm-dialog">
     <form id="form-pedido">
-      <h2>Nuevo pedido</h2>
-      <p class="adm-note">Para ventas por WhatsApp o en persona. No se manda correo. Aparta las cartas igual que un pedido de la tienda.</p>
+      <h2 id="np-titulo">Nuevo pedido</h2>
+      <p class="adm-note" data-np-nuevo>Para ventas por WhatsApp o en persona. No se manda correo. Aparta las cartas igual que un pedido de la tienda.</p>
       <div class="adm-grid">
         <label>Correo (si tiene cuenta, el pedido aparece en su Mi cuenta) <input id="np-correo" type="email" maxlength="120" list="np-cuentas" autocomplete="off" placeholder="opcional"></label>
         <datalist id="np-cuentas"></datalist>
@@ -294,9 +294,13 @@
         <label>Forma de pago
           <select id="np-pago"><option value="">Sin definir</option><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta (+ IVA)</option></select></label>
         <label>Estado
-          <select id="np-estado"><option value="pendiente" selected>Pendiente</option><option value="confirmado">Confirmado</option><option value="pagado">Pagado</option><option value="enviado">Enviado</option><option value="entregado">Entregado</option></select></label>
+          <select id="np-estado"><option value="pendiente" selected>Pendiente</option><option value="confirmado">Confirmado</option><option value="pagado">Pagado</option><option value="enviado">Enviado</option><option value="entregado">Entregado</option><option value="cancelado" data-np-editar>Cancelado</option></select></label>
         <label>Entrega <input id="np-entrega" maxlength="250" placeholder="ej: retiro en tienda, envío a Ñuñoa"></label>
         <label>Nota <input id="np-nota" maxlength="300" placeholder="opcional"></label>
+      </div>
+      <div data-np-editar hidden>
+        <label>Motivo del cambio (obligatorio si cambias cartas; lo ve el cliente en el correo) <input id="np-motivo" maxlength="300" placeholder="ej: no quedaba stock de una carta"></label>
+        <label class="adm-check"><input id="np-avisar" type="checkbox" checked> Avisar al cliente por correo</label>
       </div>
       <div class="adm-dialog-actions">
         <button type="submit" id="np-crear" class="adm-primary">Crear pedido</button>
@@ -331,6 +335,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=19"></script>
+  <script src="admin.js?v=20"></script>
 </body>
 </html>

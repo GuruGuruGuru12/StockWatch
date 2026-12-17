@@ -178,3 +178,7 @@ button.dash-kpi:hover, button.dash-kpi:focus-visible { border-color: var(--accen
 .adm-dialog .np-fila input[step] { width: 96px; }
 .np-total { font-size: 1.05rem; margin: 10px 0; }
 #pedido-dlg { max-height: 92vh; }
+.np-cambios { margin-top: 8px; }
+.np-cambios li { display: block !important; }
+.adm-dialog .adm-check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.adm-dialog .adm-check input { width: auto; }
