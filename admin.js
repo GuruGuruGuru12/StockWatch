@@ -315,6 +315,7 @@
     try { rs = await C.rest("reservas?select=id,sku,cantidad,creado,pedido,pedidos(estado)&bajada=is.null&order=creado.asc&limit=500"); }
     catch { $("#sp").hidden = true; return; }  // falta correr el SQL 11
     rs = rs.filter((r) => !r.pedidos || !ABIERTOS.includes(r.pedidos.estado));
+    pendientesScry = rs;
     $("#sp").hidden = !rs.length;
     $("#sp-lista").replaceChildren(...rs.map((r) => {
       const c = stock.find((y) => y.sku === r.sku) || AJ.extra.find((y) => y.sku === r.sku) || {};
@@ -330,6 +331,35 @@
           } catch { e.target.disabled = false; $("#p-status").textContent = "No se pudo marcar. Intenta de nuevo."; }
         } }, "Listo, bajada en Scry"));
     }));
+  }
+  // CSV ManaBox (mismas columnas que exporta la app) con el stock que debe quedar en Scry: stock leído de Scry menos lo vendido.
+  // Sin precio de compra: Scry reemplaza la cantidad y no debe tocar el precio publicado.
+  let pendientesScry = [];
+  const MB_CONDICION = { NM: "near_mint", LP: "excellent", MP: "light_played", HP: "good", DMG: "poor" };  // inverso de CONDICION en sync_scry.py
+  function exportarScry() {
+    const vendido = new Map();
+    for (const r of pendientesScry) vendido.set(r.sku, (vendido.get(r.sku) || 0) + r.cantidad);
+    const q = (v) => (/[",\r\n]/.test(v = String(v == null ? "" : v)) ? `"${v.replace(/"/g, '""')}"` : v);
+    const ahora = new Date().toISOString(), filas = [], fuera = [];
+    for (const [sku, n] of vendido) {
+      const c = stock.find((y) => y.sku === sku);
+      if (!c) { fuera.push(sku); continue; }  // agregada a mano o ya no está en Scry: nada que actualizar allá
+      const id = ((c.img || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) || [""])[0];
+      filas.push([c.nombre_en || c.nombre, (c.edicion || "").toUpperCase(), c.edicion_nombre, c.numero,
+        /etched/i.test(c.acabado) ? "etched" : c.acabado !== "Normal" ? "foil" : "normal", c.rareza,
+        Math.max(0, (parseInt(c.cantidad, 10) || 0) - n), "", id, "", "false", "false", "false",
+        MB_CONDICION[c.condicion] || "near_mint", (c.idioma || "en").toLowerCase(), "false", "USD", ahora]);
+    }
+    if (!filas.length) { $("#sp-msg").textContent = "Ninguna de estas cartas está en el stock de Scry."; return; }
+    const csv = [["Name", "Set code", "Set name", "Collector number", "Foil", "Rarity", "Quantity", "ManaBox ID", "Scryfall ID",
+      "Purchase price", "Misprint", "Altered", "Signed", "Condition", "Language", "Proxy", "Purchase price currency", "Added"]]
+      .concat(filas).map((f) => f.map(q).join(",")).join("\n");
+    const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })),
+      download: `bajar-en-scry-${ahora.slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $("#sp-msg").textContent = `CSV con ${filas.length} carta${filas.length === 1 ? "" : "s"}: impórtalo en Scry y luego marca "Listo".` +
+      (fuera.length ? ` ${fuera.length} no está${fuera.length === 1 ? "" : "n"} en Scry y quedó fuera.` : "");
   }
   const PAGOS = { transferencia: "transferencia", efectivo: "efectivo al retirar", tarjeta: "tarjeta al retirar" };
   let pedidosVistos = [], perfilesVistos = [];
@@ -1148,6 +1178,7 @@
     new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
       .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
     $("#p-exportar").addEventListener("click", exportarPedidos);
+    $("#sp-exportar").addEventListener("click", exportarScry);
     $("#p-nuevo").addEventListener("click", () => abrirNuevoPedido());
     $("#np-buscar").addEventListener("input", buscarNuevo);
     // Enter en la búsqueda agrega la primera carta en vez de crear el pedido.
