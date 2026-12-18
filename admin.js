@@ -1077,8 +1077,85 @@
     $("#save-msg").textContent = "Carta agregada a la lista. Presiona \"Guardar cambios\" para publicarla.";
   }
 
+  // ------------------------------------------------------------ Buscar en Scryfall (pestaña Agregar)
+  const SF = "https://api.scryfall.com";
+  let sfDeb, sfUlt = "";
+  async function sfJSON(ruta) {
+    const r = await fetch(SF + ruta);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Scryfall respondió " + r.status);
+    return r.json();
+  }
+  function sfEscribe() {
+    const q = $("#sf-q").value.trim();
+    clearTimeout(sfDeb);
+    if ([...$("#sf-nombres").options].some((o) => o.value === q)) return sfEdiciones(q);
+    if (q.length < 2) return;
+    sfDeb = setTimeout(async () => {
+      try {
+        const j = await sfJSON("/cards/autocomplete?q=" + encodeURIComponent(q));
+        $("#sf-nombres").replaceChildren(...((j && j.data) || []).map((n) => el("option", { value: n })));
+      } catch { /* sin sugerencias: se puede buscar igual con Enter */ }
+    }, 250);
+  }
+  async function sfEdiciones(nombre) {
+    if (!nombre || nombre === sfUlt) return;
+    sfUlt = nombre;
+    const caja = $("#sf-ediciones");
+    $("#sf-msg").textContent = "Buscando ediciones…";
+    try {
+      // !"nombre" = nombre exacto; si no hay, búsqueda difusa para corregir errores de tipeo
+      const prints = (n) => sfJSON("/cards/search?unique=prints&order=released&q=" + encodeURIComponent(`!"${n.replace(/"/g, "")}"`));
+      let j = await prints(nombre);
+      if (!j) { const c = await sfJSON("/cards/named?fuzzy=" + encodeURIComponent(nombre)); if (c) j = await prints(c.name); }
+      if (sfUlt !== nombre) return;
+      if (!j) { caja.hidden = true; $("#sf-msg").textContent = "Scryfall no encontró esa carta. Revisa el nombre (en inglés)."; return; }
+      const cartas = j.data;
+      $("#sf-msg").textContent = `${cartas.length}${j.has_more ? "+" : ""} ediciones de ${cartas[0].name}. Toca la tuya:`;
+      caja.replaceChildren(...cartas.map((c) => {
+        const img = (c.image_uris || (c.card_faces && c.card_faces[0].image_uris) || {}).small;
+        const usd = (c.prices && (c.prices.usd || c.prices.usd_foil || c.prices.usd_etched)) || "";
+        return el("button", { type: "button", title: c.set_name, onclick: () => sfElegir(c) },
+          img ? el("img", { src: img, alt: "", loading: "lazy" }) : null,
+          `${c.set.toUpperCase()} #${c.collector_number}`, el("br"), el("span", { class: "adm-note" }, c.set_name + (usd ? ` · US$${usd}` : "")));
+      }));
+      caja.hidden = false;
+    } catch (e) {
+      sfUlt = ""; caja.hidden = true;
+      $("#sf-msg").textContent = "No se pudo consultar Scryfall: " + e.message;
+    }
+  }
+  function sfElegir(c) {
+    const f = $("#form-extra");
+    f.juego.value = "MTG"; f.nombre.value = c.name; f.edicion.value = c.set; f.numero.value = c.collector_number;
+    const fin = c.finishes || [];
+    if (!fin.includes("nonfoil")) f.acabado.value = fin.includes("foil") ? "Foil" : fin.includes("etched") ? "Etched Foil" : f.acabado.value;
+    $("#sf-ediciones").hidden = true; sfUlt = "";
+    $("#sf-msg").textContent = `Listo: ${c.name} (${c.set.toUpperCase()} #${c.collector_number}). Revisa idioma, condición, acabado, precio y cantidad.`;
+    f.precio.focus();
+  }
+
   // ------------------------------------------------------------ Importar
   let impFilas = [];
+  // Moxfield no deja leer sus mazos desde el navegador: la función "moxfield" de Supabase lo trae como texto.
+  async function impMoxfield() {
+    const link = $("#imp-mox").value.trim(), sb = CFG.supabase || {}, btn = $("#imp-mox-traer");
+    let nombre = "";
+    if (!/moxfield\.com\/decks\/[A-Za-z0-9_-]{5,}/.test(link)) { $("#imp-msg").textContent = "Pega un link como https://moxfield.com/decks/…"; return; }
+    if (!sb.url) { $("#imp-msg").textContent = "Falta configurar Supabase para leer links de Moxfield."; return; }
+    btn.disabled = true; $("#imp-msg").textContent = "Trayendo el mazo de Moxfield…";
+    try {
+      const headers = { apikey: sb.anonKey };
+      if (C && C.sesion) headers.Authorization = "Bearer " + await C.token();
+      const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/moxfield?link=" + encodeURIComponent(link), { headers });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.lineas) { $("#imp-msg").textContent = res.error || "No se pudo leer el mazo de Moxfield."; return; }
+      $("#imp-archivo").value = ""; $("#imp-texto").value = res.lineas; nombre = res.nombre || "";
+    } catch { $("#imp-msg").textContent = "No se pudo conectar para leer el mazo. Intenta de nuevo."; return; }
+    finally { btn.disabled = false; }
+    await impLeer();
+    if (nombre) $("#imp-msg").textContent = `Mazo "${nombre}". ` + $("#imp-msg").textContent;
+  }
   const foilDe = (a) => (a && a !== "Normal" ? "F" : "N");
   const claveImp = (r) => (r.edicion && r.numero
     ? [r.edicion.toLowerCase(), norm(r.numero), r.idioma, r.condicion, foilDe(r.acabado)]
@@ -1256,6 +1333,10 @@
     $("#form-tienda").addEventListener("input", marcarCambios);
     $("#form-edit").addEventListener("submit", aplicarEditor);
     $("#imp-leer").addEventListener("click", impLeer);
+    $("#imp-mox-traer").addEventListener("click", impMoxfield);
+    $("#imp-mox").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); impMoxfield(); } });
+    $("#sf-q").addEventListener("input", sfEscribe);
+    $("#sf-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sfUlt = ""; sfEdiciones($("#sf-q").value.trim()); } });
     $("#imp-aplicar").addEventListener("click", impAplicar);
     $("#imp-scry").addEventListener("change", () => impFilas.length && impResumen());
     $("#imp-extra").addEventListener("change", () => impFilas.length && impResumen());
