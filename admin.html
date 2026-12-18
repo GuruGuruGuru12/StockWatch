@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="img/favicon.png">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=30">
-  <link rel="stylesheet" href="admin.css?v=13">
+  <link rel="stylesheet" href="admin.css?v=14">
 </head>
 <body>
   <header class="top">
@@ -138,6 +138,11 @@
       <div data-panel="agregar" hidden>
         <form id="form-extra" class="adm-card adm-grid">
           <h2 class="adm-wide">Agregar carta que no está en Scry</h2>
+          <label class="adm-wide">Buscar en Scryfall (llena los datos solo)
+            <input id="sf-q" type="search" list="sf-nombres" autocomplete="off" placeholder="Escribe el nombre en inglés y elige la edición…"></label>
+          <datalist id="sf-nombres"></datalist>
+          <p id="sf-msg" class="adm-note adm-wide" aria-live="polite"></p>
+          <div id="sf-ediciones" class="adm-wide adm-sf" hidden></div>
           <label>Juego <input name="juego" value="MTG" required></label>
           <label>Nombre (en inglés, como en Scryfall) <input name="nombre" required></label>
           <label>Edición (código, ej: neo) <input name="edicion"></label>
@@ -207,10 +212,13 @@
       <div data-panel="importar" hidden>
         <div class="adm-card adm-imp">
           <h2>Importar cartas</h2>
-          <p class="adm-note">Sube un archivo o pega el texto. Formatos: CSV de ManaBox, Moxfield, Archidekt o de esta tienda
+          <p class="adm-note">Pega el link de un mazo público de Moxfield, sube un archivo o pega el texto. Formatos: CSV de ManaBox, Moxfield, Archidekt o de esta tienda
             (y cualquier CSV con columnas de nombre y cantidad), XML de Cockatrice o MTGO, y listas de texto como
             <code>4 Lightning Bolt (2XM) 117 *F*</code>. Las cartas entran como "agregadas a mano".</p>
-          <label>Archivo <input id="imp-archivo" type="file" accept=".csv,.tsv,.txt,.xml,.cod,.dek,text/csv,text/plain,application/xml,text/xml"></label>
+          <label for="imp-mox">Link de un mazo de Moxfield</label>
+          <div class="adm-inline"><input id="imp-mox" type="url" inputmode="url" placeholder="https://moxfield.com/decks/…">
+            <button id="imp-mox-traer" class="adm-secondary" type="button">Traer mazo</button></div>
+          <label>o un archivo <input id="imp-archivo" type="file" accept=".csv,.tsv,.txt,.xml,.cod,.dek,text/csv,text/plain,application/xml,text/xml"></label>
           <label>o pega aquí <textarea id="imp-texto" rows="7" placeholder="4 Lightning Bolt (2XM) 117 *F*&#10;1 Sol Ring (CMM) 410"></textarea></label>
           <div class="adm-grid adm-imp-ops">
             <label>Precio para las que no traen precio (CLP)
