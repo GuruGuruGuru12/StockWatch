@@ -164,7 +164,7 @@
           <ul id="sp-lista" class="adm-list"></ul>
         </section>
         <p id="p-vencen" class="adm-alerta" hidden></p>
-        <p><button id="p-nuevo" class="adm-primary" type="button">+ Nuevo pedido</button></p>
+        <p><button id="p-venta" class="adm-primary" type="button">+ Venta presencial</button> <button id="p-nuevo" class="adm-secondary" type="button">+ Nuevo pedido</button></p>
         <div class="filters">
           <input id="p-q" type="search" placeholder="Buscar por n.º de pedido, nombre o correo…" autocomplete="off">
           <select id="p-estado" aria-label="Estado">
@@ -290,6 +290,16 @@
       <label>Agregar carta <input id="np-buscar" type="search" autocomplete="off" placeholder="Busca por nombre, edición o SKU…"></label>
       <ul id="np-resultados" class="np-resultados"></ul>
       <ul id="np-items" class="adm-items np-items"></ul>
+      <div data-np-venta hidden>
+        <div class="adm-grid">
+          <label>Cupón (nombre) <input id="np-cupon" maxlength="60" placeholder="opcional, ej: NAVIDAD"></label>
+          <label>Descuento del cupón <span class="np-fila"><input id="np-desc" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+            <select id="np-desc-tipo" aria-label="Tipo de descuento"><option value="%">%</option><option value="$">$</option></select></span></label>
+          <label>Puntos a usar (1 punto = $1) <span class="np-fila"><input id="np-pts" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+            <button type="button" id="np-pts-todos" class="link-btn">Usar todos</button></span> <small id="np-pts-saldo" class="adm-note"></small></label>
+        </div>
+        <p id="np-desglose" class="adm-note"></p>
+      </div>
       <p class="np-total">Total: <b id="np-total" class="adm-total">$0</b> <span id="np-iva" class="adm-note"></span></p>
       <div class="adm-grid">
         <label>Forma de pago
@@ -336,6 +346,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=22"></script>
+  <script src="admin.js?v=23"></script>
 </body>
 </html>
