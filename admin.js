@@ -759,7 +759,7 @@
     $("#np-crear").textContent = npEditando ? "Guardar cambios" : npVenta ? "Registrar venta" : "Crear pedido";
     for (const n of document.querySelectorAll("[data-np-editar]")) n.hidden = !npEditando;
     for (const n of document.querySelectorAll("[data-np-nuevo]")) n.hidden = !!npEditando || npVenta;
-    for (const n of document.querySelectorAll("[data-np-venta]")) n.hidden = !npVenta;
+    for (const n of document.querySelectorAll("[data-np-venta]")) n.hidden = !!npEditando;
     if (npVenta) { $("#np-estado").value = "entregado"; $("#np-entrega").value = "Venta presencial"; }
     npItems = !npEditando ? [] : (x.items || []).map((i) => {
       const r = todas().find((y) => y.sku === i.sku);
@@ -812,7 +812,7 @@
         el("button", { type: "button", class: "link-btn", "aria-label": `Quitar ${i.nombre}`, onclick: () => { npItems = npItems.filter((x) => x !== i); pintarNuevo(); } }, "Quitar")))));
     let t = npTotal();
     if (npEditando) t = Math.max(0, t - (npEditando.descuento || 0) - (npEditando.puntos || 0));
-    if (npVenta) {
+    if (!npEditando) {
       const d = npDescuentos(); t = d.sub - d.desc - d.pts;
       $("#np-pts-saldo").textContent = npCuenta() ? `Saldo: ${NUM.format(d.saldo)} puntos` : "Solo clientes con cuenta (escribe su correo arriba).";
       $("#np-desglose").textContent = d.desc || d.pts ? [`Cartas ${CLP.format(d.sub)}`, d.desc && `cupón −${CLP.format(d.desc)}`, d.pts && `puntos −${CLP.format(d.pts)}`].filter(Boolean).join(" · ") : "";
@@ -824,29 +824,14 @@
     e.preventDefault();
     if (!npItems.length) { $("#np-msg").textContent = "Agrega al menos una carta."; return; }
     if (npEditando) return guardarEdicion();
-    if (npVenta) return registrarVenta();
-    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Creando…";
-    const u = npCuenta(), estado = $("#np-estado").value;
-    try {
-      const r = await C.rest("pedidos?select=id", { method: "POST", headers: { Prefer: "return=representation" }, body: {
-        usuario: u ? u.id : null, nombre: $("#np-nombre").value.trim(), correo: $("#np-correo").value.trim(), telefono: $("#np-tel").value.trim(),
-        pago: $("#np-pago").value, comuna: $("#np-entrega").value.trim(), nota: $("#np-nota").value.trim(), estado, total: npTotal(),
-        items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } });
-      $("#pedido-dlg").close();
-      $("#save-msg").textContent = `Pedido #${r[0].id} creado (${NOMBRE(estado)}).` + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
-      $("#p-estado").value = ""; $("#p-q").value = "";
-      await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
-    } catch (err) {
-      $("#np-msg").textContent = err.status === 403 || err.status === 401 ? "Falta permiso: corre supabase/13-pedidos-a-mano.sql en Supabase." : `No se pudo crear el pedido (${err.message}).`;
-    }
-    btn.disabled = false;
+    return registrarVenta();
   }
   async function registrarVenta() {
     const d = npDescuentos(), pago = $("#np-pago").value, estado = $("#np-estado").value;
-    if (!pago) { $("#np-msg").textContent = "Elige la forma de pago."; $("#np-pago").focus(); return; }
+    if (!pago && npVenta) { $("#np-msg").textContent = "Elige la forma de pago."; $("#np-pago").focus(); return; }
     if (d.escritos > d.maxPts) { $("#np-msg").textContent = `Puede usar hasta ${NUM.format(d.maxPts)} puntos.`; $("#np-pts").focus(); return; }
-    if (estado === "cancelado") { $("#np-msg").textContent = "Una venta nueva no puede nacer cancelada."; return; }
-    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Registrando…";
+    if (estado === "cancelado") { $("#np-msg").textContent = "No puede nacer cancelado."; return; }
+    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = npVenta ? "Registrando…" : "Creando…";
     const u = npCuenta(), total = d.sub - d.desc - d.pts;
     try {
       const id = await C.rest("rpc/venta_presencial", { method: "POST", body: { p_datos: {
@@ -855,7 +840,7 @@
         cupon: d.desc ? $("#np-cupon").value.trim() : "", descuento: d.desc, puntos: d.pts,
         items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } } });
       $("#pedido-dlg").close();
-      $("#save-msg").textContent = `Venta #${id} registrada: cobra ${CLP.format(pago === "tarjeta" ? Math.round(total * 1.19) : total)}${pago === "tarjeta" ? " con IVA" : ""}.`
+      $("#save-msg").textContent = `${npVenta ? "Venta" : "Pedido"} #${id} ${npVenta ? "registrada" : "creado"}: cobra ${CLP.format(pago === "tarjeta" ? Math.round(total * 1.19) : total)}${pago === "tarjeta" ? " con IVA" : ""}.`
         + (d.pts ? ` Se descontaron ${NUM.format(d.pts)} puntos.` : "") + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
       $("#p-estado").value = ""; $("#p-q").value = "";
       await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
