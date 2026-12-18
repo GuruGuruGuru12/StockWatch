@@ -39,7 +39,7 @@ def comandantes():
     out, ruta = [], "commanders/year.json"
     while ruta and len(out) < TOP:
         lista = listas(bajar(ruta))[0]
-        out += [c for c in lista.get("cardviews", []) if c.get("url")]
+        out += [c for c in lista.get("cardviews", []) if c.get("url") and c["url"] not in {o["url"] for o in out}]
         ruta = lista.get("more")
         ruta = ruta and ruta.lstrip("/").removeprefix("pages/")
     return out[:TOP]
