@@ -653,3 +653,9 @@ h1, h2, h3 { text-wrap: balance; }
   .fila-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
   .fila-chips .chip { flex: none; padding: 6px 12px; font-size: .92rem; }
 }
+
+/* Precio con IVA bajo el precio: pago con tarjeta en la máquina presencial */
+.iva { display: block; white-space: nowrap; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.price.big + .iva { margin: -8px 0 12px; font-size: .85rem; }
+.card-buy { flex-wrap: wrap; column-gap: 8px; }
+.card-buy .stock { white-space: nowrap; }

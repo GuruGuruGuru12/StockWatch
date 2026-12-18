@@ -24,6 +24,7 @@
 
   const $ = (sel) => document.querySelector(sel);
   const money = (n) => (n > 0 ? CLP.format(n) : "A consultar");
+  const precioTarjeta = (n) => (n > 0 ? el("small", { class: "iva" }, "Con tarjeta " + CLP.format(conIva(n))) : null);
   const front = (n) => norm(String(n).split(/\s+\/\/?\s+/)[0]);
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
@@ -635,7 +636,7 @@
         otrasVersiones(it).length ? el("button", { type: "button", class: "versiones", onclick: () => openDetail(it) },
           `+${otrasVersiones(it).length} ${otrasVersiones(it).length === 1 ? "versión más" : "versiones más"}`) : null,
         el("div", { class: "card-buy" },
-          el("span", { class: "price" }, money(it.precio)),
+          el("span", {}, el("span", { class: "price" }, money(it.precio)), precioTarjeta(it.precio)),
           el("span", { class: "stock" }, it.cantidad ? `${it.cantidad} disp.` : "Agotada")
         ),
         el("div", { class: "card-acciones" },
@@ -681,6 +682,7 @@
             it.notas ? [el("dt", {}, "Notas"), el("dd", {}, it.notas)] : null
           ),
           el("p", { class: "price big" }, money(it.precio)),
+          precioTarjeta(it.precio),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
             onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al carrito"),
           otrasVersiones(it).length ? el("div", { class: "otras" },

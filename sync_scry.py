@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.request
 from html.parser import HTMLParser
 
@@ -428,6 +429,42 @@ def resumen(anteriores, filas):
     return "\n".join(detalle).strip() + "\n"
 
 
+# Precio mínimo (Guru, dic 2026) para cartas que se juegan: en mazos de formatos de 60 cartas
+# (formatos.json, de MTGTop8) o en los 100 comandantes de EDHREC (edhrec.json). Un precio puesto a mano
+# en el panel sigue mandando: la página y aviso-pedido lo aplican encima de stock.json.
+PRECIO_MINIMO = 590
+FORMATOS_60 = {"standard", "pioneer", "modern", "legacy", "vintage", "pauper", "premodern"}
+
+
+def clave_nombre(n):
+    """Igual que claveNombre en app.js: cara frontal, sin tildes ni mayúsculas."""
+    s = unicodedata.normalize("NFD", str(n or "").split(" // ")[0])
+    return "".join(c for c in s if not unicodedata.combining(c)).lower().strip()
+
+
+def cartas_jugadas(carpeta):
+    nombres = []
+    try:
+        with open(os.path.join(carpeta, "formatos.json"), encoding="utf-8") as f:
+            nombres += [c for fm in json.load(f)["formatos"] if fm["id"] in FORMATOS_60 for m in fm["mazos"] for c in m["cartas"]]
+    except FileNotFoundError:
+        pass
+    try:
+        with open(os.path.join(carpeta, "edhrec.json"), encoding="utf-8") as f:
+            nombres += json.load(f)["cartas"]
+    except FileNotFoundError:
+        pass
+    return {clave_nombre(n) for n in nombres}
+
+
+def precio_minimo(filas, jugadas):
+    """Sube a PRECIO_MINIMO las cartas jugadas que valen menos. Sin precio (0, a consultar) no se toca."""
+    for f in filas:
+        p = int(f.get("precio") or 0)
+        if 0 < p < PRECIO_MINIMO and clave_nombre(f.get("nombre_en") or f.get("nombre")) in jugadas:
+            f["precio"] = str(PRECIO_MINIMO)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("tienda", nargs="?", default=os.environ.get("SCRY_TIENDA"))
@@ -469,6 +506,7 @@ def main():
 
     if not args.html:
         completar_scryfall(filas, cache_scryfall(anteriores), completo=args.scryfall_completo)
+    precio_minimo(filas, cartas_jugadas(os.path.dirname(os.path.abspath(__file__))))
     if args.resumen:
         with open(args.resumen, "w", encoding="utf-8") as f:
             f.write(resumen(anteriores, filas))

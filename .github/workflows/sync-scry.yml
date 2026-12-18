@@ -6,7 +6,7 @@ name: Sincronizar stock desde Scry
 on:
   push:                       # también corre al cambiar el script o este archivo
     branches: [main]
-    paths: [sync_scry.py, stock_json.py, avisar_deseadas.py, .github/workflows/sync-scry.yml]
+    paths: [sync_scry.py, stock_json.py, avisar_deseadas.py, formatos.json, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
   # Cada 3 horas, a los :17 (Scry está al tanto mientras prepara su API). GitHub atrasa o se salta
   # muchas ejecuciones programadas: con 4 al día llegaban a pasar 22 horas entre una y otra.
