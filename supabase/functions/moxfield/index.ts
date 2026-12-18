@@ -23,6 +23,7 @@ Deno.serve(async (req) => {
   try {
     r = await fetch(`https://api2.moxfield.com/v3/decks/all/${id}`, {
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", Accept: "application/json" },
+      signal: AbortSignal.timeout(15000),
     });
   } catch {
     return responder(502, { error: "No se pudo conectar con Moxfield. Intenta de nuevo." });
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
     for (const e of Object.values(boards[z]?.cards || {}) as any[]) {
       const c = e?.card || {};
       const nombre = String(c.name || "").replace(/[\r\n]+/g, " ").trim();
-      if (!nombre) continue;
+      if (!nombre) continue;  // también salta entradas nulas, así e.finish más abajo es seguro
       const set = String(c.set || "").toUpperCase();
       const marca = e.finish === "foil" ? " *F*" : e.finish === "etched" ? " *E*" : "";
       lineas.push(`${Math.max(1, Number(e.quantity) || 1)} ${nombre}${set ? ` (${set})${c.cn ? " " + c.cn : ""}` : ""}${marca}`);

@@ -1121,6 +1121,7 @@
       }));
       caja.hidden = false;
     } catch (e) {
+      if (sfUlt !== nombre) return;  // ya se busca otra carta
       sfUlt = ""; caja.hidden = true;
       $("#sf-msg").textContent = "No se pudo consultar Scryfall: " + e.message;
     }
@@ -1140,6 +1141,7 @@
   // Moxfield no deja leer sus mazos desde el navegador: la función "moxfield" de Supabase lo trae como texto.
   async function impMoxfield() {
     const link = $("#imp-mox").value.trim(), sb = CFG.supabase || {}, btn = $("#imp-mox-traer");
+    if (btn.disabled) return;  // ya hay una lectura en curso (Enter repetido)
     let nombre = "";
     if (!/moxfield\.com\/decks\/[A-Za-z0-9_-]{5,}/.test(link)) { $("#imp-msg").textContent = "Pega un link como https://moxfield.com/decks/…"; return; }
     if (!sb.url) { $("#imp-msg").textContent = "Falta configurar Supabase para leer links de Moxfield."; return; }
