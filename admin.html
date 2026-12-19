@@ -257,7 +257,7 @@
           <label>WhatsApp para pedidos (ej: 56912345678) <input name="whatsapp" inputmode="numeric" pattern="\d{8,15}"></label>
           <label>Tasa USD → CLP (precio automático; 0 = apagado) <input name="tasaUSD" type="number" min="0"></label>
           <label class="adm-wide">Al sincronizar con Scry
-            <select name="scryModo"><option value="">Reemplazar el stock (lo que ya no está en Scry sale de la tienda)</option><option value="mantener">Dejar lo que no coincide (lo que ya no está en Scry sigue en la tienda)</option></select></label>
+            <select name="scryModo"><option value="">Reemplazar el stock (lo que ya no está en Scry sale de la tienda)</option><option value="mantener">Dejar lo que no coincide (lo que ya no está en Scry queda en la tienda con stock 0)</option></select></label>
         </form>
       </div>
     </section>

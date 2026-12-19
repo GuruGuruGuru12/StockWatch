@@ -43,6 +43,6 @@ secretos `SMTP_USUARIO` y `SMTP_CLAVE`; `AVISO_CORREO` opcional). Si el cambio e
 ## Reemplazar o dejar lo que no coincide
 En el panel, pestaña **Tienda** > "Al sincronizar con Scry":
 - **Reemplazar el stock** (por defecto): la tienda queda igual a Scry; lo que ya no está en Scry sale de la tienda.
-- **Dejar lo que no coincide**: las publicaciones que desaparecen de Scry siguen en la tienda con sus datos
-  anteriores. Ojo: si se vendieron en Scry, se siguen mostrando hasta que vuelvas a "Reemplazar".
-  En este modo no se frena la publicación cuando el total cae más de 20%, porque nada se borra.
+- **Dejar lo que no coincide**: las publicaciones que desaparecen de Scry no se borran: quedan en la tienda
+  con stock 0 (no se muestran ni se pueden comprar, salvo que actives `mostrarAgotadas`). Si vuelven a Scry,
+  recuperan su stock en la siguiente lectura.

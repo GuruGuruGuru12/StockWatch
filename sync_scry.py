@@ -467,9 +467,9 @@ def main():
         raise SystemExit("0 cartas leídas: no se cambia stock.csv.")
 
     anteriores = filas_anteriores(args.salida)
-    anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-"))
-    # En modo "mantener" una lectura incompleta no borra nada, y las que se mantienen inflarían "anterior".
-    if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar and modo_scry(args.salida) != "mantener":
+    # Solo las que tenían stock: en modo "mantener" las que se fueron de Scry quedan guardadas con 0.
+    anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-") and str(r.get("cantidad", "")) not in ("", "0"))
+    if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
                          "Parece una lectura incompleta: no se cambia el stock (usa --forzar si es real).")
     problemas = revisar(filas, tarjetas)
@@ -483,9 +483,9 @@ def main():
     if modo_scry(args.salida) == "mantener":
         # Panel > Tienda: dejar lo que no coincide. Las publicaciones que ya no están en Scry siguen en la tienda.
         leidas = {f["sku"] for f in filas}
-        quedan = [r for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
+        quedan = [dict(r, cantidad="0") for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
         filas += quedan
-        nota = f"Modo \"dejar lo que no coincide\": se mantienen {len(quedan)} publicaciones que ya no están en Scry.\n"
+        nota = f"Modo \"dejar lo que no coincide\": {len(quedan)} publicaciones que ya no están en Scry quedan con stock 0.\n"
     if args.resumen:
         with open(args.resumen, "w", encoding="utf-8") as f:
             f.write(resumen(anteriores, filas) + nota)
