@@ -176,6 +176,9 @@
     $("#login").hidden = true;
     $("#panel").hidden = false;
     $("#logout").hidden = false;
+    $("#avisos").hidden = !(SUPA && "serviceWorker" in navigator && "PushManager" in window);
+    if (!$("#avisos").hidden) navigator.serviceWorker.getRegistration("./admin").then((r) => r && r.pushManager.getSubscription())
+      .then((s) => { if (s && Notification.permission === "granted") $("#avisos").textContent = "🔔 Avisos activos"; }).catch(() => {});
     $("#login-msg").textContent = "";
     for (const b of document.querySelectorAll("[data-solo-supa]")) b.hidden = !SUPA;
     await Promise.all([cargarStock(), cargarReservas()]);
@@ -874,6 +877,34 @@
       devolver.length && `Ya las habías bajado en Scry: súbelas de nuevo (${devolver.map((d) => `${d.cantidad} × ${d.nombre}`).join(", ")}).`].filter(Boolean).join(" ");
     await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
   }
+  // Avisos de pedido nuevo en este celular: el service worker los muestra y aviso-pedido los manda.
+  async function activarAvisos() {
+    const btn = $("#avisos"), sb = CFG.supabase || {};
+    const pedir = async (cuerpo) => {
+      const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/aviso-pedido", { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: sb.anonKey, Authorization: "Bearer " + await C.token() }, body: JSON.stringify(cuerpo) });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(res.error || "error " + r.status);
+      return res;
+    };
+    btn.disabled = true; btn.textContent = "Activando…";
+    try {
+      if (await Notification.requestPermission() !== "granted") throw new Error("Permite las notificaciones del sitio en Chrome");
+      const reg = await navigator.serviceWorker.register("sw-admin.js", { scope: "./admin" });
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        const { clave } = await pedir({ push: "clave" });
+        const b = atob(clave.replace(/-/g, "+").replace(/_/g, "/"));
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(b, (c) => c.charCodeAt(0)) });
+      }
+      await pedir({ push: "suscribir", sub: sub.toJSON() });
+      btn.textContent = "🔔 Avisos activos";
+    } catch (e) {
+      btn.textContent = "🔔 Activar avisos";
+      $("#save-msg").textContent = "No se pudieron activar los avisos: " + e.message;
+    }
+    btn.disabled = false;
+  }
   // El correo lo arma la función aviso-pedido con los datos guardados (no con los del navegador).
   async function avisarCambio(id) {
     const sb = CFG.supabase || {};
@@ -1312,6 +1343,7 @@
     $("#entrar").addEventListener("click", () => entrar($("#token").value, $("#recordar").checked));
     $("#token").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#entrar").click(); });
     $("#logout").addEventListener("click", salir);
+    $("#avisos").addEventListener("click", activarAvisos);
     $("#guardar").addEventListener("click", guardar);
     let deb;
     $("#q").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(renderFilas, 200); });

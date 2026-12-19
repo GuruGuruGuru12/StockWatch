@@ -14,7 +14,10 @@
 // Los datos de transferencia salen del panel (Tienda > "Datos para transferencia").
 // Con { cambio: <n.º de pedido> } y la sesión de un administrador, avisa al cliente del último cambio hecho
 // con "Editar" en el panel (supabase/14-editar-pedidos.sql): motivo, cartas agregadas/sacadas y total nuevo.
+// Con { push: "clave" | "suscribir" } y la sesión de un administrador, activa los avisos de pedido nuevo en su
+// celular (supabase/16-avisos-push.sql). Las claves VAPID se crean solas la primera vez y quedan en la base.
 import nodemailer from "npm:nodemailer@6.9.16";
+import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
 const TIENDA = "Juaco's MTG Shop";
 const CORS = {
@@ -331,7 +334,61 @@ async function esAdmin(req: Request) {
   const u = await ru.json();
   if (!u?.id || !/^[0-9a-f-]{36}$/i.test(u.id)) return false;
   const rp = await fetch(`${url}/rest/v1/perfiles?id=eq.${u.id}&select=rol`, { headers: h });
-  return rp.ok && (await rp.json())[0]?.rol === "admin";
+  return rp.ok && (await rp.json())[0]?.rol === "admin" ? String(u.id) : false;
+}
+
+// ---------- Avisos en el celular (push) de cada pedido nuevo
+async function vapid() {
+  const { url, h } = servidor();
+  const leer = async () => (await (await fetch(`${url}/rest/v1/push_claves?id=eq.1&select=claves`, { headers: h })).json())[0]?.claves;
+  let ex = await leer();
+  if (!ex) {
+    ex = await webpush.exportVapidKeys(await webpush.generateVapidKeys({ extractable: true }));
+    // Si dos llamadas las crean a la vez, gana la primera y ambas usan esa.
+    await fetch(`${url}/rest/v1/push_claves`, { method: "POST", headers: { ...h, Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ id: 1, claves: ex }) });
+    ex = await leer();
+  }
+  return await webpush.importVapidKeys(ex, { extractable: true });
+}
+
+async function avisarPush(msg: { title: string; body: string; tag: string }, soloEndpoint?: string) {
+  const { url, h } = servidor();
+  const filtro = soloEndpoint ? `&endpoint=eq.${encodeURIComponent(soloEndpoint)}` : "";
+  const r = await fetch(`${url}/rest/v1/push_subs?select=endpoint,p256dh,auth${filtro}`, { headers: h });
+  if (!r.ok) throw new Error(`push_subs: ${r.status}`);  // sin SQL 16
+  const subs = await r.json();
+  if (!subs.length) return;
+  const app = await webpush.ApplicationServer.new({ contactInformation: "mailto:" + env("SMTP_USUARIO"), vapidKeys: await vapid() });
+  await Promise.all(subs.map(async (s: any) => {
+    try {
+      await app.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
+        .pushTextMessage(JSON.stringify(msg), { urgency: webpush.Urgency.High, ttl: 86400 });
+    } catch (e) {
+      const st = e instanceof webpush.PushMessageError ? e.response.status : 0;
+      if (st === 404 || st === 410)  // el celular la dio de baja: se borra
+        await fetch(`${url}/rest/v1/push_subs?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: "DELETE", headers: h });
+      else console.error("aviso-pedido (push):", String(e));
+    }
+  }));
+}
+
+async function suscribirPush(req: Request, body: any) {
+  const u = await esAdmin(req);
+  if (!u) return responder(403, { error: "Solo administradores" });
+  if (body.push === "clave") {
+    const k = await vapid();
+    return responder(200, { clave: await webpush.exportApplicationServerKey(k) });
+  }
+  const s = body.sub || {};
+  const endpoint = String(s.endpoint || ""), p256dh = String(s.keys?.p256dh || ""), auth = String(s.keys?.auth || "");
+  if (!/^https:\/\/[^\s]{1,990}$/.test(endpoint) || !/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth))
+    return responder(400, { error: "Suscripción inválida" });
+  const { url, h } = servidor();
+  const r = await fetch(`${url}/rest/v1/push_subs?on_conflict=endpoint`, { method: "POST",
+    headers: { ...h, Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ endpoint, p256dh, auth, usuario: u }) });
+  if (!r.ok) throw new Error(`guardar push: ${r.status} ${await r.text()}`);
+  await avisarPush({ title: "Avisos activos", body: "Así te llegará cada pedido nuevo.", tag: "prueba" }, endpoint);
+  return responder(200, { ok: true });
 }
 
 function correoCambio(x: any, antes: any, motivo: string, transferencia: string) {
@@ -396,6 +453,10 @@ Deno.serve(async (req) => {
     if (raw.length > 120_000) return responder(413, { error: "Pedido demasiado grande" });
     body = JSON.parse(raw);
   } catch { return responder(400, { error: "JSON inválido" }); }
+  if ((body as any)?.push === "clave" || (body as any)?.push === "suscribir") {
+    try { return await suscribirPush(req, body); }
+    catch (e) { console.error("aviso-pedido (push):", e); return responder(500, { error: "No se pudieron activar los avisos" }); }
+  }
   const cambio = Number((body as any)?.cambio);
   if (Number.isInteger(cambio) && cambio > 0) {
     try { return await avisarCambio(req, cambio, usuario, clave); }
@@ -430,8 +491,10 @@ Deno.serve(async (req) => {
     const envios = await Promise.allSettled([
       enviar(env("AVISO_CORREO") || usuario, correo(p, c), p.correo),
       enviar(p.correo, correoCliente(p, transferencia)),
+      avisarPush({ title: `Pedido #${p.id} · ${clp(p.total)}`, tag: `pedido-${p.id}`,
+        body: `${p.nombre} · ${p.items.reduce((n, i) => n + i.cantidad, 0)} cartas · ${PAGOS[p.pago] || p.pago}` }),
     ]);
-    for (const e of envios) if (e.status === "rejected") console.error("aviso-pedido (correo):", e.reason);
+    for (const e of envios) if (e.status === "rejected") console.error("aviso-pedido (correo/push):", e.reason);
     return responder(200, { ok: true, id: p.id, total: p.total, transferencia });
   } catch (e) {
     console.error("aviso-pedido:", e);

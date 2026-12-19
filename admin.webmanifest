@@ -1,0 +1,16 @@
+{
+  "id": "admin",
+  "name": "Panel · Juaco's MTG Shop",
+  "short_name": "Panel",
+  "description": "Panel de administración de la tienda",
+  "lang": "es-CL",
+  "start_url": "admin.html",
+  "scope": "admin",
+  "display": "standalone",
+  "background_color": "#23403d",
+  "theme_color": "#23403d",
+  "icons": [
+    { "src": "img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "img/logo-512.webp", "sizes": "512x512", "type": "image/webp" }
+  ]
+}
