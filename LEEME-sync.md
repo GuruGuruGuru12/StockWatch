@@ -39,3 +39,8 @@ secretos `SMTP_USUARIO` y `SMTP_CLAVE`; `AVISO_CORREO` opcional). Si el cambio e
    para apagarlo, ponle `#` a `schedule` y `cron`.
 4. GitHub Pages publica cada cambio de `stock.json`. En `config.js` deja `stockUrl: "stock.csv"`
    (la página entiende que debe leer `stock.json`).
+
+
+## Cartas agotadas
+Lo que desaparece de Scry no se borra de la tienda: queda con stock 0 (no se muestra ni se puede comprar,
+salvo que actives `mostrarAgotadas` en config.js). Si vuelve a Scry, recupera su stock en la siguiente lectura.

@@ -35,7 +35,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=30">
+  <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body>
   <a class="saltar" href="#grid">Saltar al catálogo</a>
@@ -237,7 +237,7 @@
       <p id="status" class="status">Cargando stock…</p>
       <button id="vista" class="link-btn vista-btn" type="button" aria-pressed="false">Ver en lista</button>
     </div>
-    <section id="grid" class="grid" aria-live="polite" tabindex="-1"></section>
+    <section id="grid" class="grid" aria-live="polite" tabindex="-1"><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div></section>
     </div>
 
     <div id="view-como" class="como" hidden>
@@ -356,6 +356,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
