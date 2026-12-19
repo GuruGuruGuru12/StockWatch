@@ -79,10 +79,21 @@ La portada muestra "Lo que se juega en cada formato". Cada formato tiene su enla
 por ejemplo `?formato=modern` o `?formato=pauper`, y cada mazo el suyo: `?formato=modern&mazo=boros-aggro`.
 El botón "Compartir esta sección" copia el enlace (o abre el menú de compartir en el celular).
 
-Los datos están en `formatos.json` y salen de MTGTop8 (últimos 2 meses; Duel Commander, últimos 6): los mazos Tier 1 (los que suman la
-mitad del metagame) y Tier 2 (el resto con al menos 1%), y de cada uno las cartas que juega al menos el 20% de
-sus 20 listas más recientes (main y side, sin tierras básicas). Para actualizarlo hay que volver a leer MTGTop8
-desde el navegador, porque la nube no llega a ese sitio.
+Los datos están en `formatos.json`. Standard, Pioneer, Modern, Legacy, Vintage y Pauper salen de
+[vigilante-mtg](https://github.com/GuruGuruGuru12/vigilante-mtg): todos los mazos de MTGO y Melee de los últimos
+30 días agrupados en arquetipos (Tier A: 5% o más del metagame, B: 2% o más, C: el resto con al menos 5 mazos),
+y de cada uno las cartas del main que juega al menos el 10% de sus listas (sin tierras básicas). La tienda muestra
+solo los mazos que tienen alguna carta en stock. Para actualizarlo:
+
+```bash
+gh release download data -R GuruGuruGuru12/vigilante-mtg -p mtgwatch.sqlite
+python formatos_vigilante.py mtgwatch.sqlite
+```
+
+Premodern, cEDH y Duel Commander siguen saliendo de MTGTop8 (últimos 2 meses; Duel Commander, últimos 6): Tier 1
+(los mazos que suman la mitad del metagame) y Tier 2 (el resto con al menos 1%), con las cartas que juega al menos
+el 20% de sus 20 listas más recientes. Para actualizarlos hay que volver a leer MTGTop8 desde el navegador, porque
+la nube no llega a ese sitio.
 
 Formatos: `standard`, `pioneer`, `modern`, `legacy`, `vintage`, `pauper`, `premodern`, `cedh`, `duel-commander`.
 

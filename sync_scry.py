@@ -430,7 +430,7 @@ def resumen(anteriores, filas):
 
 
 # Precio mínimo (Guru, dic 2026) para cartas que se juegan: en mazos de formatos de 60 cartas
-# (formatos.json, de MTGTop8) o en los 100 comandantes de EDHREC (edhrec.json). Un precio puesto a mano
+# (formatos.json: vigilante-mtg y MTGTop8) o en los 100 comandantes de EDHREC (edhrec.json). Un precio puesto a mano
 # en el panel sigue mandando: la página y aviso-pedido lo aplican encima de stock.json.
 PRECIO_MINIMO = 590
 FORMATOS_60 = {"standard", "pioneer", "modern", "legacy", "vintage", "pauper", "premodern"}

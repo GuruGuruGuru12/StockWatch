@@ -501,7 +501,7 @@
   }
 
   // ------------------------------------------------- Secciones por formato
-  // formatos.json trae, por formato, los mazos Tier 1 y 2 y las cartas que juegan. Cada sección
+  // formatos.json trae, por formato, los mazos más jugados y las cartas que juegan. Cada sección
   // tiene su enlace (?formato=modern, ?formato=modern&mazo=domain-aggro) para mandárselo a un cliente.
   let FORMATOS = null;
   let seccion = null;  // { fm, mazo } mientras se ve una sección
@@ -549,10 +549,11 @@
     const { fm, mazo } = seccion;
     const disp = items.filter((it) => it.cantidad > 0);
     $("#seccion-titulo").textContent = mazo ? `${mazo.nombre} · ${fm.nombre}` : `Lo que se juega en ${fm.nombre}`;
-    const fecha = FORMATOS.actualizado ? new Date(FORMATOS.actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
+    const actualizado = fm.actualizado || FORMATOS.actualizado;
+    const fecha = actualizado ? new Date(actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
     $("#seccion-nota").textContent = mazo
       ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
-      : `Cartas de los mazos Tier 1 y 2 de ${fm.nombre} que tenemos en stock. Según ${FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
+      : `Cartas de los mazos más jugados de ${fm.nombre} que tenemos en stock. Según ${fm.fuente || FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
     const chip = (m, n) => el("a", {
       href: "?formato=" + fm.id + (m ? "&mazo=" + m.id : ""), class: "chip" + ((m || null) === mazo ? " activo" : ""),
       "aria-current": (m || null) === mazo ? "true" : null,
