@@ -623,6 +623,8 @@
     return (versiones.get(claveCarta(it)) || []).filter((x) => x !== it);
   }
 
+  const RAREZA_ES = { common: "Común", uncommon: "Infrecuente", rare: "Rara", mythic: "Mítica", special: "Especial", bonus: "Especial" };
+
   function cardTile(it) {
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
@@ -676,7 +678,7 @@
             it.variante && it.variante.length ? [el("dt", {}, "Variante"), el("dd", {}, it.variante.join(", "))] : null,
             it.legal ? [el("dt", {}, "Legal en"), el("dd", {}, formatosLegales(it.legal))] : null,
             it.artista ? [el("dt", {}, "Artista"), el("dd", {}, it.artista)] : null,
-            it.rareza ? [el("dt", {}, "Rareza"), el("dd", {}, it.rareza)] : null,
+            it.rareza ? [el("dt", {}, "Rareza"), el("dd", {}, RAREZA_ES[it.rareza] || it.rareza)] : null,
             el("dt", {}, "Disponibles"), el("dd", {}, String(it.cantidad)),
             it.notas ? [el("dt", {}, "Notas"), el("dd", {}, it.notas)] : null
           ),
@@ -1357,7 +1359,8 @@
       versiones = null;
     } catch (e) {
       console.error(e);
-      $("#status").textContent = "No se pudo cargar el stock. Revisa el enlace en config.js.";
+      $("#grid").replaceChildren();
+      $("#status").textContent = "No se pudo cargar el catálogo. Revisa tu conexión y recarga la página.";
       return;
     }
     reconcileCart();

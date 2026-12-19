@@ -1244,7 +1244,7 @@
   }
 
   // ------------------------------------------------------------ Tienda
-  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio", "transferencia"];
+  const CAMPOS_TIENDA = ["lema", "aviso", "notaPedido", "whatsapp", "tasaUSD", "pagoEnvio", "transferencia", "scryModo"];
   function llenarTienda() {
     const f = $("#form-tienda");
     for (const k of CAMPOS_TIENDA) { f.elements[k].value = AJ.tienda[k] ?? ""; if (CFG[k] != null) f.elements[k].placeholder = String(CFG[k]); }
