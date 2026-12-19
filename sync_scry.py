@@ -495,7 +495,8 @@ def main():
         raise SystemExit("0 cartas leídas: no se cambia stock.csv.")
 
     anteriores = filas_anteriores(args.salida)
-    anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-"))
+    # Solo las que tenían stock: las que se fueron de Scry quedan guardadas con 0.
+    anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-") and str(r.get("cantidad", "")) not in ("", "0"))
     if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
                          "Parece una lectura incompleta: no se cambia el stock (usa --forzar si es real).")
@@ -506,6 +507,11 @@ def main():
 
     if not args.html:
         completar_scryfall(filas, cache_scryfall(anteriores), completo=args.scryfall_completo)
+    # Lo que ya no está en Scry no se borra: queda con stock 0 (no se muestra ni se compra) y
+    # recupera su stock si vuelve a Scry (pedido de Guru, 19 dic 2026).
+    leidas = {f["sku"] for f in filas}
+    agotadas = [dict(r, cantidad="0") for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
+    filas += agotadas
     precio_minimo(filas, cartas_jugadas(os.path.dirname(os.path.abspath(__file__))))
     if args.resumen:
         with open(args.resumen, "w", encoding="utf-8") as f:

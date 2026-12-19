@@ -7,9 +7,12 @@
   <meta name="robots" content="noindex">
   <title>Administrador · Catálogo</title>
   <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="manifest" href="admin.webmanifest">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="theme-color" content="#23403d">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=31">
-  <link rel="stylesheet" href="admin.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="admin.css?v=14">
 </head>
 <body>
   <header class="top">
@@ -20,6 +23,7 @@
       </div>
       <div class="adm-top">
         <a href="./" target="_blank" rel="noopener">Ver tienda</a>
+        <button id="avisos" type="button" hidden>🔔 Activar avisos</button>
         <button id="logout" type="button" hidden>Cerrar sesión</button>
       </div>
     </div>
@@ -138,6 +142,11 @@
       <div data-panel="agregar" hidden>
         <form id="form-extra" class="adm-card adm-grid">
           <h2 class="adm-wide">Agregar carta que no está en Scry</h2>
+          <label class="adm-wide">Buscar en Scryfall (llena los datos solo)
+            <input id="sf-q" type="search" list="sf-nombres" autocomplete="off" placeholder="Escribe el nombre en inglés y elige la edición…"></label>
+          <datalist id="sf-nombres"></datalist>
+          <p id="sf-msg" class="adm-note adm-wide" aria-live="polite"></p>
+          <div id="sf-ediciones" class="adm-wide adm-sf" hidden></div>
           <label>Juego <input name="juego" value="MTG" required></label>
           <label>Nombre (en inglés, como en Scryfall) <input name="nombre" required></label>
           <label>Edición (código, ej: neo) <input name="edicion"></label>
@@ -164,7 +173,7 @@
           <ul id="sp-lista" class="adm-list"></ul>
         </section>
         <p id="p-vencen" class="adm-alerta" hidden></p>
-        <p><button id="p-nuevo" class="adm-primary" type="button">+ Nuevo pedido</button></p>
+        <p><button id="p-venta" class="adm-primary" type="button">+ Venta presencial</button> <button id="p-nuevo" class="adm-secondary" type="button">+ Nuevo pedido</button></p>
         <div class="filters">
           <input id="p-q" type="search" placeholder="Buscar por n.º de pedido, nombre o correo…" autocomplete="off">
           <select id="p-estado" aria-label="Estado">
@@ -207,10 +216,13 @@
       <div data-panel="importar" hidden>
         <div class="adm-card adm-imp">
           <h2>Importar cartas</h2>
-          <p class="adm-note">Sube un archivo o pega el texto. Formatos: CSV de ManaBox, Moxfield, Archidekt o de esta tienda
+          <p class="adm-note">Pega el link de un mazo público de Moxfield, sube un archivo o pega el texto. Formatos: CSV de ManaBox, Moxfield, Archidekt o de esta tienda
             (y cualquier CSV con columnas de nombre y cantidad), XML de Cockatrice o MTGO, y listas de texto como
             <code>4 Lightning Bolt (2XM) 117 *F*</code>. Las cartas entran como "agregadas a mano".</p>
-          <label>Archivo <input id="imp-archivo" type="file" accept=".csv,.tsv,.txt,.xml,.cod,.dek,text/csv,text/plain,application/xml,text/xml"></label>
+          <label for="imp-mox">Link de un mazo de Moxfield</label>
+          <div class="adm-inline"><input id="imp-mox" type="url" inputmode="url" placeholder="https://moxfield.com/decks/…">
+            <button id="imp-mox-traer" class="adm-secondary" type="button">Traer mazo</button></div>
+          <label>o un archivo <input id="imp-archivo" type="file" accept=".csv,.tsv,.txt,.xml,.cod,.dek,text/csv,text/plain,application/xml,text/xml"></label>
           <label>o pega aquí <textarea id="imp-texto" rows="7" placeholder="4 Lightning Bolt (2XM) 117 *F*&#10;1 Sol Ring (CMM) 410"></textarea></label>
           <div class="adm-grid adm-imp-ops">
             <label>Precio para las que no traen precio (CLP)
@@ -280,7 +292,7 @@
   <dialog id="pedido-dlg" class="adm-dialog">
     <form id="form-pedido">
       <h2 id="np-titulo">Nuevo pedido</h2>
-      <p class="adm-note" data-np-nuevo>Para ventas por WhatsApp o en persona. No se manda correo. Aparta las cartas igual que un pedido de la tienda.</p>
+      <p class="adm-note" data-np-nuevo>Para ventas por WhatsApp. No se manda correo. Aparta las cartas igual que un pedido de la tienda. Los puntos se descuentan al crearlo.</p>
       <div class="adm-grid">
         <label>Correo (si tiene cuenta, el pedido aparece en su Mi cuenta) <input id="np-correo" type="email" maxlength="120" list="np-cuentas" autocomplete="off" placeholder="opcional"></label>
         <datalist id="np-cuentas"></datalist>
@@ -290,6 +302,16 @@
       <label>Agregar carta <input id="np-buscar" type="search" autocomplete="off" placeholder="Busca por nombre, edición o SKU…"></label>
       <ul id="np-resultados" class="np-resultados"></ul>
       <ul id="np-items" class="adm-items np-items"></ul>
+      <div data-np-venta hidden>
+        <div class="adm-grid">
+          <label>Cupón (nombre) <input id="np-cupon" maxlength="60" placeholder="opcional, ej: NAVIDAD"></label>
+          <label>Descuento del cupón <span class="np-fila"><input id="np-desc" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+            <select id="np-desc-tipo" aria-label="Tipo de descuento"><option value="%">%</option><option value="$">$</option></select></span></label>
+          <label>Puntos a usar (1 punto = $1) <span class="np-fila"><input id="np-pts" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+            <button type="button" id="np-pts-todos" class="link-btn">Usar todos</button></span> <small id="np-pts-saldo" class="adm-note"></small></label>
+        </div>
+        <p id="np-desglose" class="adm-note"></p>
+      </div>
       <p class="np-total">Total: <b id="np-total" class="adm-total">$0</b> <span id="np-iva" class="adm-note"></span></p>
       <div class="adm-grid">
         <label>Forma de pago
@@ -336,6 +358,6 @@
   <script src="cuenta.js?v=8"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=22"></script>
+  <script src="admin.js?v=25"></script>
 </body>
 </html>
