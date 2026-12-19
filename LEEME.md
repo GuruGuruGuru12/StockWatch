@@ -83,12 +83,17 @@ Los datos están en `formatos.json`. Standard, Pioneer, Modern, Legacy, Vintage 
 [vigilante-mtg](https://github.com/GuruGuruGuru12/vigilante-mtg): todos los mazos de MTGO y Melee de los últimos
 30 días agrupados en arquetipos (Tier A: 5% o más del metagame, B: 2% o más, C: el resto con al menos 5 mazos),
 y de cada uno las cartas del main que juega al menos el 10% de sus listas (sin tierras básicas). La tienda muestra
-solo los mazos que tienen alguna carta en stock. Para actualizarlo:
+solo los mazos que tienen alguna carta en stock. Las cartas de mazos Tier C no suben al precio mínimo.
+La Action `formatos.yml` lo actualiza todos los días (necesita el secreto `VIGILANTE_TOKEN`, ver abajo). A mano:
 
 ```bash
 gh release download data -R GuruGuruGuru12/vigilante-mtg -p mtgwatch.sqlite
 python formatos_vigilante.py mtgwatch.sqlite
 ```
+
+`VIGILANTE_TOKEN`: en https://github.com/settings/personal-access-tokens/new crea un token con acceso solo a
+`vigilante-mtg` y permiso *Contents: Read-only*; guárdalo en este repositorio en Settings > Secrets and variables >
+Actions > New repository secret.
 
 Premodern, cEDH y Duel Commander siguen saliendo de MTGTop8 (últimos 2 meses; Duel Commander, últimos 6): Tier 1
 (los mazos que suman la mitad del metagame) y Tier 2 (el resto con al menos 1%), con las cartas que juega al menos
