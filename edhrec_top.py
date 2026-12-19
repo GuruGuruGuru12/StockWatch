@@ -1,6 +1,7 @@
 """Cartas que se juegan en los 100 comandantes más populares de EDHREC → edhrec.json.
 
-sync_scry.py lo usa para el precio mínimo (ver PRECIO_MINIMO). Lo corre la Action edhrec.yml una vez
+sync_scry.py lo usa para el precio mínimo (ver PRECIO_MINIMO) y la tienda para la sección Commander
+(un mazo por comandante, con sus cartas). Lo corre la Action edhrec.yml una vez
 por semana: la nube de Claude no llega a EDHREC. Regla (Guru, dic 2026): el comandante y toda carta que
 esté en al menos 20% de sus mazos, sin tierras básicas.
 """
@@ -50,21 +51,23 @@ def main():
     top = comandantes()
     if len(top) < TOP:
         raise SystemExit(f"EDHREC devolvió {len(top)} comandantes (se esperaban {TOP}): no se cambia {salida}.")
-    cartas = set()
+    cartas, mazos = set(), []
     for c in top:
-        cartas.add(c["name"])
+        suyas = [c["name"]]  # la tienda muestra cada comandante como un mazo de la sección Commander
         for lista in listas(bajar(c["url"].lstrip("/") + ".json")):
             for v in lista.get("cardviews", []):
                 n, p = v.get("num_decks") or 0, v.get("potential_decks") or 0
-                if p and n / p >= MIN_INCLUSION:
-                    cartas.add(v["name"])
+                if p and n / p >= MIN_INCLUSION and v["name"] not in BASICAS and v["name"] not in suyas:
+                    suyas.append(v["name"])
+        mazos.append({"nombre": c["name"], "mazos": c.get("num_decks"), "cartas": suyas})
+        cartas.update(suyas)
         time.sleep(0.5)  # sin apurar a EDHREC
     cartas -= BASICAS
     if len(cartas) < 1000:  # cada comandante aporta decenas: menos que esto es una lectura rota
         raise SystemExit(f"Solo {len(cartas)} cartas: parece que EDHREC cambió su formato. No se cambia {salida}.")
     datos = {"actualizado": datetime.date.today().isoformat(), "fuente": "EDHREC (último año)",
              "regla": f"top {TOP} comandantes y cartas en ≥{MIN_INCLUSION:.0%} de sus mazos",
-             "comandantes": [c["name"] for c in top], "cartas": sorted(cartas)}
+             "cartas": sorted(cartas), "mazos": mazos}
     with open(salida + ".tmp", "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, indent=0)
     os.replace(salida + ".tmp", salida)

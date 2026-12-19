@@ -510,9 +510,15 @@
   const claveCarta = (it) => claveNombre(it.nombreEn || it.nombre);
   async function cargarFormatos() {
     try {
-      const r = await fetch("formatos.json", { cache: "no-cache" });
+      const [r, rc] = await Promise.all(["formatos.json", "edhrec.json"].map((u) => fetch(u, { cache: "no-cache" })));
       if (!r.ok) return;
       const d = await r.json();
+      const edh = rc.ok ? await rc.json() : {};
+      if (edh.mazos) {  // Commander: los 100 comandantes más jugados de EDHREC, cada uno como un mazo
+        const i = d.formatos.findIndex((fm) => fm.id === "cedh");
+        d.formatos.splice(i < 0 ? d.formatos.length : i, 0, { id: "commander", nombre: "Commander", fuente: "EDHREC",
+          periodo: "top 100 comandantes del último año", actualizado: edh.actualizado, mazos: edh.mazos });
+      }
       for (const fm of d.formatos || []) {
         fm.todas = new Set();
         for (const m of fm.mazos) {
@@ -552,7 +558,8 @@
     const actualizado = fm.actualizado || FORMATOS.actualizado;
     const fecha = actualizado ? new Date(actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
     $("#seccion-nota").textContent = mazo
-      ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
+      ? (mazo.tier ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
+        : `Cartas de los mazos de ${mazo.nombre}${mazo.mazos ? " (" + mazo.mazos.toLocaleString("es-CL") + " mazos en EDHREC)" : ""} que tenemos en stock.`)
       : `Cartas de los mazos más jugados de ${fm.nombre} que tenemos en stock. Según ${fm.fuente || FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
     const chip = (m, n) => el("a", {
       href: "?formato=" + fm.id + (m ? "&mazo=" + m.id : ""), class: "chip" + ((m || null) === mazo ? " activo" : ""),

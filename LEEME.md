@@ -95,7 +95,10 @@ Premodern, cEDH y Duel Commander siguen saliendo de MTGTop8 (últimos 2 meses; D
 el 20% de sus 20 listas más recientes. Para actualizarlos hay que volver a leer MTGTop8 desde el navegador, porque
 la nube no llega a ese sitio.
 
-Formatos: `standard`, `pioneer`, `modern`, `legacy`, `vintage`, `pauper`, `premodern`, `cedh`, `duel-commander`.
+Commander sale de `edhrec.json`: cada uno de los 100 comandantes más jugados de EDHREC (último año) es un mazo,
+con las cartas que están en al menos el 20% de sus mazos. Lo actualiza la Action `edhrec.yml` cada lunes.
+
+Formatos: `standard`, `pioneer`, `modern`, `legacy`, `vintage`, `pauper`, `premodern`, `commander`, `cedh`, `duel-commander`.
 
 ## Cómo funciona el pedido
 El cliente agrega cartas (nunca más que tu stock), escribe su nombre y comuna, y el botón abre WhatsApp con
