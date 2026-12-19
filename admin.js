@@ -260,6 +260,7 @@
           el("div", {}, el("b", {}, nombre || "Sin nombre"), x.usuario ? "" : el("span", { class: "adm-note" }, " · sin cuenta"),
             el("br"), [correo, tel].filter(Boolean).join(" · ")),
           el("div", {}, "Entrega: ", x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ") || "—"),
+          x.descuento || x.puntos ? el("div", {}, [x.descuento && `Cupón ${x.cupon || ""} −${CLP.format(x.descuento)}`, x.puntos && `Puntos −${CLP.format(x.puntos)}`].filter(Boolean).join(" · ")) : null,
           x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago], x.pago === "tarjeta" ? el("b", { class: "adm-total" }, ` · cobrar ${CLP.format(Math.round(x.total * 1.19))} con IVA`) : null) : null,
           ABIERTOS.includes(x.estado) ? el(diasApartado(x) <= 1 ? "p" : "small", diasApartado(x) <= 1 ? { class: "adm-alerta" } : {}, diasApartado(x) > 0
             ? `Cartas apartadas por ${diasApartado(x) < 1 ? Math.max(1, Math.round(diasApartado(x) * 24)) + " horas" : Math.floor(diasApartado(x)) + " días"} más.`
@@ -315,6 +316,7 @@
     try { rs = await C.rest("reservas?select=id,sku,cantidad,creado,pedido,pedidos(estado)&bajada=is.null&order=creado.asc&limit=500"); }
     catch { $("#sp").hidden = true; return; }  // falta correr el SQL 11
     rs = rs.filter((r) => !r.pedidos || !ABIERTOS.includes(r.pedidos.estado));
+    pendientesScry = rs;
     $("#sp").hidden = !rs.length;
     $("#sp-lista").replaceChildren(...rs.map((r) => {
       const c = stock.find((y) => y.sku === r.sku) || AJ.extra.find((y) => y.sku === r.sku) || {};
@@ -330,6 +332,35 @@
           } catch { e.target.disabled = false; $("#p-status").textContent = "No se pudo marcar. Intenta de nuevo."; }
         } }, "Listo, bajada en Scry"));
     }));
+  }
+  // CSV ManaBox (mismas columnas que exporta la app) con el stock que debe quedar en Scry: stock leído de Scry menos lo vendido.
+  // Sin precio de compra: Scry reemplaza la cantidad y no debe tocar el precio publicado.
+  let pendientesScry = [];
+  const MB_CONDICION = { NM: "near_mint", LP: "excellent", MP: "light_played", HP: "good", DMG: "poor" };  // inverso de CONDICION en sync_scry.py
+  function exportarScry() {
+    const vendido = new Map();
+    for (const r of pendientesScry) vendido.set(r.sku, (vendido.get(r.sku) || 0) + r.cantidad);
+    const q = (v) => (/[",\r\n]/.test(v = String(v == null ? "" : v)) ? `"${v.replace(/"/g, '""')}"` : v);
+    const ahora = new Date().toISOString(), filas = [], fuera = [];
+    for (const [sku, n] of vendido) {
+      const c = stock.find((y) => y.sku === sku);
+      if (!c) { fuera.push(sku); continue; }  // agregada a mano o ya no está en Scry: nada que actualizar allá
+      const id = ((c.img || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) || [""])[0];
+      filas.push([c.nombre_en || c.nombre, (c.edicion || "").toUpperCase(), c.edicion_nombre, c.numero,
+        /etched/i.test(c.acabado) ? "etched" : c.acabado !== "Normal" ? "foil" : "normal", c.rareza,
+        Math.max(0, (parseInt(c.cantidad, 10) || 0) - n), "", id, "", "false", "false", "false",
+        MB_CONDICION[c.condicion] || "near_mint", (c.idioma || "en").toLowerCase(), "false", "USD", ahora]);
+    }
+    if (!filas.length) { $("#sp-msg").textContent = "Ninguna de estas cartas está en el stock de Scry."; return; }
+    const csv = [["Name", "Set code", "Set name", "Collector number", "Foil", "Rarity", "Quantity", "ManaBox ID", "Scryfall ID",
+      "Purchase price", "Misprint", "Altered", "Signed", "Condition", "Language", "Proxy", "Purchase price currency", "Added"]]
+      .concat(filas).map((f) => f.map(q).join(",")).join("\n");
+    const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })),
+      download: `bajar-en-scry-${ahora.slice(0, 10)}.csv` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    $("#sp-msg").textContent = `CSV con ${filas.length} carta${filas.length === 1 ? "" : "s"}: impórtalo en Scry y luego marca "Listo".` +
+      (fuera.length ? ` ${fuera.length} no está${fuera.length === 1 ? "" : "n"} en Scry y quedó fuera.` : "");
   }
   const PAGOS = { transferencia: "transferencia", efectivo: "efectivo al retirar", tarjeta: "tarjeta al retirar" };
   let pedidosVistos = [], perfilesVistos = [];
@@ -717,16 +748,19 @@
 
   // ---------- Pedido creado a mano (venta por WhatsApp o en persona; supabase/13-pedidos-a-mano.sql)
   // El mismo formulario edita un pedido ya hecho (supabase/14-editar-pedidos.sql): npEditando es ese pedido.
-  let npItems = [], npCuentas = [], npEditando = null;
+  // Venta presencial (supabase/15-venta-presencial.sql): mismo formulario con cupón y puntos; nace Entregada.
+  let npItems = [], npCuentas = [], npEditando = null, npVenta = false;
   const disponible = (r) => r.cantidad - (reservadas.get(r.sku) || 0);
   const soloCartas = (l) => JSON.stringify(l.map(({ sku, cantidad, precio }) => [sku, cantidad, precio]));
-  async function abrirNuevoPedido(x) {
-    npEditando = x && x.id ? x : null;
+  async function abrirNuevoPedido(x, venta = false) {
+    npEditando = x && x.id ? x : null; npVenta = venta && !npEditando;
     $("#form-pedido").reset(); $("#np-msg").textContent = ""; $("#np-resultados").replaceChildren();
-    $("#np-titulo").textContent = npEditando ? `Editar pedido #${x.id}` : "Nuevo pedido";
-    $("#np-crear").textContent = npEditando ? "Guardar cambios" : "Crear pedido";
+    $("#np-titulo").textContent = npEditando ? `Editar pedido #${x.id}` : npVenta ? "Venta presencial" : "Nuevo pedido";
+    $("#np-crear").textContent = npEditando ? "Guardar cambios" : npVenta ? "Registrar venta" : "Crear pedido";
     for (const n of document.querySelectorAll("[data-np-editar]")) n.hidden = !npEditando;
-    for (const n of document.querySelectorAll("[data-np-nuevo]")) n.hidden = !!npEditando;
+    for (const n of document.querySelectorAll("[data-np-nuevo]")) n.hidden = !!npEditando || npVenta;
+    for (const n of document.querySelectorAll("[data-np-venta]")) n.hidden = !!npEditando;
+    if (npVenta) { $("#np-estado").value = "entregado"; $("#np-entrega").value = "Venta presencial"; }
     npItems = !npEditando ? [] : (x.items || []).map((i) => {
       const r = todas().find((y) => y.sku === i.sku);
       // Sus propias unidades ya están apartadas: se pueden mantener aunque la tienda muestre 0 disponibles.
@@ -743,9 +777,10 @@
     pintarNuevo();
     $("#pedido-dlg").showModal();
     try {
-      npCuentas = await C.rest("perfiles?select=id,email,nombre,telefono&order=creado.desc&limit=1000");
+      npCuentas = await C.rest("perfiles?select=id,email,nombre,telefono,puntos&order=creado.desc&limit=1000");
       $("#np-cuentas").replaceChildren(...npCuentas.map((u) => el("option", { value: u.email }, u.nombre || "")));
     } catch { npCuentas = []; }
+    pintarNuevo();
   }
   function npCuenta() { const c = norm($("#np-correo").value); return c ? npCuentas.find((u) => norm(u.email) === c) : null; }
   function buscarNuevo() {
@@ -758,6 +793,13 @@
     } }, el("b", {}, r.nombre), " ", el("small", {}, [r.edicion && `${r.edicion.toUpperCase()} #${r.numero || ""}`, r.idioma, r.cond, r.acabado !== "Normal" && r.acabado, `${disponible(r)} disp.`, CLP.format(precioActual(r.sku) || r.precio || 0)].filter(Boolean).join(" · "))))));
   }
   const npTotal = () => npItems.reduce((t, i) => t + i.cantidad * i.precio, 0);
+  // Orden: cartas → cupón → puntos (hasta el saldo de la cuenta) → IVA si es tarjeta.
+  function npDescuentos() {
+    const sub = npTotal(), v = Math.max(0, parseInt($("#np-desc").value, 10) || 0);
+    const desc = Math.min(sub, $("#np-desc-tipo").value === "%" ? Math.round(sub * Math.min(v, 100) / 100) : v);
+    const u = npCuenta(), saldo = u ? u.puntos || 0 : 0, maxPts = Math.min(saldo, sub - desc);
+    return { sub, desc, saldo, maxPts, pts: Math.min(maxPts, Math.max(0, parseInt($("#np-pts").value, 10) || 0)), escritos: parseInt($("#np-pts").value, 10) || 0 };
+  }
   function pintarNuevo() {
     $("#np-items").replaceChildren(...npItems.map((i) => el("li", {},
       el("span", {}, el("b", {}, i.nombre), " ", el("small", {}, i.detalle)),
@@ -768,7 +810,13 @@
         el("input", { type: "number", min: "0", step: "1", value: i.precio, inputmode: "numeric", "aria-label": `Precio unitario de ${i.nombre}`,
           onchange: (e) => { i.precio = Math.max(0, parseInt(e.target.value, 10) || 0); pintarNuevo(); } }),
         el("button", { type: "button", class: "link-btn", "aria-label": `Quitar ${i.nombre}`, onclick: () => { npItems = npItems.filter((x) => x !== i); pintarNuevo(); } }, "Quitar")))));
-    const t = npTotal();
+    let t = npTotal();
+    if (npEditando) t = Math.max(0, t - (npEditando.descuento || 0) - (npEditando.puntos || 0));
+    if (!npEditando) {
+      const d = npDescuentos(); t = d.sub - d.desc - d.pts;
+      $("#np-pts-saldo").textContent = npCuenta() ? `Saldo: ${NUM.format(d.saldo)} puntos` : "Solo clientes con cuenta (escribe su correo arriba).";
+      $("#np-desglose").textContent = d.desc || d.pts ? [`Cartas ${CLP.format(d.sub)}`, d.desc && `cupón −${CLP.format(d.desc)}`, d.pts && `puntos −${CLP.format(d.pts)}`].filter(Boolean).join(" · ") : "";
+    }
     $("#np-total").textContent = CLP.format(t);
     $("#np-iva").textContent = $("#np-pago").value === "tarjeta" && t ? `· con tarjeta cobra ${CLP.format(Math.round(t * 1.19))} (incluye IVA)` : "";
   }
@@ -776,19 +824,28 @@
     e.preventDefault();
     if (!npItems.length) { $("#np-msg").textContent = "Agrega al menos una carta."; return; }
     if (npEditando) return guardarEdicion();
-    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = "Creando…";
-    const u = npCuenta(), estado = $("#np-estado").value;
+    return registrarVenta();
+  }
+  async function registrarVenta() {
+    const d = npDescuentos(), pago = $("#np-pago").value, estado = $("#np-estado").value;
+    if (!pago && npVenta) { $("#np-msg").textContent = "Elige la forma de pago."; $("#np-pago").focus(); return; }
+    if (d.escritos > d.maxPts) { $("#np-msg").textContent = `Puede usar hasta ${NUM.format(d.maxPts)} puntos.`; $("#np-pts").focus(); return; }
+    if (estado === "cancelado") { $("#np-msg").textContent = "No puede nacer cancelado."; return; }
+    const btn = $("#np-crear"); btn.disabled = true; $("#np-msg").textContent = npVenta ? "Registrando…" : "Creando…";
+    const u = npCuenta(), total = d.sub - d.desc - d.pts;
     try {
-      const r = await C.rest("pedidos?select=id", { method: "POST", headers: { Prefer: "return=representation" }, body: {
+      const id = await C.rest("rpc/venta_presencial", { method: "POST", body: { p_datos: {
         usuario: u ? u.id : null, nombre: $("#np-nombre").value.trim(), correo: $("#np-correo").value.trim(), telefono: $("#np-tel").value.trim(),
-        pago: $("#np-pago").value, comuna: $("#np-entrega").value.trim(), nota: $("#np-nota").value.trim(), estado, total: npTotal(),
-        items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } });
+        pago, comuna: $("#np-entrega").value.trim(), nota: $("#np-nota").value.trim(), estado,
+        cupon: d.desc ? $("#np-cupon").value.trim() : "", descuento: d.desc, puntos: d.pts,
+        items: npItems.map(({ sku, nombre, detalle, cantidad, precio }) => ({ sku, nombre, detalle, cantidad, precio })) } } });
       $("#pedido-dlg").close();
-      $("#save-msg").textContent = `Pedido #${r[0].id} creado (${NOMBRE(estado)}).` + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
+      $("#save-msg").textContent = `${npVenta ? "Venta" : "Pedido"} #${id} ${npVenta ? "registrada" : "creado"}: cobra ${CLP.format(pago === "tarjeta" ? Math.round(total * 1.19) : total)}${pago === "tarjeta" ? " con IVA" : ""}.`
+        + (d.pts ? ` Se descontaron ${NUM.format(d.pts)} puntos.` : "") + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
       $("#p-estado").value = ""; $("#p-q").value = "";
       await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
     } catch (err) {
-      $("#np-msg").textContent = err.status === 403 || err.status === 401 ? "Falta permiso: corre supabase/13-pedidos-a-mano.sql en Supabase." : `No se pudo crear el pedido (${err.message}).`;
+      $("#np-msg").textContent = err.status === 404 ? "Falta activar las ventas presenciales: corre supabase/15-venta-presencial.sql en Supabase." : `No se pudo registrar (${err.message}).`;
     }
     btn.disabled = false;
   }
@@ -1005,8 +1062,87 @@
     $("#save-msg").textContent = "Carta agregada a la lista. Presiona \"Guardar cambios\" para publicarla.";
   }
 
+  // ------------------------------------------------------------ Buscar en Scryfall (pestaña Agregar)
+  const SF = "https://api.scryfall.com";
+  let sfDeb, sfUlt = "";
+  async function sfJSON(ruta) {
+    const r = await fetch(SF + ruta);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Scryfall respondió " + r.status);
+    return r.json();
+  }
+  function sfEscribe() {
+    const q = $("#sf-q").value.trim();
+    clearTimeout(sfDeb);
+    if ([...$("#sf-nombres").options].some((o) => o.value === q)) return sfEdiciones(q);
+    if (q.length < 2) return;
+    sfDeb = setTimeout(async () => {
+      try {
+        const j = await sfJSON("/cards/autocomplete?q=" + encodeURIComponent(q));
+        $("#sf-nombres").replaceChildren(...((j && j.data) || []).map((n) => el("option", { value: n })));
+      } catch { /* sin sugerencias: se puede buscar igual con Enter */ }
+    }, 250);
+  }
+  async function sfEdiciones(nombre) {
+    if (!nombre || nombre === sfUlt) return;
+    sfUlt = nombre;
+    const caja = $("#sf-ediciones");
+    $("#sf-msg").textContent = "Buscando ediciones…";
+    try {
+      // !"nombre" = nombre exacto; si no hay, búsqueda difusa para corregir errores de tipeo
+      const prints = (n) => sfJSON("/cards/search?unique=prints&order=released&q=" + encodeURIComponent(`!"${n.replace(/"/g, "")}"`));
+      let j = await prints(nombre);
+      if (!j) { const c = await sfJSON("/cards/named?fuzzy=" + encodeURIComponent(nombre)); if (c) j = await prints(c.name); }
+      if (sfUlt !== nombre) return;
+      if (!j) { caja.hidden = true; $("#sf-msg").textContent = "Scryfall no encontró esa carta. Revisa el nombre (en inglés)."; return; }
+      const cartas = j.data;
+      $("#sf-msg").textContent = `${cartas.length}${j.has_more ? "+" : ""} ediciones de ${cartas[0].name}. Toca la tuya:`;
+      caja.replaceChildren(...cartas.map((c) => {
+        const img = (c.image_uris || (c.card_faces && c.card_faces[0].image_uris) || {}).small;
+        const usd = (c.prices && (c.prices.usd || c.prices.usd_foil || c.prices.usd_etched)) || "";
+        return el("button", { type: "button", title: c.set_name, onclick: () => sfElegir(c) },
+          img ? el("img", { src: img, alt: "", loading: "lazy" }) : null,
+          `${c.set.toUpperCase()} #${c.collector_number}`, el("br"), el("span", { class: "adm-note" }, c.set_name + (usd ? ` · US$${usd}` : "")));
+      }));
+      caja.hidden = false;
+    } catch (e) {
+      if (sfUlt !== nombre) return;  // ya se busca otra carta
+      sfUlt = ""; caja.hidden = true;
+      $("#sf-msg").textContent = "No se pudo consultar Scryfall: " + e.message;
+    }
+  }
+  function sfElegir(c) {
+    const f = $("#form-extra");
+    f.juego.value = "MTG"; f.nombre.value = c.name; f.edicion.value = c.set; f.numero.value = c.collector_number;
+    const fin = c.finishes || [];
+    if (!fin.includes("nonfoil")) f.acabado.value = fin.includes("foil") ? "Foil" : fin.includes("etched") ? "Etched Foil" : f.acabado.value;
+    $("#sf-ediciones").hidden = true; sfUlt = "";
+    $("#sf-msg").textContent = `Listo: ${c.name} (${c.set.toUpperCase()} #${c.collector_number}). Revisa idioma, condición, acabado, precio y cantidad.`;
+    f.precio.focus();
+  }
+
   // ------------------------------------------------------------ Importar
   let impFilas = [];
+  // Moxfield no deja leer sus mazos desde el navegador: la función "moxfield" de Supabase lo trae como texto.
+  async function impMoxfield() {
+    const link = $("#imp-mox").value.trim(), sb = CFG.supabase || {}, btn = $("#imp-mox-traer");
+    if (btn.disabled) return;  // ya hay una lectura en curso (Enter repetido)
+    let nombre = "";
+    if (!/moxfield\.com\/decks\/[A-Za-z0-9_-]{5,}/.test(link)) { $("#imp-msg").textContent = "Pega un link como https://moxfield.com/decks/…"; return; }
+    if (!sb.url) { $("#imp-msg").textContent = "Falta configurar Supabase para leer links de Moxfield."; return; }
+    btn.disabled = true; $("#imp-msg").textContent = "Trayendo el mazo de Moxfield…";
+    try {
+      const headers = { apikey: sb.anonKey };
+      if (C && C.sesion) headers.Authorization = "Bearer " + await C.token();
+      const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/moxfield?link=" + encodeURIComponent(link), { headers });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.lineas) { $("#imp-msg").textContent = res.error || "No se pudo leer el mazo de Moxfield."; return; }
+      $("#imp-archivo").value = ""; $("#imp-texto").value = res.lineas; nombre = res.nombre || "";
+    } catch { $("#imp-msg").textContent = "No se pudo conectar para leer el mazo. Intenta de nuevo."; return; }
+    finally { btn.disabled = false; }
+    await impLeer();
+    if (nombre) $("#imp-msg").textContent = `Mazo "${nombre}". ` + $("#imp-msg").textContent;
+  }
   const foilDe = (a) => (a && a !== "Normal" ? "F" : "N");
   const claveImp = (r) => (r.edicion && r.numero
     ? [r.edicion.toLowerCase(), norm(r.numero), r.idioma, r.condicion, foilDe(r.acabado)]
@@ -1148,7 +1284,11 @@
     new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
       .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
     $("#p-exportar").addEventListener("click", exportarPedidos);
+    $("#sp-exportar").addEventListener("click", exportarScry);
     $("#p-nuevo").addEventListener("click", () => abrirNuevoPedido());
+    $("#p-venta").addEventListener("click", () => abrirNuevoPedido(null, true));
+    for (const id of ["#np-correo", "#np-desc", "#np-desc-tipo", "#np-pts"]) $(id).addEventListener("input", pintarNuevo);
+    $("#np-pts-todos").addEventListener("click", () => { $("#np-pts").value = npDescuentos().maxPts; pintarNuevo(); });
     $("#np-buscar").addEventListener("input", buscarNuevo);
     // Enter en la búsqueda agrega la primera carta en vez de crear el pedido.
     $("#np-buscar").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); const b = $("#np-resultados button"); if (b) b.click(); } });
@@ -1180,6 +1320,10 @@
     $("#form-tienda").addEventListener("input", marcarCambios);
     $("#form-edit").addEventListener("submit", aplicarEditor);
     $("#imp-leer").addEventListener("click", impLeer);
+    $("#imp-mox-traer").addEventListener("click", impMoxfield);
+    $("#imp-mox").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); impMoxfield(); } });
+    $("#sf-q").addEventListener("input", sfEscribe);
+    $("#sf-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sfUlt = ""; sfEdiciones($("#sf-q").value.trim()); } });
     $("#imp-aplicar").addEventListener("click", impAplicar);
     $("#imp-scry").addEventListener("change", () => impFilas.length && impResumen());
     $("#imp-extra").addEventListener("change", () => impFilas.length && impResumen());
