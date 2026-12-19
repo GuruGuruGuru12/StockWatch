@@ -40,9 +40,7 @@ secretos `SMTP_USUARIO` y `SMTP_CLAVE`; `AVISO_CORREO` opcional). Si el cambio e
 4. GitHub Pages publica cada cambio de `stock.json`. En `config.js` deja `stockUrl: "stock.csv"`
    (la página entiende que debe leer `stock.json`).
 
-## Reemplazar o dejar lo que no coincide
-En el panel, pestaña **Tienda** > "Al sincronizar con Scry":
-- **Reemplazar el stock** (por defecto): la tienda queda igual a Scry; lo que ya no está en Scry sale de la tienda.
-- **Dejar lo que no coincide**: las publicaciones que desaparecen de Scry no se borran: quedan en la tienda
-  con stock 0 (no se muestran ni se pueden comprar, salvo que actives `mostrarAgotadas`). Si vuelven a Scry,
-  recuperan su stock en la siguiente lectura.
+
+## Cartas agotadas
+Lo que desaparece de Scry no se borra de la tienda: queda con stock 0 (no se muestra ni se puede comprar,
+salvo que actives `mostrarAgotadas` en config.js). Si vuelve a Scry, recupera su stock en la siguiente lectura.

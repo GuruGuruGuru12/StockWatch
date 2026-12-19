@@ -402,15 +402,6 @@ def revisar(filas, tarjetas):
     return problemas
 
 
-def modo_scry(salida):
-    """Panel > Tienda > "Al sincronizar con Scry": "" (reemplazar, por defecto) o "mantener"."""
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(salida)), "ajustes.json"), encoding="utf-8") as f:
-            return (json.load(f).get("tienda") or {}).get("scryModo", "")
-    except (FileNotFoundError, ValueError):
-        return ""
-
-
 def resumen(anteriores, filas):
     """Qué cambió desde la lectura anterior, para el mensaje del commit y el aviso por correo."""
     antes = {r.get("sku"): r for r in anteriores if r.get("sku", "").startswith("SCRY-")}
@@ -467,7 +458,7 @@ def main():
         raise SystemExit("0 cartas leídas: no se cambia stock.csv.")
 
     anteriores = filas_anteriores(args.salida)
-    # Solo las que tenían stock: en modo "mantener" las que se fueron de Scry quedan guardadas con 0.
+    # Solo las que tenían stock: las que se fueron de Scry quedan guardadas con 0.
     anterior = sum(1 for r in anteriores if r.get("sku", "").startswith("SCRY-") and str(r.get("cantidad", "")) not in ("", "0"))
     if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
@@ -479,16 +470,14 @@ def main():
 
     if not args.html:
         completar_scryfall(filas, cache_scryfall(anteriores), completo=args.scryfall_completo)
-    nota = ""
-    if modo_scry(args.salida) == "mantener":
-        # Panel > Tienda: dejar lo que no coincide. Las publicaciones que ya no están en Scry siguen en la tienda.
-        leidas = {f["sku"] for f in filas}
-        quedan = [dict(r, cantidad="0") for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
-        filas += quedan
-        nota = f"Modo \"dejar lo que no coincide\": {len(quedan)} publicaciones que ya no están en Scry quedan con stock 0.\n"
+    # Lo que ya no está en Scry no se borra: queda con stock 0 (no se muestra ni se compra) y
+    # recupera su stock si vuelve a Scry (pedido de Guru, 19 dic 2026).
+    leidas = {f["sku"] for f in filas}
+    agotadas = [dict(r, cantidad="0") for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
+    filas += agotadas
     if args.resumen:
         with open(args.resumen, "w", encoding="utf-8") as f:
-            f.write(resumen(anteriores, filas) + nota)
+            f.write(resumen(anteriores, filas))
 
     extra = []
     if os.path.exists(args.extra):
