@@ -1,0 +1,6 @@
+# Todos los buscadores y asistentes pueden leer la tienda.
+User-agent: *
+Disallow: /admin.html
+Disallow: /cuenta.html
+
+Sitemap: https://highmarket.cl/sitemap.xml

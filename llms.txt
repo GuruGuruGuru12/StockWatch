@@ -1,0 +1,19 @@
+# Juaco's MTG Shop
+
+> Tienda en línea de cartas sueltas de Magic: The Gathering en Chile, con precios en pesos chilenos (CLP).
+
+- Sitio: https://highmarket.cl/
+- Qué vende: cartas sueltas (singles) de Magic: The Gathering, de todos los formatos. Solo venta.
+- Envíos: a todo Chile por Starken o Blue Express (por pagar).
+- Retiro: en Santiago, en Metro Santa Isabel o en la tienda Magic4ever.
+- Pago: transferencia, efectivo o tarjeta al retirar (con tarjeta se suma IVA).
+- Contacto: WhatsApp +56 9 7810 5680.
+- El stock y los precios se actualizan varias veces al día.
+
+## Páginas
+
+- [Todas las cartas en stock](https://highmarket.cl/cartas/): lista A-Z con enlace a cada carta, su precio y sus versiones.
+- [Cómo comprar](https://highmarket.cl/#como-comprar)
+- [Enlaces y contacto](https://highmarket.cl/links.html)
+- Cada carta tiene su página en https://highmarket.cl/carta/<nombre-en-ingles>/ (ej. /carta/lightning-bolt/).
+- Cada formato tiene su página en https://highmarket.cl/formato/<formato>/ (ej. /formato/modern/, /formato/pauper/).

@@ -6,7 +6,7 @@ name: Sincronizar stock desde Scry
 on:
   push:                       # también corre al cambiar el script o este archivo
     branches: [main]
-    paths: [sync_scry.py, stock_json.py, avisar_deseadas.py, formatos.json, .github/workflows/sync-scry.yml]
+    paths: [sync_scry.py, stock_json.py, paginas_seo.py, avisar_deseadas.py, formatos.json, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
   # Cada 3 horas, a los :17 (Scry está al tanto mientras prepara su API). GitHub atrasa o se salta
   # muchas ejecuciones programadas: con 4 al día llegaban a pasar 22 horas entre una y otra.
@@ -36,13 +36,18 @@ jobs:
           case "$(date -u +%H)" in 09|10) COMPLETO=true;; esac
           if [ "$COMPLETO" = "true" ]; then EXTRA=--scryfall-completo; fi
           python3 sync_scry.py --salida stock.csv --extra stock-extra.csv --resumen resumen.txt $EXTRA
+      # Una página por carta y por formato (carta/, formato/, cartas/, sitemap.xml) para que Google las encuentre.
+      # Si falla, el stock igual se guarda.
+      - name: Armar páginas para buscadores
+        continue-on-error: true
+        run: python3 paginas_seo.py
       - name: Guardar cambios
         run: |
           # stock.csv ya no se guarda en el repositorio (la página usa stock.json; pesaba 3,4 MB por commit).
-          if git diff --quiet -- stock.json textos.json && [ -z "$(git ls-files --others --exclude-standard stock.json textos.json)" ]; then echo "Sin cambios"; exit 0; fi
+          if [ -z "$(git status --porcelain -- stock.json textos.json carta formato cartas sitemap.xml)" ]; then echo "Sin cambios"; exit 0; fi
           git config user.name "sync-scry"
           git config user.email "sync-scry@users.noreply.github.com"
-          git add stock.json textos.json
+          git add -A stock.json textos.json carta formato cartas sitemap.xml
           # El mensaje lleva el resumen: cuántas cartas entraron, salieron y cambiaron de precio.
           { echo "Stock actualizado desde Scry"; echo; cat resumen.txt 2>/dev/null; } > mensaje.txt
           cat resumen.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
