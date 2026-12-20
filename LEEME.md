@@ -114,3 +114,20 @@ el detalle y el total ya escritos. También puede copiar o descargar el pedido c
 - Otros TCG: usa otro valor en `juego` (ej. `POKEMON`) y la columna `imagen`; aparece un filtro por juego.
 - Stock compartido con otros portales: el `sku` de cada fila sirve como identificador común para sincronizar
   más adelante.
+
+## Páginas para Google (SEO)
+
+El catálogo se dibuja con JavaScript, y Google ve esa portada casi vacía. Por eso `paginas_seo.py` arma páginas
+HTML simples, sin JavaScript, que sí se pueden indexar:
+
+- `carta/<nombre>/`: una por carta con stock (ej. `/carta/lightning-bolt/`), con sus versiones, precios y un botón
+  "Comprar" que abre esa carta en la tienda.
+- `formato/<id>/`: una por formato (Modern, Pauper, Commander...), con los mazos y qué cartas hay en stock.
+- `cartas/`: índice A-Z de todas las cartas, y `sitemap.xml` con todas las páginas.
+
+Lo corre la Action "Sincronizar stock desde Scry" después de cada lectura, con los precios del panel incluidos.
+No hay que tocar nada. Cuando una carta se agota, su página se borra. Los estilos están en `seo.css`.
+`robots.txt` y `llms.txt` dicen a buscadores y asistentes qué hay en el sitio.
+
+Después de publicar, agrega el sitio en [Google Search Console](https://search.google.com/search-console)
+y envía `https://highmarket.cl/sitemap.xml` (Sitemaps > Agregar). Google tarda semanas en indexar.

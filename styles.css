@@ -515,7 +515,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-v
 #condiciones { scroll-margin-top: 90px; }
 
 /* Pie de página con la información de la tienda */
-.foot-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; font-size: .85rem; }
+.foot-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 16px; font-size: .85rem; }
 .foot-cols div { display: flex; flex-direction: column; gap: 4px; }
 .foot-cols b { color: var(--text); font-size: .9rem; margin-bottom: 2px; }
 .foot-cols a { color: var(--accent); }
