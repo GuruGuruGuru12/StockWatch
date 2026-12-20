@@ -108,7 +108,8 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{e(url)}">
 <meta name="theme-color" content="#122623">
-<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/img/favicon.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_CL">
 <meta property="og:site_name" content="{e(TIENDA)}">
