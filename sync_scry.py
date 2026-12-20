@@ -269,6 +269,85 @@ def leer_tienda(tienda):
     return filas, total
 
 
+API_PAUSA_SEG = 2.1         # la API permite 30 consultas por minuto por credencial
+
+
+def api_get(ruta, params, intentos=4):
+    """GET a la API privada de Scry con HTTP Basic (MPS_API_KEY / MPS_API_SECRET). Respeta Retry-After."""
+    import base64
+    import urllib.error
+    import urllib.parse
+    par = f"{os.environ['MPS_API_KEY']}:{os.environ['MPS_API_SECRET']}".encode()
+    req = urllib.request.Request(f"{BASE}{ruta}?{urllib.parse.urlencode(params)}", headers={
+        "Authorization": "Basic " + base64.b64encode(par).decode(), "User-Agent": USER_AGENT,
+        "Accept": "application/json"})
+    for n in range(intentos):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise SystemExit(f"La API de Scry rechazó la credencial (HTTP {e.code}): revisa los secretos "
+                                 "MPS_API_KEY y MPS_API_SECRET. No se cambia nada.")
+            if e.code not in (429, 503) or n == intentos - 1:
+                raise SystemExit(f"La API de Scry respondió HTTP {e.code} en {ruta}: no se cambia nada.")
+            espera = int(e.headers.get("Retry-After") or 10 * (n + 1))
+        except (OSError, ValueError) as e:
+            if n == intentos - 1:
+                raise SystemExit(f"No se pudo leer la API de Scry ({e}): no se cambia nada.")
+            espera = 10 * (n + 1)
+        print(f"  reintento en {espera}s", flush=True)
+        time.sleep(espera)
+
+
+def api_a_fila(it):
+    """Convierte una carta de /api/v1/inventory en una fila del catálogo (o None si no se entiende)."""
+    cond = CONDICION.get(str(it.get("condition", "")).lower())
+    if not cond or not it.get("set_code") or not it.get("collector_number"):
+        print(f"  aviso: no entendí la carta {it.get('id')} ({it.get('name')!r}), se omite", file=sys.stderr)
+        return None
+    acabado = str(it.get("finish", "")).lower()
+    foil = "si" if ("foil" in acabado and "non" not in acabado) or "etched" in acabado else "no"
+    idioma = str(it.get("language", "")).upper()
+    return {
+        "juego": "MTG",
+        "nombre": " ".join(str(it["name"]).split()),
+        "edicion": it["set_code"].lower(),
+        "numero": it["collector_number"],
+        "idioma": "ES" if idioma == "SP" else idioma,   # Scry usa "sp" como alias histórico de español
+        "condicion": cond,
+        "foil": foil,
+        "precio": str(it.get("price_clp") or ""),
+        "cantidad": str(it.get("stock_available") or 0),
+        "imagen": "",
+        "notas": "Foil Etched" if "etched" in acabado else "",
+        "sku": f"SCRY-{it['id']}",
+        "acabado": "Etched Foil" if "etched" in acabado else "Foil" if foil == "si" else "Normal",
+    }
+
+
+def leer_api():
+    """Lee el catálogo completo por la API (inventory, paginado por ID). Devuelve (filas, tarjetas)
+    igual que leer_tienda: solo las cartas disponibles, como las mostraba la página pública."""
+    params = {"limit": 200}
+    if os.environ.get("SCRY_STORE_ID"):
+        params["store_id"] = os.environ["SCRY_STORE_ID"]
+    filas, total = [], 0
+    for _ in range(MAX_PAGINAS):
+        pagina = api_get("/api/v1/inventory", params)
+        datos = [it for it in pagina["data"] if (it.get("stock_available") or 0) > 0]
+        total += len(datos)
+        filas += [f for f in map(api_a_fila, datos) if f]
+        print(f"API: {total} cartas disponibles hasta el id {params.get('after_id', 0)}", flush=True)
+        if not pagina["meta"]["has_more"]:
+            break
+        params["after_id"] = pagina["meta"]["next_after_id"]
+        time.sleep(API_PAUSA_SEG)
+    if not total:
+        raise SystemExit("La API de Scry no trae cartas disponibles: no se cambia nada.")
+    return filas, total
+
+
 def completar_scryfall(filas, cache=None, completo=False):
     """Agrega imagen, tipo, colores, rareza y nombre de la edición desde Scryfall.
     Si Scryfall falla, las filas quedan sin esos datos y la página los busca sola."""
@@ -486,6 +565,8 @@ def main():
     if args.html:
         with open(args.html, encoding="utf-8") as f:
             filas, _, tarjetas = parsear(f.read())
+    elif os.environ.get("MPS_API_KEY") and os.environ.get("MPS_API_SECRET"):
+        filas, tarjetas = leer_api()
     elif args.tienda:
         filas, tarjetas = leer_tienda(args.tienda.strip().strip("/").split("/")[-1])
     else:
@@ -500,6 +581,12 @@ def main():
     if anterior and len(filas) < anterior * (1 - CAIDA_MAXIMA) and not args.forzar:
         raise SystemExit(f"Se leyeron {len(filas)} cartas y antes había {anterior}. "
                          "Parece una lectura incompleta: no se cambia el stock (usa --forzar si es real).")
+    # Los SKU (SCRY-<id>) amarran reservas, pedidos y avisos: si casi ninguno coincide con la lectura
+    # anterior, los ID cambiaron (por ejemplo, la API numera distinto que la página) y no se publica.
+    previos = {r["sku"] for r in anteriores if r.get("sku", "").startswith("SCRY-")}
+    if previos and len(previos & {f["sku"] for f in filas}) < 0.5 * len(filas) and not args.forzar:
+        raise SystemExit("Menos de la mitad de los SKU leídos existía antes: los ID de Scry cambiaron. "
+                         "No se cambia el stock (revisar antes de usar --forzar).")
     problemas = revisar(filas, tarjetas)
     if problemas and not args.forzar:
         raise SystemExit("La lectura se ve rara (" + "; ".join(problemas) + "). Puede que Scry haya cambiado "
