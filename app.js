@@ -501,7 +501,7 @@
   }
 
   // ------------------------------------------------- Secciones por formato
-  // formatos.json trae, por formato, los mazos Tier 1 y 2 y las cartas que juegan. Cada sección
+  // formatos.json trae, por formato, los mazos más jugados y las cartas que juegan. Cada sección
   // tiene su enlace (?formato=modern, ?formato=modern&mazo=domain-aggro) para mandárselo a un cliente.
   let FORMATOS = null;
   let seccion = null;  // { fm, mazo } mientras se ve una sección
@@ -510,9 +510,15 @@
   const claveCarta = (it) => claveNombre(it.nombreEn || it.nombre);
   async function cargarFormatos() {
     try {
-      const r = await fetch("formatos.json", { cache: "no-cache" });
+      const [r, rc] = await Promise.all(["formatos.json", "edhrec.json"].map((u) => fetch(u, { cache: "no-cache" })));
       if (!r.ok) return;
       const d = await r.json();
+      const edh = rc.ok ? await rc.json() : {};
+      if (edh.mazos) {  // Commander: los 100 comandantes más jugados de EDHREC, cada uno como un mazo
+        const i = d.formatos.findIndex((fm) => fm.id === "cedh");
+        d.formatos.splice(i < 0 ? d.formatos.length : i, 0, { id: "commander", nombre: "Commander", fuente: "EDHREC",
+          periodo: "top 100 comandantes del último año", actualizado: edh.actualizado, mazos: edh.mazos });
+      }
       for (const fm of d.formatos || []) {
         fm.todas = new Set();
         for (const m of fm.mazos) {
@@ -549,10 +555,12 @@
     const { fm, mazo } = seccion;
     const disp = items.filter((it) => it.cantidad > 0);
     $("#seccion-titulo").textContent = mazo ? `${mazo.nombre} · ${fm.nombre}` : `Lo que se juega en ${fm.nombre}`;
-    const fecha = FORMATOS.actualizado ? new Date(FORMATOS.actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
+    const actualizado = fm.actualizado || FORMATOS.actualizado;
+    const fecha = actualizado ? new Date(actualizado + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
     $("#seccion-nota").textContent = mazo
-      ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
-      : `Cartas de los mazos Tier 1 y 2 de ${fm.nombre} que tenemos en stock. Según ${FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
+      ? (mazo.tier ? `Cartas de ${mazo.nombre} (Tier ${mazo.tier}, ${String(mazo.meta).replace(".", ",")}% del metagame) que tenemos en stock.`
+        : `Cartas de los mazos de ${mazo.nombre}${mazo.mazos ? " (" + mazo.mazos.toLocaleString("es-CL") + " mazos en EDHREC)" : ""} que tenemos en stock.`)
+      : `Cartas de los mazos más jugados de ${fm.nombre} que tenemos en stock. Según ${fm.fuente || FORMATOS.fuente || "MTGTop8"}${fm.periodo || FORMATOS.periodo ? " (" + (fm.periodo || FORMATOS.periodo) + ")" : ""}${fecha ? ", actualizado el " + fecha : ""}.`;
     const chip = (m, n) => el("a", {
       href: "?formato=" + fm.id + (m ? "&mazo=" + m.id : ""), class: "chip" + ((m || null) === mazo ? " activo" : ""),
       "aria-current": (m || null) === mazo ? "true" : null,
