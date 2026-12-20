@@ -8,11 +8,10 @@ on:
     branches: [main]
     paths: [sync_scry.py, stock_json.py, paginas_seo.py, avisar_deseadas.py, formatos.json, .github/workflows/sync-scry.yml]
   workflow_dispatch:          # botón "Run workflow" para correrlo a mano
-  # Cada 3 horas, a los :17 (Scry está al tanto mientras prepara su API). GitHub atrasa o se salta
-  # muchas ejecuciones programadas: con 4 al día llegaban a pasar 22 horas entre una y otra.
-  # Pedir 8 al día deja la espera real en unas pocas horas. Cada lectura tarda ~8 minutos.
+  # Cada hora, a los :17. Con la API de Scry cada lectura tarda ~2 minutos (leyendo la página
+  # pública eran ~8). GitHub a veces atrasa o se salta ejecuciones programadas.
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"
 
 # Nunca dos lecturas a la vez: si una sigue corriendo, la siguiente espera.
 concurrency:
@@ -30,10 +29,14 @@ jobs:
       - name: Leer tienda y generar el stock
         env:
           SCRY_TIENDA: ${{ vars.SCRY_TIENDA || 'juaco-s-mtg-shop' }}
+          # Con estos dos secretos lee por la API privada de Scry; sin ellos, lee la página pública como antes.
+          MPS_API_KEY: ${{ secrets.MPS_API_KEY }}
+          MPS_API_SECRET: ${{ secrets.MPS_API_SECRET }}
+          SCRY_STORE_ID: ${{ vars.SCRY_STORE_ID || '175' }}
           # Scryfall completo una vez al día (06:17) y al correrlo a mano; el resto reusa lo ya guardado.
           COMPLETO: ${{ github.event_name != 'schedule' }}
         run: |
-          case "$(date -u +%H)" in 09|10) COMPLETO=true;; esac
+          case "$(date -u +%H)" in 09) COMPLETO=true;; esac
           if [ "$COMPLETO" = "true" ]; then EXTRA=--scryfall-completo; fi
           python3 sync_scry.py --salida stock.csv --extra stock-extra.csv --resumen resumen.txt $EXTRA
       # Una página por carta y por formato (carta/, formato/, cartas/, sitemap.xml) para que Google las encuentre.

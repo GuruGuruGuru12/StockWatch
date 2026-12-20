@@ -4,14 +4,23 @@
 idioma, condición, foil, precio y cantidad), las completa con Scryfall y escribe `stock.json`
 (lo que lee la página) y `textos.json` (texto de reglas, que se baja solo al buscar por texto).
 
-**Estado:** se pide cada 3 horas (Scry está al tanto mientras prepara su API). GitHub atrasa o se salta
-muchas ejecuciones programadas, así que en la práctica pasan varias horas entre una y otra; por eso las
-reservas de pedidos duran 48 h (`horasReserva` en config.js) y el panel avisa si la última sincronización
-tiene más de 12 horas. Tu tienda es `juaco-s-mtg-shop` (~9.000 publicaciones, ~180 páginas: unos 8 minutos).
-Cuando salga la API de Scry, conviene cambiar el script para usarla.
+**Estado:** desde dic 2026 lee por la **API privada de Scry** (`/api/v1/inventory`, tienda 175) cuando están
+los secretos `MPS_API_KEY` y `MPS_API_SECRET`; tarda ~2 minutos y corre cada hora. Sin esos secretos vuelve a
+leer la página pública (`juaco-s-mtg-shop`, ~8 minutos). La API entrega `stock_available`, que ya descuenta
+pausas y apartados del punto de venta de Scry. Las reservas de pedidos duran 48 h (`horasReserva` en
+config.js) y el panel avisa si la última sincronización tiene más de 12 horas.
+
+### Conectar la API (una vez)
+1. En Scry: Cuenta → API e integraciones → Generar credencial. Copia la API key y el API secret
+   (el secret se ve una sola vez). No los pegues en el chat, correos ni capturas.
+2. En GitHub: Settings > Secrets and variables > Actions > pestaña **Secrets** > New repository secret:
+   `MPS_API_KEY` = la API key, y otro `MPS_API_SECRET` = el API secret.
+3. Actions > "Sincronizar stock desde Scry" > Run workflow. En el registro debe decir "API: … cartas disponibles".
+4. Si alguna vez se filtran: en Scry, Revocar credencial, genera otra y reemplaza los dos secretos.
 
 ## Qué hace
-- Lee `marketplace.scry.cl/<tu-tienda>`, `/pagina/50`, `/pagina/100`… una página a la vez, con 1 segundo de pausa, conexión reutilizada y gzip. Los datos de Scryfall se reusan de la lectura anterior y se refrescan completos una vez al día.
+- Con la API: pide el catálogo de 200 en 200 (paginación por ID), con 2 segundos de pausa (Scry permite 30 consultas por minuto). Solo publica lo que tiene `stock_available` mayor a 0, y respeta `Retry-After` si Scry pide esperar.
+- Sin la API: lee `marketplace.scry.cl/<tu-tienda>`, `/pagina/50`, `/pagina/100`… una página a la vez, con 1 segundo de pausa, conexión reutilizada y gzip. Los datos de Scryfall se reusan de la lectura anterior y se refrescan completos una vez al día.
 - Condiciones: NM→NM, EX→LP, VG→MP, G→HP. Foil Etched queda como foil con nota "Foil Etched".
 - `sku` = `SCRY-<id de publicación>`, para cruzar con otros portales más adelante.
 - Si agregas `stock-extra.csv` (mismas columnas), esas filas se suman al final (otros TCG, cartas fuera de Scry).
@@ -23,6 +32,8 @@ Cuando salga la API de Scry, conviene cambiar el script para usarla.
 No toca el stock publicado si:
 - la primera página no trae publicaciones (nombre de tienda mal o bloqueo anti-bots),
 - el total cae más de 20% respecto de la lectura anterior,
+- menos de la mitad de los SKU leídos existía antes (los ID de Scry cambiaron: reservas y avisos quedarían descolgados),
+- la API rechaza la credencial (401/403) o no responde,
 - más de 5% de las publicaciones viene sin precio, sin stock o no se entiende (señal de que Scry cambió su página).
 
 En esos casos la Action termina en rojo y `avisar_falla.py` te manda un correo con el enlace (usa los
