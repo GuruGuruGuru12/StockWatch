@@ -1301,7 +1301,6 @@
 
   // ------------------------------------------------------------ Inicio
   document.addEventListener("DOMContentLoaded", () => {
-    if (CFG.nombre) window.pintarMarca($("#store-name"), CFG.nombre);
     $("#login-supa").hidden = !SUPA; $("#login-token").hidden = SUPA;
     $("#enviar-codigo").addEventListener("click", pedirCodigo);
     $("#email").addEventListener("keydown", (e) => { if (e.key === "Enter") pedirCodigo(); });

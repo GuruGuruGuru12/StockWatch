@@ -32,7 +32,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 
 TIENDA_URL = "https://highmarket.cl/"
-NOMBRE_TIENDA = "Juaco's MTG Shop"
+NOMBRE_TIENDA = "High Market TCG"
 
 
 def norm(s):
@@ -115,7 +115,7 @@ def armar_correo(cartas):
         link = TIENDA_URL + "#buscar=" + urllib.parse.quote(c["buscar"])
         filas_txt.append(f"- {c['nombre']}{ed}: {uds}{desde}\n  {link}")
         filas_html.append(
-            f'<tr><td style="padding:10px 0;border-bottom:1px solid #3b3b40;color:#f3ead8;">'
+            f'<tr><td style="padding:10px 0;border-bottom:1px solid #3b3b40;color:#f6ecd9;">'
             f'<a href="{html.escape(link)}" style="color:#dda15e;font-weight:700;text-decoration:none;">{html.escape(c["nombre"])}</a>'
             f'{html.escape(ed)}<br><span style="color:#b8b4ab;font-size:13px;">{html.escape(uds + desde)}</span></td></tr>')
     una = len(cartas) == 1
@@ -124,17 +124,18 @@ def armar_correo(cartas):
     texto = (f"¡Hola!\n\n{intro}\n\n" + "\n".join(filas_txt) +
              "\n\nEl stock es limitado y se vende por orden de llegada. Para pedirla, agrégala al pedido en la tienda "
              "y envíalo por WhatsApp.\n\nSi ya no la buscas, sácala de tu lista en Mi cuenta y no te avisaremos más.\n\n"
-             f"{NOMBRE_TIENDA}\n{TIENDA_URL}")
+             f"{NOMBRE_TIENDA} (antes Juaco's MTG Shop)\n{TIENDA_URL}")
     cuerpo = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#161618;border:1px solid #3b3b40;border-radius:14px;overflow:hidden;">
 <tr><td style="padding:0;line-height:0;"><img src="{TIENDA_URL}img/email/banner.jpg" width="520" alt="{html.escape(NOMBRE_TIENDA)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;"></td></tr>
-<tr><td style="padding:26px 28px 6px;color:#f3ead8;font-size:16px;line-height:1.5;">
+<tr><td style="padding:26px 28px 6px;color:#f6ecd9;font-size:16px;line-height:1.5;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#dda15e;">{html.escape(intro)}</p></td></tr>
-<tr><td style="padding:0 28px;color:#f3ead8;font-size:15px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{''.join(filas_html)}</table></td></tr>
+<tr><td style="padding:0 28px;color:#f6ecd9;font-size:15px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{''.join(filas_html)}</table></td></tr>
 <tr><td style="padding:18px 28px 8px;" align="center"><a href="{TIENDA_URL}" style="display:inline-block;background:#dda15e;color:#1a1408;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none;">Ir a la tienda</a></td></tr>
 <tr><td style="padding:14px 28px 24px;color:#b8b4ab;font-size:13px;line-height:1.5;">
 <p style="margin:0 0 6px;">El stock es limitado y se vende por orden de llegada. Agrégala al pedido y envíalo por WhatsApp.</p>
-<p style="margin:0;">Si ya no la buscas, sácala de tu lista en <a href="{TIENDA_URL}cuenta.html" style="color:#dda15e;">Mi cuenta</a> y no te avisaremos más.</p></td></tr>
+<p style="margin:0;">Si ya no la buscas, sácala de tu lista en <a href="{TIENDA_URL}cuenta.html" style="color:#dda15e;">Mi cuenta</a> y no te avisaremos más.</p>
+<p style="margin:6px 0 0;">{html.escape(NOMBRE_TIENDA)}, antes Juaco's MTG Shop.</p></td></tr>
 </table></td></tr></table>"""
     return asunto, texto, cuerpo
 

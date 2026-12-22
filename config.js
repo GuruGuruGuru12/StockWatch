@@ -2,8 +2,8 @@
 //  CONFIGURACIÓN DE LA TIENDA: lo único que necesitas editar.
 // =====================================================================
 window.TIENDA = {
-  // Nombre que aparece arriba en la página y en el mensaje de WhatsApp.
-  nombre: "Juaco's MTG Shop",
+  // Nombre que aparece en la pestaña y en los mensajes de WhatsApp (el logo de arriba es img/logo.svg).
+  nombre: "High Market TCG",
   lema: "Cartas sueltas de Magic: The Gathering en Chile",
 
   // Tu número de WhatsApp con código de país, sin "+", espacios ni guiones.
@@ -49,7 +49,7 @@ window.TIENDA = {
   avisoPedido: true,
 
   // Aviso destacado arriba del catálogo (déjalo en "" para no mostrar nada).
-  aviso: "",
+  aviso: "Juaco's MTG Shop ahora es High Market TCG. Es la misma tienda: tu cuenta, tus puntos y tus pedidos siguen igual.",
 
   // Enlaces a tus redes, se muestran arriba a la derecha.
   redes: [

@@ -19,7 +19,7 @@
 import nodemailer from "npm:nodemailer@6.9.16";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
-const TIENDA = "Juaco's MTG Shop";
+const TIENDA = "High Market TCG";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -301,7 +301,7 @@ function correoCliente(p: Pedido, transferencia: string) {
         <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega)}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
         <div style="margin-top:12px;padding:10px 12px;background:#212124;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>`;
-  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
+  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} (antes Juaco's MTG Shop) · Si tienes dudas, responde este correo.`);
   const txt = [`Pedido #${p.id} recibido. ¡Gracias, ${p.nombre}!`,
     "Tus cartas quedan apartadas por 7 días. Te contactamos para confirmar el stock y coordinar la entrega.", "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre} (${i.detalle}): ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
@@ -416,7 +416,7 @@ function correoCambio(x: any, antes: any, motivo: string, transferencia: string)
         <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.entrega || "por coordinar")}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
         ${comoPagar ? `<div style="margin-top:12px;padding:10px 12px;background:#212124;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>` : ""}`;
-  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
+  const html = marco(cabeza, filasCartas(p, false), `${TIENDA} (antes Juaco's MTG Shop) · Si tienes dudas, responde este correo.`);
   const txt = [`Tu pedido #${p.id} cambió.`, motivo ? `Motivo: ${motivo}` : "", ...cambios, "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre}${i.detalle ? ` (${i.detalle})` : ""}: ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),
     "", `Total: ${total}`, "", comoPagar].join("\n");
