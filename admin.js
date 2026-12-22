@@ -744,6 +744,7 @@
     }
     if (yo !== cargandoDash) return;
     const r = m.resumen, a = m.anterior;
+    renderScry(dias, yo, r.ventas);
     $("#m-status").textContent = m.desde ? `Desde el ${new Date(m.desde).toLocaleDateString("es-CL")} hasta hoy` : "Desde el primer pedido";
     $("#m-kpis").replaceChildren(
       tile("Ventas cobradas", CLP.format(r.ventas), variacion(r.ventas, a && a.ventas) || `${r.pedidos_cobrados} pedidos pagados o enviados`),
@@ -762,6 +763,27 @@
       txt: `${CLP.format(c.monto)} · ${c.pedidos} ${c.pedidos === 1 ? "pedido" : "pedidos"}` })), "Sin pedidos en este período."));
     $("#m-deseadas").replaceChildren(barras(m.top_deseadas.map((d) => ({ l: d.nombre, v: d.clientes,
       txt: `${d.clientes} ${d.clientes === 1 ? "cliente" : "clientes"}` })), "Nadie ha marcado cartas deseadas todavía."));
+  }
+
+  // Ventas pagadas de Scry (las copia ventas_scry.py después de cada sincronización) y el total de los dos canales.
+  async function renderScry(dias, yo, web) {
+    let s;
+    try { s = await C.rest("rpc/metricas_scry", { method: "POST", body: { dias } }); }
+    catch (e) {
+      if (yo !== cargandoDash) return;
+      $("#m-scry").replaceChildren(); $("#m-scry-cartas").replaceChildren();
+      $("#m-scry-status").textContent = e.status === 404 ? "Falta activar las ventas de Scry: corre supabase/17-ventas-scry.sql en Supabase (SQL Editor)."
+        : "No se pudieron cargar las ventas de Scry.";
+      return;
+    }
+    if (yo !== cargandoDash) return;
+    $("#m-scry-status").textContent = s.sin_detalle ? `Los totales están completos. Falta traer las cartas de ${NUM.format(s.sin_detalle)} ventas; llegan en las próximas sincronizaciones.` : "";
+    $("#m-scry").replaceChildren(
+      tile("Vendido en Scry", CLP.format(s.ventas), variacion(s.ventas, s.ventas_antes)),
+      tile("Ventas pagadas en Scry", NUM.format(s.pedidos), `${NUM.format(s.unidades)} cartas vendidas`),
+      tile("Total de ambos canales", CLP.format(web + s.ventas), web + s.ventas ? `${Math.round((web / (web + s.ventas)) * 100)}% por la web y el panel` : ""));
+    $("#m-scry-cartas").replaceChildren(barras(s.top_cartas.map((c) => ({ l: c.nombre, v: c.unidades,
+      txt: `${c.unidades} u. · ${CLP.format(c.monto)}` })), "Sin ventas en este período."));
   }
 
   function salir() {

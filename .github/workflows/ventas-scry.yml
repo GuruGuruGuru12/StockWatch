@@ -1,0 +1,31 @@
+# Copia las ventas pagadas de Scry a Supabase para la pestaña Métricas del panel (ventas_scry.py).
+# Va aparte de sync-scry.yml para no demorar el stock ni el botón "Sincronizar ahora"; parte cuando esa termina.
+name: Traer ventas de Scry
+
+on:
+  workflow_run:
+    workflows: [Sincronizar stock desde Scry]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ventas-scry
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ventas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+      - name: Copiar ventas pagadas
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MPS_API_KEY: ${{ secrets.MPS_API_KEY }}
+          MPS_API_SECRET: ${{ secrets.MPS_API_SECRET }}
+          SCRY_STORE_ID: ${{ vars.SCRY_STORE_ID || '175' }}
+        run: python3 ventas_scry.py
