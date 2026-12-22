@@ -1,6 +1,6 @@
 /* Página Mi cuenta */
 .mc { max-width: 960px; }
-.mc-card { background: rgba(23,48,45,.94); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.mc-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
 .mc-login { max-width: 460px; margin: 30px auto; }
 .mc-login h2, .mc-hola h2 { color: var(--accent); margin: 0 0 6px; }
 .mc-hola { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin: 16px 0 10px; }

@@ -23,5 +23,5 @@ Si una de estas skills no está instalada en la sesión, usa la más parecida di
 ## Reglas del sitio
 
 - Al cambiar `styles.css` o `app.js`, sube el `?v=` en `index.html`, `cuenta.html` y `admin.html` para que los navegadores no usen la versión vieja.
-- Estética de la marca: verde azulado oscuro, ocre/amarillo y Poppins (servida desde `fonts/`). El ocre es para precios y acciones.
+- Estética de la marca: fondo negro con paneles gris carbón, ocre/amarillo y Poppins (servida desde `fonts/`). El ocre es para precios y acciones.
 - Pruebas visuales en celular y escritorio antes de abrir un PR; la mayoría de los clientes compra desde el celular.

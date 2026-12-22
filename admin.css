@@ -1,7 +1,7 @@
 /* Estilos solo del panel de administrador */
 .adm-top { display: flex; gap: 14px; align-items: center; }
 .adm-top button, .adm-list button { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 7px 12px; }
-.adm-card { background: rgba(23,48,45,.94); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; max-width: 760px; margin: 20px auto; }
+.adm-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; max-width: 760px; margin: 20px auto; }
 .adm-card h2, main h2 { color: var(--accent); font-weight: 700; margin: 0 0 10px; font-size: 1.15rem; }
 .adm-card label, .adm-grid label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); margin: 10px 0; }
 .adm-card input:not([type=checkbox]), .adm-card select, .adm-precio {
@@ -17,7 +17,7 @@
 .adm-save { display: flex; align-items: center; gap: 12px; }
 .adm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; max-width: none; }
 .adm-wide { grid-column: 1 / -1; }
-.adm-table-wrap { overflow-x: auto; background: rgba(23,48,45,.9); border: 1px solid var(--line); border-radius: var(--radius); }
+.adm-table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .adm-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .adm-table th, .adm-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .adm-table th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
@@ -57,7 +57,7 @@
 .dash-kpi-v { font-size: 1.45rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dash-kpi-n { color: var(--muted); font-size: .78rem; }
 .dash-kpi-v.dash-chico { font-size: 1rem; }
-.dash-card { background: rgba(23,48,45,.9); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
+.dash-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
 .dash-card h2, .dash-h { font-size: 1rem; margin: 0 0 10px; }
 .dash-h { margin-top: 10px; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 14px; }
@@ -69,7 +69,7 @@
 .dash-grid-l { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
 .dash-base { stroke: var(--muted); stroke-width: 1; }
 .dash-ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.dash-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--panel-2, #17302d); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.dash-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .82rem; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .dash-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(60px, 1fr) auto; gap: 8px 10px; align-items: center; font-size: .86rem; grid-auto-flow: row dense; }
 .dash-bar-l { grid-column: 1; }
 .dash-bar-t { grid-column: 2; }
