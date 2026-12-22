@@ -182,7 +182,7 @@
     $("#login-msg").textContent = "";
     for (const b of document.querySelectorAll("[data-solo-supa]")) b.hidden = !SUPA;
     await Promise.all([cargarStock(), cargarReservas()]);
-    llenarTienda();
+    llenarTienda(); llenarModos();
     leerTienda(); original = JSON.stringify(AJ);  // mismo contenido en el orden del formulario: no cuenta como cambio
     renderFilas();
     renderExtras();
@@ -351,7 +351,7 @@
       const id = ((c.img || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/) || [""])[0];
       filas.push([c.nombre_en || c.nombre, (c.edicion || "").toUpperCase(), c.edicion_nombre, c.numero,
         /etched/i.test(c.acabado) ? "etched" : c.acabado !== "Normal" ? "foil" : "normal", c.rareza,
-        Math.max(0, (parseInt(c.cantidad, 10) || 0) - n), "", id, "", "false", "false", "false",
+        Math.max(0, (parseInt(c.cantidad_scry || c.cantidad, 10) || 0) - n), "", id, "", "false", "false", "false",
         MB_CONDICION[c.condicion] || "near_mint", (c.idioma || "en").toLowerCase(), "false", "USD", ahora]);
     }
     if (!filas.length) { $("#sp-msg").textContent = "Ninguna de estas cartas está en el stock de Scry."; return; }
@@ -652,10 +652,80 @@
   async function avisoSync() {
     const f = await ultimaSync();
     const a = $("#aviso-sync");
+    $("#sync-ultima").textContent = f ? `Última: ${hace(f)}` : "";
     if (!f || Date.now() - f < 12 * 3600000) { a.hidden = true; return; }
     a.replaceChildren(`La última sincronización con Scry fue ${hace(f)}. Lo vendido en Scry desde entonces todavía aparece en la tienda. `,
-      el("a", { href: `https://github.com/${REPO}/actions/workflows/sync-scry.yml`, target: "_blank", rel: "noopener" }, "Correrla ahora (botón Run workflow)"));
+      SUPA ? el("button", { type: "button", class: "link-btn", onclick: () => { document.querySelector('.adm-bar .tabs [data-tab="cartas"]').click(); sincronizar(); } }, "Sincronizar ahora")
+        : el("a", { href: `https://github.com/${REPO}/actions/workflows/sync-scry.yml`, target: "_blank", rel: "noopener" }, "Correrla ahora (botón Run workflow)"));
     a.hidden = false;
+  }
+
+  // ---------- Botón "Sincronizar ahora": la función "sync-scry" de Supabase lanza la GitHub Action y dice en qué etapa va
+  async function pedirSync(metodo, id) {
+    const sb = CFG.supabase || {};
+    const r = await fetch(sb.url.replace(/\/$/, "") + "/functions/v1/sync-scry" + (id ? "?id=" + id : ""), { method: metodo,
+      headers: { apikey: sb.anonKey, Authorization: "Bearer " + await C.token() } });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(res.error || "error " + r.status);
+    return res;
+  }
+  // [desde %, hasta %, segundos que suele tardar, texto]. Dentro de cada etapa la barra avanza por tiempo: GitHub solo avisa al cambiar de etapa.
+  const ETAPAS = {
+    cola: [0, 8, 20, "1 de 4 · Esperando turno en GitHub…"],
+    leer: [8, 70, 130, "2 de 4 · Leyendo las cartas de Scry…"],
+    guardar: [70, 80, 10, "3 de 4 · Guardando el stock nuevo…"],
+    publicar: [80, 98, 65, "4 de 4 · Publicando en la web…"],
+  };
+  const SYNC_MAX = 20 * 60000;
+  async function sincronizar() {
+    const btn = $("#sync"), msg = $("#sync-msg");
+    if (btn.disabled) return;
+    if (hayCambios()) { msg.textContent = "Tienes cambios sin guardar. Presiona \"Guardar cambios\" y después sincroniza."; return; }
+    btn.disabled = true; btn.textContent = "Sincronizando…"; msg.textContent = "Partiendo…";
+    const inicio = Date.now();
+    let etapa = "cola", desdeEtapa = inicio;
+    const pintar = () => {
+      const [a, b, dura] = ETAPAS[etapa], s = Math.round((Date.now() - inicio) / 1000);
+      $("#sync-barra").value = a + (b - a) * Math.min(1, (Date.now() - desdeEtapa) / 1000 / dura);
+      $("#sync-tiempo").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · suele tardar unos 4 minutos. Puedes seguir usando el panel; no lo cierres si quieres ver el resultado.`;
+    };
+    let reloj = 0;
+    try {
+      const { id, enCurso } = await pedirSync("POST");
+      $("#sync-avance").hidden = false; pintar(); reloj = setInterval(pintar, 1000);
+      let fallas = 0, a = { etapa };
+      while (a.etapa !== "listo") {
+        msg.textContent = (enCurso ? "Ya había una en curso, te muestro esa. " : "") + ETAPAS[etapa][3];
+        await new Promise((ok) => setTimeout(ok, 5000));
+        if (Date.now() - inicio > SYNC_MAX) throw new Error("está tardando más de 20 minutos. Revisa más tarde la hora de la última sincronización");
+        try { a = await pedirSync("GET", id); fallas = 0; }
+        catch (e) { if (++fallas > 5) throw e; continue; }  // un corte corto de internet no corta el seguimiento
+        if (a.etapa === "error") throw Object.assign(new Error(a.cancelada ? "GitHub la canceló porque partió otra" : "no se cambió el stock"), { url: a.url });
+        if (ETAPAS[a.etapa] && a.etapa !== etapa) { etapa = a.etapa; desdeEtapa = Date.now(); }
+      }
+      $("#sync-barra").value = 100;
+      msg.textContent = `Listo. ${a.resumen || ""}`;
+      syncPromesa = null; avisoSync();
+      await cargarStock(); renderFilas();
+    } catch (e) {
+      msg.replaceChildren(`No terminó: ${e.message}. `, e.url ? el("a", { href: e.url, target: "_blank", rel: "noopener" }, "Ver el motivo en GitHub") : "");
+    } finally {
+      clearInterval(reloj); $("#sync-avance").hidden = true;
+      btn.disabled = false; btn.textContent = "Sincronizar ahora";
+    }
+  }
+  // Reflejar Scry o mantener lo de la web: se guarda con "Guardar cambios" y lo aplica sync_scry.py.
+  const MODOS = { precios: "#modo-precios", cantidades: "#modo-cantidades" };
+  function llenarModos() {
+    for (const [k, s] of Object.entries(MODOS)) $(s).value = (AJ.scry || {})[k] === "mantener" ? "mantener" : "reflejar";
+  }
+  function cambiarModo() {
+    AJ.scry = Object.fromEntries(Object.entries(MODOS).map(([k, s]) => [k, $(s).value]));
+    marcarCambios();
+  }
+  function contarAMano() {
+    const p = Object.keys(AJ.precios).length, c = Object.values(AJ.cambios).filter((x) => x.cantidad != null).length;
+    $("#modo-mano").textContent = p || c ? `Aparte, ${p} con precio y ${c} con cantidad puestos a mano no siguen a Scry. Búscalas abajo con los filtros "Con precio cambiado" y "Editadas a mano".` : "";
   }
   const NOMBRE_ESTADO = { pendiente: "Pendientes", confirmado: "Confirmados", pagado: "Pagados", enviado: "Enviados", entregado: "Entregados", cancelado: "Cancelados" };
   let cargandoDash = 0;
@@ -1005,9 +1075,9 @@
             title: "Descuenta 1 unidad de la tienda hasta que la bajes en Scry (venta en persona, por WhatsApp, etc.)",
             disabled: r.cantidad - (reservadas.get(r.sku) || 0) <= 0, onclick: (e) => venderUna(r, e.currentTarget) }, "Vendí 1")] : null,
           reservadas.get(r.sku) ? [" ", el("button", { type: "button", class: "link-btn", onclick: (e) => deshacerVenta(r, e.currentTarget) }, "Deshacer")] : null),
-        el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.precio) : "—"),
+        el("td", {}, r.extra ? "—" : r.precio ? CLP.format(r.raw.precio_scry || r.precio) : "—"),
         el("td", {}, el("input", { type: "number", min: "0", step: "1", class: "adm-precio", value: r.extra ? (r.precio || "") : (precioWeb ?? ""),
-          placeholder: r.extra ? "" : "= Scry", "aria-label": "Precio web",
+          placeholder: r.extra ? "" : r.raw.precio_scry ? String(r.precio) : "= Scry", "aria-label": "Precio web",
           onchange: (e) => {
             const v = e.target.value.trim();
             if (r.extra) { const x = AJ.extra.find((y) => y.sku === r.sku); if (x) x.precio = v; }
@@ -1296,6 +1366,7 @@
     $("#guardar").disabled = !c;
     // La barra de guardar solo aparece con cambios: pedidos, puntos y "Vendí 1" se guardan al instante.
     $(".adm-save").hidden = !c;
+    contarAMano();
     $("#pendientes").textContent = c ? "Tienes cambios sin guardar en cartas o tienda" : "";
   }
 
@@ -1344,6 +1415,8 @@
     $("#logout").addEventListener("click", salir);
     $("#avisos").addEventListener("click", activarAvisos);
     $("#guardar").addEventListener("click", guardar);
+    $("#sync").addEventListener("click", sincronizar);
+    for (const s of Object.values(MODOS)) $(s).addEventListener("change", cambiarModo);
     let deb;
     $("#q").addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(renderFilas, 200); });
     $("#q-filtro").addEventListener("change", renderFilas);

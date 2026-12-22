@@ -28,12 +28,31 @@ config.js) y el panel avisa si la última sincronización tiene más de 12 horas
 - `stock.csv` se sigue escribiendo para usarlo en tu computador, pero ya **no se guarda en el repositorio**.
 - El mensaje de cada commit "Stock actualizado desde Scry" trae el resumen: cartas nuevas, las que se fueron y los cambios de precio.
 
+## Botón "Sincronizar ahora" y reflejar o mantener (panel > Cartas)
+- **Sincronizar ahora** lanza esta misma Action y muestra en qué etapa va (turno, lectura, guardado, publicación).
+  Lo hace la función `sync-scry` de Supabase, solo para administradores: el token de GitHub nunca llega al navegador.
+  Dentro de cada etapa la barra avanza por tiempo estimado, porque GitHub solo avisa al cambiar de etapa.
+- **Precios** y **Cantidades** se eligen por separado: reflejar Scry o mantener lo que ya tiene la web. Vale para el botón y
+  para la sincronización automática. Las cartas nuevas siempre entran con lo de Scry. Al mantener cantidades la web no sube
+  el stock, pero sí lo baja cuando baja en Scry; una carta agotada que vuelve entra con la cantidad de Scry.
+- El precio mínimo de cartas jugadas se aplica igual al mantener precios. Lo puesto a mano en una carta sigue mandando.
+- Al volver a "Reflejar", la siguiente sincronización trae todo lo de Scry.
+- `python3 prueba_mantener.py` prueba esas reglas.
+
+### Conectar el botón (una vez)
+1. En GitHub: Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token.
+   Repository access: *Only select repositories* > StockWatch. Permissions > Repository > **Actions: Read and write**. Nada más.
+2. En Supabase: Edge Functions > Secrets > `GITHUB_SYNC_TOKEN` = ese token. No lo pegues en el chat ni en el código.
+3. Publica la función `supabase/functions/sync-scry/index.ts` con el nombre `sync-scry` (con "Verify JWT" activado).
+Cuando el token venza, el panel lo dice: crea otro y reemplaza el secreto.
+
 ## Cuándo NO publica (y te avisa por correo)
 No toca el stock publicado si:
 - la primera página no trae publicaciones (nombre de tienda mal o bloqueo anti-bots),
 - el total cae más de 20% respecto de la lectura anterior,
 - menos de la mitad de los SKU leídos existía antes (los ID de Scry cambiaron: reservas y avisos quedarían descolgados),
 - la API rechaza la credencial (401/403) o no responde,
+- no se pudieron leer los ajustes del panel (no se sabría si había que mantener precios o cantidades),
 - más de 5% de las publicaciones viene sin precio, sin stock o no se entiende (señal de que Scry cambió su página).
 
 En esos casos la Action termina en rojo y `avisar_falla.py` te manda un correo con el enlace (usa los

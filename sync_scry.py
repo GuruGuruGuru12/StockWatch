@@ -43,7 +43,9 @@ COLUMNAS = ["juego", "nombre", "edicion", "numero", "idioma", "condicion",
             # Datos de Scryfall, para que la página no tenga que pedirlos (ahorra memoria):
             "img", "tipo", "colores", "rareza", "edicion_nombre",
             # Para la búsqueda avanzada:
-            "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto", "nombre_en"]
+            "acabado", "cmc", "mana", "ci", "legal", "pt", "variante", "artista", "texto", "nombre_en",
+            # Lo que dice Scry, solo cuando la web mantiene otra cosa (ver mantener):
+            "precio_scry", "cantidad_scry"]
 CAMPOS_SCRYFALL = ["img", "tipo", "colores", "rareza", "edicion_nombre", "cmc", "mana", "ci",
                    "legal", "pt", "variante", "artista", "texto", "nombre_en"]
 
@@ -546,6 +548,36 @@ def precio_minimo(filas, jugadas):
             f["precio"] = str(PRECIO_MINIMO)
 
 
+def leer_modo(intentos=3):
+    """Qué mantiene la web en vez de reflejar Scry (panel > Cartas): {"precios": "mantener", "cantidades": "mantener"}.
+    Si no se puede leer no se publica: suponer "reflejar" borraría los precios y cantidades que se querían mantener."""
+    from paginas_seo import leer_ajustes_supabase
+    for n in range(intentos):
+        try:
+            return leer_ajustes_supabase().get("scry") or {}
+        except Exception as e:  # noqa: BLE001 - cualquier falla termina igual: no publicar
+            if n == intentos - 1:
+                raise SystemExit(f"No se pudieron leer los ajustes del panel ({e}): no se cambia nada.")
+            time.sleep(10 * (n + 1))
+
+
+def mantener(filas, anteriores, modo):
+    """Deja el precio o la cantidad que ya tenía la web, según el modo. Las cartas nuevas entran con lo de Scry."""
+    antes = {r["sku"]: r for r in anteriores if r.get("sku")}
+    for f in filas:
+        a = antes.get(f["sku"], {})
+        precio, cantidad = int(a.get("precio") or 0), int(a.get("cantidad") or 0)
+        de_scry = f["precio"], f["cantidad"]
+        if modo.get("precios") == "mantener" and precio:
+            f["precio"] = str(precio)
+        # La cantidad no sube, pero sí baja: si no, lo vendido volvería a aparecer. Una agotada que vuelve entra con lo de Scry.
+        if modo.get("cantidades") == "mantener" and cantidad:
+            f["cantidad"] = str(min(cantidad, int(f["cantidad"])))
+        # El panel los usa: el CSV para Scry debe restar del stock de Scry, no del que mantiene la web.
+        f["precio_scry"] = de_scry[0] if f["precio"] != de_scry[0] else ""
+        f["cantidad_scry"] = de_scry[1] if f["cantidad"] != de_scry[1] else ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("tienda", nargs="?", default=os.environ.get("SCRY_TIENDA"))
@@ -601,6 +633,8 @@ def main():
     leidas = {f["sku"] for f in filas}
     agotadas = [dict(r, cantidad="0") for r in anteriores if r.get("sku", "").startswith("SCRY-") and r["sku"] not in leidas]
     filas += agotadas
+    if not args.html:
+        mantener(filas, anteriores, leer_modo())
     precio_minimo(filas, cartas_jugadas(os.path.dirname(os.path.abspath(__file__))))
     if args.resumen:
         with open(args.resumen, "w", encoding="utf-8") as f:

@@ -13,8 +13,7 @@
   <meta name="theme-color" content="#0b0b0c">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css?v=37">
-  <link rel="stylesheet" href="admin.css?v=14">
-  <link rel="stylesheet" href="admin.css?v=15">
+  <link rel="stylesheet" href="admin.css?v=16">
 </head>
 <body>
   <header class="top">
@@ -117,6 +116,25 @@
       </div>
 
       <div data-panel="cartas">
+        <section id="scry" class="adm-card adm-scry" data-solo-supa hidden>
+          <h2>Stock desde Scry</h2>
+          <div class="adm-scry-fila">
+            <button id="sync" class="adm-primary" type="button">Sincronizar ahora</button>
+            <span id="sync-ultima" class="adm-note"></span>
+          </div>
+          <div id="sync-avance" hidden>
+            <progress id="sync-barra" max="100" value="0" aria-label="Avance de la sincronización"></progress>
+            <p id="sync-tiempo" class="adm-note"></p>
+          </div>
+          <p id="sync-msg" class="adm-msg" role="status"></p>
+          <div class="adm-grid">
+            <label>Precios <select id="modo-precios"><option value="reflejar">Reflejar los de Scry</option><option value="mantener">Mantener los de la web</option></select></label>
+            <label>Cantidades <select id="modo-cantidades"><option value="reflejar">Reflejar las de Scry</option><option value="mantener">Mantener las de la web</option></select></label>
+          </div>
+          <p class="adm-note">Vale desde la próxima sincronización, también la automática. Las cartas nuevas siempre entran con los datos de Scry.
+            Al mantener cantidades, la web no sube el stock sola, pero sí lo baja cuando baja en Scry, para no vender dos veces la misma carta.</p>
+          <p id="modo-mano" class="adm-note"></p>
+        </section>
         <div class="filters">
           <input id="q" type="search" placeholder="Buscar por nombre, edición (ej: mh3) o SKU…" autocomplete="off">
           <select id="q-filtro" aria-label="Mostrar">
@@ -135,8 +153,8 @@
             <tbody id="filas"></tbody>
           </table>
         </div>
-        <p class="adm-note">El precio web reemplaza al de Scry solo en esta página. Déjalo vacío para usar el de Scry.
-          La cantidad viene siempre de Scry; para sacar una carta de la página usa "Ocultar".
+        <p class="adm-note">El precio web reemplaza al de Scry solo en esta página. Déjalo vacío para usar el de Scry (o el que mantiene la web).
+          La cantidad viene de Scry (o la que elegiste mantener arriba); para sacar una carta de la página usa "Ocultar".
           "Vendí 1" descuenta una unidad de la tienda por unas horas (ventas sin cuenta o en persona) mientras la descuentas en Scry.</p>
       </div>
 
@@ -359,6 +377,6 @@
   <script src="cuenta.js?v=9"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=26"></script>
+  <script src="admin.js?v=27"></script>
 </body>
 </html>

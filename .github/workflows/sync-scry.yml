@@ -7,7 +7,12 @@ on:
   push:                       # también corre al cambiar el script o este archivo
     branches: [main]
     paths: [sync_scry.py, stock_json.py, paginas_seo.py, avisar_deseadas.py, formatos.json, .github/workflows/sync-scry.yml]
-  workflow_dispatch:          # botón "Run workflow" para correrlo a mano
+  workflow_dispatch:          # botón "Run workflow" para correrlo a mano, o "Sincronizar ahora" del panel
+    inputs:
+      rapido:
+        description: Reusar los datos de Scryfall ya guardados (más rápido)
+        type: boolean
+        default: false
   # Cada hora, a los :17. Con la API de Scry cada lectura tarda ~2 minutos (leyendo la página
   # pública eran ~8). GitHub a veces atrasa o se salta ejecuciones programadas.
   schedule:
@@ -33,8 +38,8 @@ jobs:
           MPS_API_KEY: ${{ secrets.MPS_API_KEY }}
           MPS_API_SECRET: ${{ secrets.MPS_API_SECRET }}
           SCRY_STORE_ID: ${{ vars.SCRY_STORE_ID || '175' }}
-          # Scryfall completo una vez al día (06:17) y al correrlo a mano; el resto reusa lo ya guardado.
-          COMPLETO: ${{ github.event_name != 'schedule' }}
+          # Scryfall completo una vez al día (06:17) y al correrlo a mano (salvo "rapido"); el resto reusa lo ya guardado.
+          COMPLETO: ${{ github.event_name != 'schedule' && !inputs.rapido }}
         run: |
           case "$(date -u +%H)" in 09) COMPLETO=true;; esac
           if [ "$COMPLETO" = "true" ]; then EXTRA=--scryfall-completo; fi
