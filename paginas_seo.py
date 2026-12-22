@@ -50,15 +50,20 @@ def con_iva(n):
     return round(n * 1.19)
 
 
+def leer_ajustes_supabase():
+    """Ajustes del panel, con la clave pública. Lanza un error si no se pueden leer."""
+    txt = open("config.js", encoding="utf-8").read()
+    clave = re.search(r'anonKey:\s*"([^"]+)"', txt).group(1)
+    req = urllib.request.Request(leer_config() + "/rest/v1/ajustes?id=eq.1&select=data", headers={"apikey": clave})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode())[0]["data"]
+
+
 def leer_ajustes():
     """Ajustes del panel (precios a mano, ocultas, cartas agregadas). Viven en Supabase; se leen con la
     clave pública, igual que la página. Si no se puede, se usa ajustes.json."""
     try:
-        txt = open("config.js", encoding="utf-8").read()
-        clave = re.search(r'anonKey:\s*"([^"]+)"', txt).group(1)
-        req = urllib.request.Request(leer_config() + "/rest/v1/ajustes?id=eq.1&select=data", headers={"apikey": clave})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            d = (json.loads(r.read().decode()) or [{}])[0].get("data")
+        d = leer_ajustes_supabase()
         if d:
             return d
     except Exception as ex:  # noqa: BLE001  sin Supabase igual se arman las páginas
