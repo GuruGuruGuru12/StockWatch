@@ -39,7 +39,7 @@
   <link rel="preload" href="stock.json" as="fetch" crossorigin>
   <link rel="preconnect" href="https://cards.scryfall.io">
   <link rel="preconnect" href="https://bsregiypkftzynrcwmaj.supabase.co" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=36">
 </head>
 <body>
   <a class="saltar" href="#grid">Saltar al catálogo</a>
@@ -53,7 +53,9 @@
         </div>
       </div>
       <div class="top-search" role="search">
-        <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre" enterkeyhint="search">
+        <input id="f-text" type="search" placeholder="Buscar carta por nombre…" autocomplete="off" aria-label="Buscar carta por nombre" enterkeyhint="search"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug">
+        <ul id="sug" class="sug" role="listbox" aria-label="Cartas en stock" hidden></ul>
       </div>
       <button id="cuenta-btn" class="cuenta-btn" type="button" hidden>Iniciar sesión</button>
       <button id="cart-btn" class="cart-btn" type="button" aria-label="Ver carrito" aria-controls="cart" aria-expanded="false">
@@ -204,6 +206,10 @@
         </span>
         <span id="banner-cartas" class="banner-cartas" aria-hidden="true"></span>
       </button>
+      <div class="home-block" id="dest-block">
+        <h2>Destacadas</h2>
+        <div id="destacadas" class="row-grid"></div>
+      </div>
       <div class="home-block">
         <h2>Ediciones</h2>
         <div id="ediciones" class="chips fila-chips"></div>
@@ -211,10 +217,6 @@
       <div class="home-block">
         <h2>Lo que se juega en cada formato</h2>
         <div id="formatos" class="chips"></div>
-      </div>
-      <div class="home-block" id="dest-block">
-        <h2>Destacadas</h2>
-        <div id="destacadas" class="row-grid"></div>
       </div>
       <div class="home-block">
         <h2>Recién llegadas <button id="ver-nuevas" class="link-btn" type="button">Ver todas</button></h2>
@@ -238,10 +240,10 @@
     </section>
 
     <div class="status-bar">
-      <p id="status" class="status">Cargando stock…</p>
+      <p id="status" class="status" role="status">Cargando stock…</p>
       <button id="vista" class="link-btn vista-btn" type="button" aria-pressed="false">Ver en lista</button>
     </div>
-    <section id="grid" class="grid" aria-live="polite" tabindex="-1"><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div></section>
+    <section id="grid" class="grid" tabindex="-1"><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div><div class="card esqueleto" aria-hidden="true"></div></section>
     </div>
 
     <div id="view-como" class="como" hidden>
@@ -339,6 +341,7 @@
     </form>
   </aside>
   <div id="backdrop" class="backdrop" hidden></div>
+  <div id="aviso" class="aviso"><span id="aviso-txt" role="status"></span><button id="aviso-ver" class="link-btn" type="button">Ver carrito</button></div>
 
   <footer class="foot">
     <div class="foot-cols">
@@ -361,6 +364,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="cuenta.js?v=8"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

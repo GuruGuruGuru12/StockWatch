@@ -409,8 +409,13 @@
 
   function imageFor(it, large) {
     let src = large ? it.imgLarge : it.img;
-    if (!large && src.startsWith(SCRY_IMG + "normal/")) src = SCRY_IMG + "small/" + src.slice(SCRY_IMG.length + 7);
-    if (src) return el("img", { src, alt: it.nombre, loading: "lazy", decoding: "async", class: it.foil ? "foil-img" : null });
+    let nitida = {};
+    if (!large && src.startsWith(SCRY_IMG + "normal/")) {
+      const chica = SCRY_IMG + "small/" + src.slice(SCRY_IMG.length + 7);
+      nitida = { srcset: `${chica} 146w, ${src} 488w`, sizes: "auto, (max-width: 640px) 45vw, 230px" };  // auto: en lista o miniatura baja la chica
+      src = chica;
+    }
+    if (src) return el("img", { loading: "lazy", ...nitida, src, alt: it.nombre, decoding: "async", class: it.foil ? "foil-img" : null });
     return el("div", { class: "noimg" }, it.nombre);
   }
 
@@ -429,7 +434,8 @@
       ? list.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(cardTile)
       : [sinResultados()]));
     const total = items.filter((i) => i.cantidad > 0).length;
-    $("#status").textContent = items.length ? `${list.length} de ${total} publicaciones` : "Todavía no hay cartas en el stock.";
+    const estado = items.length ? `${list.length} de ${total} publicaciones` : "Todavía no hay cartas en el stock.";
+    if ($("#status").textContent !== estado) $("#status").textContent = estado;  // si no cambió, el lector de pantalla no lo repite
     paginador(paginas);
     renderHome();
   }
@@ -438,8 +444,11 @@
   function sinResultados() {
     const wa = CFG.whatsapp && el("a", { class: "link-btn", target: "_blank", rel: "noopener",
       href: waLink(`Hola ${CFG.nombre}! Busco esta carta: ${$("#f-text").value.trim()}`) }, "Pedir la carta por WhatsApp");
+    const cerca = parecidas(norm($("#f-text").value));
     return el("div", { class: "vacio" },
       el("p", {}, el("b", {}, "No encontramos esa carta en el stock."), " Revisa cómo está escrita o quita algún filtro."),
+      cerca.length ? el("p", { class: "quisiste" }, "¿Quisiste decir ", ...cerca.flatMap((c, i) => [i ? " o " : "",
+        el("button", { class: "link-btn", type: "button", onclick: () => buscarCarta(c.nombre) }, c.nombre)]), "?") : null,
       el("div", { class: "vacio-acciones" },
         el("button", { class: "add-btn", type: "button", onclick: limpiarFiltros }, "Limpiar filtros"),
         el("button", { class: "btn-sec", type: "button", onclick: () => showView("lista") }, "Buscar por lista de mazo"),
@@ -449,6 +458,97 @@
     for (const x of document.querySelectorAll(".filters input, #adv input, #f-text")) { if (x.type === "checkbox") x.checked = false; else x.value = ""; }
     for (const x of document.querySelectorAll(".filters select:not(#f-sort), #adv select")) x.selectedIndex = 0;
     render();
+  }
+
+  // ------------------------------------------------- Sugerencias del buscador
+  // Una entrada por carta con stock (junta ediciones, idiomas y estados).
+  let nombres = null;
+  function nombresStock() {
+    if (!nombres) {
+      const m = new Map();
+      for (const it of items) if (it.cantidad > 0) {
+        const k = claveCarta(it), c = m.get(k);
+        if (!c) m.set(k, { nombre: it.nombreEn || it.nombre, it, cantidad: it.cantidad, precio: it.precio, buscar: new Map([[norm(it.nombreEn || it.nombre), it.nombreEn || it.nombre], [norm(it.nombre), it.nombre]]) });
+        else {
+          c.cantidad += it.cantidad;
+          if (it.precio && (!c.precio || it.precio < c.precio)) c.precio = it.precio;
+          c.buscar.set(norm(it.nombre), it.nombre);
+        }
+      }
+      nombres = [...m.values()];
+    }
+    return nombres;
+  }
+  function sugerencias(q) {
+    if (q.length < 2) return [];
+    // Primero las que empiezan con lo escrito y, entre iguales, las de más valor. "visto" es el nombre que calzó (puede ser en español).
+    const calce = (c) => [...c.buscar].map(([n, visto]) => [n.startsWith(q) ? 0 : n.includes(" " + q) ? 1 : n.includes(q) ? 2 : 9, visto])
+      .reduce((a, b) => (b[0] < a[0] ? b : a));
+    return nombresStock().map((c) => { const [p, visto] = calce(c); return { p, visto, ...c }; }).filter((c) => c.p < 9)
+      .sort((a, b) => a.p - b.p || b.precio - a.precio).slice(0, 6);
+  }
+  // Letras cambiadas, de más, de menos o invertidas entre dos textos (Damerau-Levenshtein).
+  function distancia(a, b) {
+    let ant = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const fila = [i];
+      for (let j = 1; j <= b.length; j++) {
+        fila[j] = Math.min(prev[j] + 1, fila[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) fila[j] = Math.min(fila[j], ant[j - 2] + 1);
+      }
+      ant = prev; prev = fila;
+    }
+    return prev[b.length];
+  }
+  // Cartas con un nombre casi igual al escrito; vacío si el texto está bien y lo que sobra es un filtro.
+  function parecidas(q) {
+    if (q.length < 4 || sugerencias(q).length) return [];
+    const max = q.length < 6 ? 1 : 2;
+    // También se compara con el comienzo del nombre: puede que no lo hayan terminado de escribir.
+    const lejos = (c) => Math.min(...[...c.buscar.keys()].filter((n) => n.length >= q.length - max)
+      .map((n) => Math.min(distancia(q, n), distancia(q, n.slice(0, q.length)) + 0.5)));
+    return nombresStock().map((c) => [lejos(c), c]).filter(([d]) => d <= max + 0.5)
+      .sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, c]) => c);
+  }
+  function buscarCarta(nombre) {
+    $("#f-text").value = nombre;
+    cerrarSugerencias();
+    if (!visibleItems().length) {  // la carta está en stock, pero un filtro o la sección la esconde
+      if (seccion) abrirSeccion(null);
+      limpiarFiltros();
+      $("#f-text").value = nombre;
+    }
+    render();
+    if (matchMedia("(hover: none)").matches) $("#f-text").blur(); else $("#f-text").focus();  // en el celular se guarda el teclado
+    $("#status").scrollIntoView({ block: "center" });
+  }
+  let sugActiva = -1;
+  function cerrarSugerencias() {
+    sugActiva = -1;
+    $("#sug").hidden = true;
+    $("#f-text").setAttribute("aria-expanded", "false");
+    $("#f-text").removeAttribute("aria-activedescendant");
+  }
+  function pintarSugerencias() {
+    const lista = sugerencias(norm($("#f-text").value));
+    cerrarSugerencias();
+    if (!lista.length) return;
+    $("#sug").replaceChildren(...lista.map((c, i) => el("li", { id: "sug-" + i, role: "option", "aria-selected": "false", onclick: () => buscarCarta(c.nombre) },
+      c.it.img ? el("img", { src: c.it.img.replace("/normal/", "/small/"), alt: "", width: 34, height: 47, decoding: "async" }) : el("span", { class: "sug-sin" }),
+      el("span", { class: "sug-nombre" }, c.visto, c.visto !== c.nombre ? el("small", {}, c.nombre) : null),
+      el("span", { class: "sug-datos" }, el("b", {}, c.precio ? "desde " + money(c.precio) : money(0)), ` ${c.cantidad} disp.`))));
+    $("#sug").hidden = false;
+    $("#f-text").setAttribute("aria-expanded", "true");
+  }
+  function teclaSugerencias(e) {
+    const ops = $("#sug").hidden ? [] : [...$("#sug").children];
+    if (e.key === "Escape" && ops.length) { e.preventDefault(); cerrarSugerencias(); return; }  // cierra la lista sin borrar lo escrito
+    if (e.key === "Enter") { if (ops[sugActiva]) ops[sugActiva].click(); else cerrarSugerencias(); return; }
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || !ops.length) return;
+    e.preventDefault();
+    sugActiva = e.key === "ArrowDown" ? (sugActiva + 1) % ops.length : (sugActiva <= 0 ? ops.length : sugActiva) - 1;
+    ops.forEach((o, i) => o.setAttribute("aria-selected", String(i === sugActiva)));
+    $("#f-text").setAttribute("aria-activedescendant", ops[sugActiva].id);
   }
 
   // ---------------------------------------------------------------- Portada
@@ -474,7 +574,12 @@
     const tres = nuevas.filter((i) => i.img).slice(0, 3);
     $("#banner").hidden = !tres.length;
     $("#banner-sub").textContent = tres.map((i) => i.nombre).join(" · ");
+    const primera = !$("#banner-cartas").childElementCount;
     $("#banner-cartas").replaceChildren(...tres.map((i) => el("img", { src: i.img, alt: "", width: 146, height: 204, decoding: "async" })));
+    if (primera) {  // el abanico se abre una sola vez, cuando ya cargaron las tres
+      Promise.allSettled([...$("#banner-cartas").children].map((i) => i.decode())).then(() => $("#banner-cartas").classList.add("abrir"));
+      $("#banner-cartas").addEventListener("animationend", (e) => { if (!e.target.nextElementSibling) $("#banner-cartas").classList.remove("abrir"); });
+    }
     // Ediciones con más cartas disponibles; el símbolo viene de Scryfall y se oculta si no existe.
     const porSet = new Map();
     for (const i of disp) if (i.set) porSet.set(i.set, (porSet.get(i.set) || 0) + 1);
@@ -637,7 +742,8 @@
   function cardTile(it) {
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
-    return el("article", { class: "card" + (it.cantidad ? "" : " soldout") },
+    const texto = left <= 0 ? (it.cantidad ? "En tu carrito" : "Agotada") : inCart ? `Agregar (${inCart})` : "Agregar";
+    return el("article", { class: "card" + (it.cantidad ? "" : " soldout"), "data-sku": it.sku },
       el("button", { class: "card-img", type: "button", onclick: () => openDetail(it), "aria-label": "Ver " + it.nombre },
         imageFor(it)),
       el("div", { class: "card-body" },
@@ -652,9 +758,9 @@
         el("div", { class: "card-acciones" },
           el("button", {
             class: "add-btn", type: "button", disabled: left <= 0,
-            onclick: () => addToCart(it.sku),
-            title: inCart ? `Llevas ${inCart} en tu carrito` : null,
-          }, left <= 0 ? (it.cantidad ? "En tu carrito" : "Agotada") : inCart ? `Agregar (${inCart})` : "Agregar"),
+            onclick: (e) => addToCart(it.sku, 1, e.currentTarget.closest(".card")),
+            title: inCart ? `Llevas ${inCart} en tu carrito` : null, "aria-label": `${texto}: ${it.nombre}`,
+          }, texto),
           corazon(it))
       )
     );
@@ -694,7 +800,7 @@
           el("p", { class: "price big" }, money(it.precio)),
           precioTarjeta(it.precio),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
-            onclick: () => { addToCart(it.sku); $("#detail").close(); } }, "Agregar al carrito"),
+            onclick: () => { addToCart(it.sku, 1, $("#detail-body")); $("#detail").close(); } }, "Agregar al carrito"),
           otrasVersiones(it).length ? el("div", { class: "otras" },
             el("h3", {}, "Otras versiones en stock"),
             el("ul", {}, ...otrasVersiones(it).sort((a, b) => a.precio - b.precio).map((x) => el("li", {},
@@ -845,12 +951,14 @@
             el("p", { class: "muted" }, `Pides ${e.qty} · Tenemos ${m.reduce((s, it) => s + it.cantidad, 0)}`),
             el("ul", { class: "printings" }, ...m.map((it) => {
               const inCart = cart[it.sku] || 0;
-              return el("li", {},
+              const texto = inCart ? `+1 (${inCart})` : "Agregar";
+              return el("li", { "data-sku": it.sku },
                 el("span", {}, describe(it)),
                 el("span", { class: "muted" }, `${it.cantidad} disp.`),
                 el("strong", { class: "price" }, money(it.precio)),
                 el("button", { class: "add-btn small", type: "button", disabled: inCart >= it.cantidad,
-                  onclick: () => addToCart(it.sku) }, inCart ? `+1 (${inCart})` : "Agregar"));
+                  "aria-label": `${texto}: ${it.nombre}, ${describe(it)}`,
+                  onclick: (e) => addToCart(it.sku, 1, e.currentTarget.closest(".deck-row")) }, texto));
             }))
           )
         ))) : null,
@@ -881,15 +989,53 @@
     saveCart();
   }
 
-  function addToCart(sku, delta = 1) {
+  // Al volver a dibujar las cartas se pierde el foco del teclado: se devuelve al mismo botón de la misma carta.
+  function conFoco(dibujar) {
+    const btn = document.activeElement, caja = btn && btn.closest("[data-sku]");
+    if (!caja) return dibujar();
+    const zona = caja.closest("[id]").id, n = [...caja.querySelectorAll("button")].indexOf(btn);
+    dibujar();
+    if (btn.isConnected) return;
+    const nueva = document.querySelector(`#${zona} [data-sku="${CSS.escape(caja.dataset.sku)}"]`);
+    const botones = nueva ? [...nueva.querySelectorAll("button")] : [];
+    const destino = botones[n] && !botones[n].disabled ? botones[n] : botones.find((b) => !b.disabled)
+      || nueva?.closest(".deck-row")?.querySelector("button");
+    if (destino) destino.focus({ preventScroll: true });
+    else if (zona === "cart-items") $("#cart-close").focus();
+  }
+
+  // Una copia de la carta vuela al carrito. Solo mueve y achica, así no traba el celular.
+  function volar(origen) {
+    const img = origen && origen.querySelector("img");
+    if (!img || !img.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const a = img.getBoundingClientRect(), b = $("#cart-btn").getBoundingClientRect();
+    const copia = el("img", { class: "vuela", src: img.currentSrc || img.src, alt: "" });
+    Object.assign(copia.style, { left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px" });
+    document.body.append(copia);
+    const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
+    copia.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(.12)`, opacity: .4 }],
+      { duration: 450, easing: "cubic-bezier(.5, 0, .3, 1)" }).finished.finally(() => copia.remove());
+  }
+
+  let avisoT;
+  function avisarAgregada(it) {
+    if ($("#cart").classList.contains("open")) return;  // con el carrito abierto ya se ve
+    clearTimeout(avisoT);
+    $("#aviso-txt").textContent = "";
+    // Después de cerrar la ficha: mientras está abierta, el lector de pantalla no lee lo de afuera.
+    setTimeout(() => { $("#aviso-txt").textContent = `${it.nombre} agregada al carrito`; $("#aviso").classList.add("ver"); }, 60);
+    avisoT = setTimeout(() => $("#aviso").classList.remove("ver"), 4500);
+  }
+
+  function addToCart(sku, delta = 1, origen = null) {
     const it = bySku(sku);
     if (!it) return;
+    volar(origen);
     const n = Math.max(0, Math.min(it.cantidad, (cart[sku] || 0) + delta));
     if (n) cart[sku] = n; else delete cart[sku];
     saveCart();
-    renderCart();
-    refresh();
-    if (delta > 0) bump();
+    conFoco(() => { renderCart(); refresh(); });
+    if (delta > 0) { bump(); avisarAgregada(it); }
   }
 
   function bump() {
@@ -913,12 +1059,12 @@
     if (count) cerrarListo();
     pintarPago(total);
     $("#cart-items").replaceChildren(...(lines.length ? lines.map(({ it, qty }) =>
-      el("li", {},
+      el("li", { "data-sku": it.sku },
         el("div", { class: "ci-name" }, el("strong", {}, it.nombre), el("small", {}, describe(it))),
         el("div", { class: "ci-qty" },
-          el("button", { type: "button", "aria-label": "Quitar uno", onclick: () => addToCart(it.sku, -1) }, "−"),
+          el("button", { type: "button", "aria-label": "Quitar uno: " + it.nombre, onclick: () => addToCart(it.sku, -1) }, "−"),
           el("span", {}, String(qty)),
-          el("button", { type: "button", "aria-label": "Agregar uno", disabled: qty >= it.cantidad, onclick: () => addToCart(it.sku, 1) }, "+")
+          el("button", { type: "button", "aria-label": "Agregar uno: " + it.nombre, disabled: qty >= it.cantidad, onclick: () => addToCart(it.sku, 1) }, "+")
         ),
         el("span", { class: "ci-price" }, money(qty * it.precio))
       )) : [el("li", { class: "empty" }, "Tu carrito está vacío.")]));
@@ -1176,7 +1322,7 @@
   }
   function corazon(it) {
     if (!C || !C.activo) return null;
-    const b = el("button", { type: "button", class: "deseo-btn", onclick: (e) => { e.stopPropagation(); toggleDeseo(it, b); } });
+    const b = el("button", { type: "button", class: "deseo-btn", "aria-label": `Mis cartas deseadas: ${it.nombre}`, onclick: (e) => { e.stopPropagation(); toggleDeseo(it, b); } });
     pintarCorazon(b, it);
     return b;
   }
@@ -1286,8 +1432,15 @@
     $("#f-text").addEventListener("input", () => {
       // El buscador está en la cabecera: si estás en otra pestaña, te lleva al catálogo.
       if ($("#view-catalogo").hidden) showView("catalogo");
-      clearTimeout(deb); deb = setTimeout(render, 150);
+      clearTimeout(deb); deb = setTimeout(() => { render(); pintarSugerencias(); }, 150);
     });
+    $("#f-text").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { clearTimeout(deb); render(); }  // que la lista no se abra después de confirmar
+      teclaSugerencias(e);
+    });
+    $("#f-text").addEventListener("blur", cerrarSugerencias);
+    $("#sug").addEventListener("mousedown", (e) => e.preventDefault());  // tocar una sugerencia no saca el foco del buscador
+    $("#aviso-ver").addEventListener("click", () => { $("#aviso").classList.remove("ver"); $("#cart-btn").focus(); openCart(true); });
     for (const id of ["#f-game", "#f-set", "#f-cond", "#f-lang", "#f-foil", "#f-color", "#f-sort"])
       $(id).addEventListener("change", render);
     // Búsqueda avanzada
@@ -1366,7 +1519,7 @@
     try {
       items = applyAjustes((await stockP).map(aplicarCambios).filter((r) => r.nombre).map(normalizeRow));
       aplicarReservas(items, await reservasP);
-      versiones = null;
+      versiones = nombres = null;
     } catch (e) {
       console.error(e);
       $("#grid").replaceChildren();
@@ -1396,7 +1549,8 @@
     renderCart();
     // Mientras llegan los datos de Scryfall solo se actualizan las cartas visibles, cada ~2 s.
     let ultimo = 0;
-    await enrich(items, () => { const t = Date.now(); if (t - ultimo > 2000) { ultimo = t; render(false); } });
+    await enrich(items, () => { const t = Date.now(); if (t - ultimo > 2000) { ultimo = t; conFoco(() => render(false)); } });
+    nombres = null;  // ahora con los nombres e imágenes que trajo Scryfall
     buildFilterOptions();
     refresh();
   }

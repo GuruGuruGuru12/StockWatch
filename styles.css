@@ -683,3 +683,84 @@ h1, h2, h3 { text-wrap: balance; }
 .price.big + .iva { margin: -8px 0 12px; font-size: .85rem; }
 .card-buy { flex-wrap: wrap; column-gap: 8px; }
 .card-buy .stock { white-space: nowrap; }
+
+/* =====================================================================
+   Buscador con sugerencias, aviso al agregar y animaciones (22 dic 2026)
+   Las animaciones se apagan solas con "reducir movimiento" (regla de más arriba).
+   ===================================================================== */
+.top-search { position: relative; }
+.sug { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 12; list-style: none; margin: 0; padding: 6px;
+  max-height: min(60vh, 380px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.sug li { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.sug li:hover, .sug li[aria-selected="true"] { background: var(--panel-2); }
+.sug li[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sug img, .sug-sin { flex: none; width: 34px; height: 47px; border-radius: 3px; object-fit: cover; background: var(--panel-2); }
+.sug-nombre { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.sug-nombre small { display: block; color: var(--muted); font-weight: 400; font-size: .82rem; }
+.sug-datos { flex: none; text-align: right; color: var(--muted); font-size: .82rem; }
+.sug-datos b { display: block; color: var(--accent); font-size: .9rem; }
+.quisiste .link-btn { color: var(--accent); font-size: 1rem; font-weight: 600; }
+
+.aviso { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 15; display: flex; align-items: center; gap: 16px;
+  width: max-content; max-width: calc(100% - 24px); padding: 12px 16px; background: var(--panel-2); border: 1px solid var(--accent); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,.45); font-size: .92rem; transform: translate(-50%, 24px); opacity: 0; visibility: hidden; transition: transform .2s, opacity .2s, visibility .2s; }
+.aviso.ver { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
+.aviso .link-btn { flex: none; color: var(--accent); font-size: .92rem; font-weight: 700; }
+
+.vuela { position: fixed; z-index: 40; border-radius: 4.75% / 3.5%; pointer-events: none; will-change: transform, opacity; }
+
+/* Foil: el reflejo cruza la carta al pasar el mouse */
+.card-img:has(.foil-img)::after { background-size: 200% 100%; background-position: 50% 0; transition: background-position .5s;
+  background-image: linear-gradient(125deg, transparent 35%, #ff8ad8 42.5%, #8af7ff 50%, #fff68a 57.5%, transparent 65%); }
+@media (hover: hover) { .card:hover .card-img:has(.foil-img)::after { background-position: 100% 0; } }
+
+/* Banner: las tres cartas parten juntas y se abren en abanico */
+.banner-cartas.abrir img { animation: abanico .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+.banner-cartas.abrir img:first-child { --junta: 65%; }
+.banner-cartas.abrir img:nth-child(3) { --junta: -65%; }
+@keyframes abanico { from { transform: translateX(var(--junta, 0)); } }
+
+/* Fichas: la carta manda, sin caja ni tres píldoras */
+.card { background: none; border: 0; border-radius: 0; overflow: visible; }
+.card-img { padding: 0; }
+.card-img img, .deck-thumb img { contain-intrinsic-size: 0 0; }  /* con sizes="auto", una foto que no carga mediría 3000 px */
+.card-img:has(.foil-img)::after { inset: 0; }
+.card-body, .grid .card-body { padding: 10px 0 0; gap: 4px; }
+.card:hover h3 { color: var(--accent); }
+.card .tags { gap: 0; font-size: .78rem; color: var(--muted); }
+.card .tag { background: none; border: 0; padding: 0; font-size: inherit; }
+.card .tag + .tag::before { content: "·"; margin: 0 .4em; color: var(--muted); }
+.card .tag.foil { background: none; color: #f0c27f; }
+.card-buy { display: grid; grid-template-columns: 1fr auto; padding-top: 4px; }
+.card-acciones { margin-top: 4px; }
+.card-acciones .add-btn:not(:disabled) { background: none; color: var(--accent); }
+.card-acciones .add-btn:not(:disabled):hover { background: var(--accent); color: var(--accent-ink); }
+.card-acciones .deseo-btn { border-color: var(--line); background: none; }
+.grid { gap: 28px 18px; }
+/* Portada: chips en una sola fila */
+#ediciones, #formatos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+#ediciones .chip, #formatos .chip { flex: none; }
+.chip { border-radius: 8px; border-color: transparent; }
+.chip span { color: var(--muted); }
+.home h2 { font-size: 1.35rem; margin: 26px 0 12px; }
+/* Banner sin caja degradada, con las cartas más grandes */
+.banner { background: none; border-width: 0 0 1px; border-radius: 0; padding-inline: 0; }
+.banner-txt b { font-size: clamp(1.4rem, 3.2vw, 2.4rem); letter-spacing: -.02em; }
+.banner-cta { border-radius: 8px; }
+/* Franja de confianza sin ticks */
+.confianza b { font-weight: 500; color: var(--muted); }
+.confianza b::before { content: none; }
+/* Un solo radio para botones */
+.cart-btn, .cuenta-btn { border-radius: 8px; }
+/* Ficha abierta: precio y botón antes de los datos */
+.detail-grid > div:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.detail-grid > div:last-child > * { order: 3; }
+.detail-grid > div:last-child > h2, .detail-grid > div:last-child > .tags { order: 0; }
+.detail-grid .price.big { order: 1; margin: 10px 0 0; } .detail-grid .price.big + .iva { order: 1; margin: 0 0 10px; }
+.detail-grid .price.big ~ .add-btn { order: 2; width: 100%; padding: 12px; }
+@media (max-width: 640px) {
+  .grid { gap: 22px 12px; }
+  .detail-img { max-width: 210px; }
+  .banner-cartas img { width: 74px; }
+  .home h2 { font-size: 1.15rem; margin: 18px 0 10px; }
+}
