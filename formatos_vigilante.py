@@ -16,7 +16,7 @@ FUENTE, PERIODO = "MTGO y Melee", "últimos 30 días"
 
 
 def mazos(con):
-    """{formato: [mazo]} de mayor a menor % del metagame; cartas de la más a la menos jugada."""
+    """{formato: [mazo]} de mayor a menor % del metagame; cartas (main) y sideboard de la más a la menos jugada."""
     out, dia = {}, None
     filas = con.execute("SELECT day, format, archetype, tier, share, decks, name, inclusion FROM archetypes "
                         "ORDER BY format, share DESC, archetype, inclusion DESC, name")
@@ -26,6 +26,14 @@ def mazos(con):
             lista.append({"nombre": arq, "tier": tier, "meta": share, "mazos": decks, "cartas": []})
         if carta not in BASICAS:
             lista[-1]["cartas"].append(carta)
+    # Sideboard aparte: la tienda solo lo usa para el precio mínimo; las páginas de mazos muestran el main.
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name='archetype_side'").fetchone():
+        por_mazo = {(fmt, m["nombre"]): m for fmt, lista in out.items() for m in lista}
+        for fmt, arq, carta in con.execute("SELECT format, archetype, name FROM archetype_side "
+                                           "ORDER BY format, archetype, inclusion DESC, name"):
+            m = por_mazo.get((fmt, arq))
+            if m is not None and carta not in BASICAS:
+                m.setdefault("sideboard", []).append(carta)
     return out, dia
 
 
