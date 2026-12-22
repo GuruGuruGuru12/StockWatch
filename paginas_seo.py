@@ -107,7 +107,7 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <title>{e(titulo)}</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{e(url)}">
-<meta name="theme-color" content="#122623">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/favicon-192.png">
 <link rel="icon" type="image/png" sizes="48x48" href="/img/favicon.png">
 <meta property="og:type" content="website">
@@ -117,7 +117,7 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <meta property="og:title" content="{e(titulo)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{e(img)}">
-<link rel="stylesheet" href="/seo.css?v=1">
+<link rel="stylesheet" href="/seo.css?v=2">
 {extra_head}</head>
 <body>
 <header class="s-top"><a class="s-marca" href="/"><img src="/img/logo.webp" width="40" height="40" alt="">{e(TIENDA)}</a>
