@@ -1,6 +1,6 @@
 {
   "id": "admin",
-  "name": "Panel · Juaco's MTG Shop",
+  "name": "Panel · High Market TCG",
   "short_name": "Panel",
   "description": "Panel de administración de la tienda",
   "lang": "es-CL",
@@ -11,6 +11,6 @@
   "theme_color": "#0b0b0c",
   "icons": [
     { "src": "img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "img/logo-512.webp", "sizes": "512x512", "type": "image/webp" }
+    { "src": "img/logo-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }

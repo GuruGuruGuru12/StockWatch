@@ -196,12 +196,3 @@
   const iniciar = () => { const d = document.getElementById("cuenta"); if (d) vigilar(d); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
-
-// Nombre de la tienda como logotipo: todo en la misma letra y color ocre.
-window.pintarMarca = function (h1, nombre) {
-  if (!h1) return;
-  nombre = String(nombre || h1.textContent).trim();
-  const a = document.createElement("span"); a.className = "marca-1"; a.textContent = nombre;
-  h1.replaceChildren(a);
-};
-window.pintarMarca(document.getElementById("store-name"));

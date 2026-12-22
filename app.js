@@ -1417,7 +1417,6 @@
     const reservasP = leerReservas();
     await loadAjustes();
     document.title = `${CFG.nombre} · ${CFG.lema || "Catálogo"}`;
-    window.pintarMarca($("#store-name"), CFG.nombre);
     $("#store-tagline").textContent = CFG.lema;
     if (CFG.pagoEnvio) $("#como-pago").textContent = CFG.pagoEnvio;
     if (CFG.whatsapp) { const w = $("#como-wa"); w.href = `https://wa.me/${String(CFG.whatsapp).replace(/\D/g, "")}`; w.hidden = false; }

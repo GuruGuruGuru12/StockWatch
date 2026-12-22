@@ -1,6 +1,6 @@
-# Juaco's MTG Shop
+# High Market TCG
 
-> Tienda en línea de cartas sueltas de Magic: The Gathering en Chile, con precios en pesos chilenos (CLP).
+> Tienda en línea de cartas sueltas de Magic: The Gathering en Chile, con precios en pesos chilenos (CLP). Antes se llamaba Juaco's MTG Shop.
 
 - Sitio: https://highmarket.cl/
 - Qué vende: cartas sueltas (singles) de Magic: The Gathering, de todos los formatos. Solo venta.

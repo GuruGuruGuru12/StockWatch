@@ -26,7 +26,7 @@ Clientes y administradores entran con su correo y un código de 8 dígitos (sin 
 3. **Authentication › Sign In / Providers › Email**: deja Email activado. Activa "Confirm email".
 4. **Authentication › Emails › Templates**: en **Magic Link** y en **Confirm signup**, reemplaza el cuerpo por:
 
-       <h2>Tu código para Juaco's MTG Shop</h2>
+       <h2>Tu código para High Market TCG</h2>
        <p>Escribe este código en la página: <b style="font-size:24px;letter-spacing:4px">{{ .Token }}</b></p>
        <p>Vence en 1 hora. Si no lo pediste, ignora este correo.</p>
 
@@ -37,7 +37,7 @@ El correo propio de Supabase solo envía a los miembros de tu equipo, así que p
 1. En tu cuenta de Google activa la **verificación en 2 pasos**.
 2. Crea una **contraseña de aplicación** en https://myaccount.google.com/apppasswords (nombre: "Supabase").
 3. En Supabase **Authentication › Emails › SMTP Settings** activa "Custom SMTP":
-   - Sender email: tu Gmail · Sender name: `Juaco's MTG Shop`
+   - Sender email: tu Gmail · Sender name: `High Market TCG`
    - Host: `smtp.gmail.com` · Port: `465` · Username: tu Gmail · Password: la contraseña de aplicación
 4. **Authentication › Rate Limits**: sube "emails per hour" (ej: 100).
 

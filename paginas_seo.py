@@ -23,7 +23,7 @@ import stock_json
 from avisar_deseadas import leer_config, norm
 
 SITIO = "https://highmarket.cl/"
-TIENDA = "Juaco's MTG Shop"
+TIENDA = "High Market TCG"
 SCRY_IMG = "https://cards.scryfall.io/"
 COND = {"NM": "Near Mint", "LP": "Lightly Played", "MP": "Moderately Played", "HP": "Heavily Played", "DMG": "Dañada"}
 CSP = ("default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' https://cards.scryfall.io; "
@@ -117,15 +117,16 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <meta property="og:title" content="{e(titulo)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{e(img)}">
-<link rel="stylesheet" href="/seo.css?v=2">
+<link rel="stylesheet" href="/seo.css?v=3">
 {extra_head}</head>
 <body>
-<header class="s-top"><a class="s-marca" href="/"><img src="/img/logo.webp" width="40" height="40" alt="">{e(TIENDA)}</a>
+<header class="s-top"><a class="s-marca" href="/"><img src="/img/logo.svg" width="112" height="40" alt="{e(TIENDA)}"></a>
 <a class="s-btn" href="/">Ver catálogo</a></header>
 <main class="s-main">
 {cuerpo}
 </main>
 <footer class="s-pie">
+<p>Juaco's MTG Shop ahora es <b>High Market TCG</b>.</p>
 <p><b>Envíos a todo Chile</b> por Starken o Blue Express (por pagar) · <b>Retiro en Santiago</b> en Metro Santa Isabel o Magic4ever ·
 <b>Pago</b> por transferencia, efectivo o tarjeta al retirar (+ IVA).</p>
 <p><a href="/cartas/">Todas las cartas</a> · <a href="/#como-comprar">Cómo comprar</a> · <a href="/links.html">Contacto</a></p>
