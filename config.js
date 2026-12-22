@@ -53,7 +53,7 @@ window.TIENDA = {
 
   // Enlaces a tus redes, se muestran arriba a la derecha.
   redes: [
-    { nombre: "Instagram", url: "https://instagram.com/latiendadeljuacomtg" },
+    { nombre: "Instagram", url: "https://instagram.com/highmarketcg" },
     { nombre: "Scry", url: "https://marketplace.scry.cl/juaco-s-mtg-shop" },
     { nombre: "Spark TCG", url: "https://sparktcg.store/stores/juacos-mtg-shop" },
     { nombre: "Más enlaces", url: "links.html" },

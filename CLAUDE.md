@@ -23,5 +23,5 @@ Si una de estas skills no está instalada en la sesión, usa la más parecida di
 ## Reglas del sitio
 
 - Al cambiar `styles.css` o `app.js`, sube el `?v=` en `index.html`, `cuenta.html` y `admin.html` para que los navegadores no usen la versión vieja.
-- Marca: High Market TCG (antes Juaco's MTG Shop; Scry, Spark e Instagram siguen con el nombre antiguo). Fondo negro con paneles gris carbón, texto crema, ocre y Poppins (servida desde `fonts/`). El ocre es para precios y acciones; el rojo del logo, solo para marca (línea de la cabecera y avisos).
+- Marca: High Market TCG (antes Juaco's MTG Shop; Spark sigue con el nombre antiguo; Instagram es @highmarketcg). Fondo negro con paneles gris carbón, texto crema, ocre y Poppins (servida desde `fonts/`). El ocre es para precios y acciones; el rojo del logo, solo para marca (línea de la cabecera y avisos).
 - Pruebas visuales en celular y escritorio antes de abrir un PR; la mayoría de los clientes compra desde el celular.
