@@ -941,7 +941,7 @@
     box.replaceChildren(
       el("div", { class: "deck-summary" },
         el("p", {}, el("strong", {}, `Tenemos ${have} de ${wanted} cartas`), ` de tu lista (${found.length} de ${rows.length} nombres).`),
-        found.length ? el("button", { class: "wa-btn", type: "button", onclick: addDeckToCart }, "Agregar todo lo disponible al carrito") : null
+        found.length ? el("button", { class: "wa-btn confirmar", type: "button", onclick: addDeckToCart }, "Agregar todo lo disponible al carrito") : null
       ),
       found.length ? el("div", { class: "deck-list" }, ...found.map(({ e, m, have }) =>
         el("article", { class: "deck-row" + (have < e.qty ? " partial" : "") },
