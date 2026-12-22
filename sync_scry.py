@@ -510,11 +510,10 @@ def resumen(anteriores, filas):
     return "\n".join(detalle).strip() + "\n"
 
 
-# Precio mínimo (Guru, dic 2026) para cartas que se juegan: en mazos Tier A/B (o 1/2) de formatos de 60 cartas
-# (formatos.json: vigilante-mtg y MTGTop8) o en los 100 comandantes de EDHREC (edhrec.json). Un precio puesto a mano
-# en el panel sigue mandando: la página y aviso-pedido lo aplican encima de stock.json.
+# Precio mínimo (Guru, dic 2026) para cartas que se juegan: en cualquier mazo de formatos.json (todos los formatos
+# y tiers, main y sideboard; vigilante-mtg y MTGTop8) o en los 100 comandantes de EDHREC (edhrec.json). Un precio
+# puesto a mano en el panel sigue mandando: la página y aviso-pedido lo aplican encima de stock.json.
 PRECIO_MINIMO = 590
-FORMATOS_60 = {"standard", "pioneer", "modern", "legacy", "vintage", "pauper", "premodern"}
 
 
 def clave_nombre(n):
@@ -527,9 +526,8 @@ def cartas_jugadas(carpeta):
     nombres = []
     try:
         with open(os.path.join(carpeta, "formatos.json"), encoding="utf-8") as f:
-            # Tier C (mazos de nicho de vigilante-mtg) no sube precios (Guru, dic 2026)
-            nombres += [c for fm in json.load(f)["formatos"] if fm["id"] in FORMATOS_60
-                        for m in fm["mazos"] if m.get("tier") != "C" for c in m["cartas"]]
+            nombres += [c for fm in json.load(f)["formatos"] for m in fm["mazos"]
+                        for c in m["cartas"] + m.get("sideboard", [])]
     except FileNotFoundError:
         pass
     try:
