@@ -108,10 +108,16 @@
           <section class="dash-card"><h2>Mejores clientes</h2><div id="m-clientes"></div></section>
           <section class="dash-card"><h2>Más deseadas</h2><div id="m-deseadas"></div></section>
         </div>
+        <h2 class="dash-h">Ventas en Scry</h2>
+        <p id="m-scry-status" class="adm-note" role="status"></p>
+        <div id="m-scry" class="dash-kpis"></div>
+        <section class="dash-card"><h2>Más vendidas en Scry</h2><div id="m-scry-cartas"></div></section>
         <h2 class="dash-h">Inventario</h2>
         <div id="m-stock" class="dash-kpis"></div>
         <section class="dash-card"><h2>Cartas más valiosas en stock</h2><div id="m-valiosas"></div></section>
-        <p class="adm-note">Los montos son los totales de los pedidos (los cancelados no cuentan). "Ventas cobradas" suma solo los pedidos
+        <p class="adm-note">Lo de arriba cuenta solo los pedidos de este panel; Scry va aparte. Los montos de Scry son el total registrado del pedido,
+          que puede diferir de lo que te deposita. No registres aquí a mano una venta de Scry, o se contará dos veces.
+          Los montos del panel son los totales de los pedidos (los cancelados no cuentan). "Ventas cobradas" suma solo los pedidos
           pagados, enviados o entregados. El inventario usa el stock de Scry con tus precios y cambios guardados.</p>
       </div>
 
@@ -377,6 +383,6 @@
   <script src="cuenta.js?v=9"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=27"></script>
+  <script src="admin.js?v=28"></script>
 </body>
 </html>
