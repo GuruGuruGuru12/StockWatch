@@ -209,9 +209,9 @@ const linkTel = (t: string) => {
 };
 
 function bloqueComprador(c: Comprador | null) {
-  const fila = (k: string, v: string) => v ? `<div style="font-size:14px;margin-top:3px;"><span style="color:#b9d3cf;">${k}:</span> ${v}</div>` : "";
-  if (!c) return `<div style="font-size:13px;margin-top:10px;color:#b9d3cf;">Compró sin iniciar sesión.</div>`;
-  return `<div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;">
+  const fila = (k: string, v: string) => v ? `<div style="font-size:14px;margin-top:3px;"><span style="color:#b8b4ab;">${k}:</span> ${v}</div>` : "";
+  if (!c) return `<div style="font-size:13px;margin-top:10px;color:#b8b4ab;">Compró sin iniciar sesión.</div>`;
+  return `<div style="margin-top:12px;padding:10px 12px;background:#212124;border-radius:10px;">
     <div style="font-size:12px;color:#dda15e;font-weight:700;letter-spacing:1px;">DATOS DE SU CUENTA</div>
     ${fila("Nombre", esc(c.nombre))}
     ${fila("Correo", `<a href="mailto:${esc(c.email)}" style="color:#fff;">${esc(c.email)}</a>`)}
@@ -225,30 +225,30 @@ function bloqueComprador(c: Comprador | null) {
 function filasCartas(p: Pedido, conAviso: boolean) {
   return p.items.map((i) => `
     <tr>
-      <td style="padding:10px 8px;border-top:1px solid #44706a;width:92px;vertical-align:top;">
+      <td style="padding:10px 8px;border-top:1px solid #3b3b40;width:92px;vertical-align:top;">
         ${i.img ? `<img src="${esc(i.img)}" width="88" alt="${esc(i.nombre)}" style="display:block;width:88px;height:auto;border-radius:5px;">` : ""}
       </td>
-      <td style="padding:10px 8px;border-top:1px solid #44706a;vertical-align:top;color:#fff;">
+      <td style="padding:10px 8px;border-top:1px solid #3b3b40;vertical-align:top;color:#fff;">
         <b style="font-size:15px;">${esc(i.nombre)}</b><br>
-        <span style="color:#b9d3cf;font-size:13px;">${esc(i.detalle)}</span>
-        ${conAviso ? `<br><span style="color:#b9d3cf;font-size:12px;">SKU ${esc(i.sku)}</span>` : ""}
+        <span style="color:#b8b4ab;font-size:13px;">${esc(i.detalle)}</span>
+        ${conAviso ? `<br><span style="color:#b8b4ab;font-size:12px;">SKU ${esc(i.sku)}</span>` : ""}
       </td>
-      <td style="padding:10px 8px;border-top:1px solid #44706a;vertical-align:top;text-align:right;color:#fff;white-space:nowrap;">
+      <td style="padding:10px 8px;border-top:1px solid #3b3b40;vertical-align:top;text-align:right;color:#fff;white-space:nowrap;">
         ${i.cantidad} × ${i.precio ? clp(i.precio) : "a consultar"}<br>
         <b style="color:#dda15e;">${i.precio ? clp(i.cantidad * i.precio) : ""}</b>
         ${conAviso && i.catalogo == null ? `<br><span style="color:#ff9b8a;font-size:12px;">⚠ no está en el catálogo</span>` : ""}
       </td>
     </tr>`).join("");
 }
-const marco = (cabeza: string, cuerpo: string, pie: string) => `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#2e4f4b;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#2e4f4b;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;">
+const marco = (cabeza: string, cuerpo: string, pie: string) => `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#0b0b0c;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0b0b0c;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;">
   <tr><td align="center">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#23403d;border:1px solid #44706a;border-radius:14px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#161618;border:1px solid #3b3b40;border-radius:14px;">
       <tr><td style="padding:20px 20px 8px;color:#fff;">${cabeza}</td></tr>
       <tr><td style="padding:4px 12px 12px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${cuerpo}</table>
       </td></tr>
-      <tr><td style="padding:0 20px 20px;color:#b9d3cf;font-size:13px;">${pie}</td></tr>
+      <tr><td style="padding:0 20px 20px;color:#b8b4ab;font-size:13px;">${pie}</td></tr>
     </table>
   </td></tr>
 </table></body></html>`;
@@ -300,7 +300,7 @@ function correoCliente(p: Pedido, transferencia: string) {
         <div style="font-size:15px;margin-top:8px;">Tus cartas quedan apartadas por 7 días. Te contactamos para confirmar el stock y coordinar la entrega.</div>
         <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.envio ? `${p.entrega}: ${p.direccion}` : p.entrega)}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
-        <div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>`;
+        <div style="margin-top:12px;padding:10px 12px;background:#212124;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>`;
   const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
   const txt = [`Pedido #${p.id} recibido. ¡Gracias, ${p.nombre}!`,
     "Tus cartas quedan apartadas por 7 días. Te contactamos para confirmar el stock y coordinar la entrega.", "",
@@ -412,10 +412,10 @@ function correoCambio(x: any, antes: any, motivo: string, transferencia: string)
         <div style="font-size:13px;color:#dda15e;font-weight:700;letter-spacing:1px;">TU PEDIDO #${p.id} CAMBIÓ</div>
         <div style="font-size:20px;font-weight:800;margin-top:4px;">Hola${p.nombre ? ", " + esc(p.nombre) : ""}</div>
         ${motivo ? `<div style="font-size:15px;margin-top:8px;"><b>Motivo:</b> ${esc(motivo)}</div>` : ""}
-        ${cambios.length ? `<div style="margin-top:10px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(cambios.join("\n"))}</div>` : ""}
+        ${cambios.length ? `<div style="margin-top:10px;padding:10px 12px;background:#212124;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(cambios.join("\n"))}</div>` : ""}
         <div style="font-size:15px;margin-top:8px;"><b>Entrega:</b> ${esc(p.entrega || "por coordinar")}</div>
         <div style="font-size:15px;margin-top:2px;"><b>${nCartas(p)}</b> · Total <b style="color:#dda15e;">${esc(total)}</b></div>
-        ${comoPagar ? `<div style="margin-top:12px;padding:10px 12px;background:#17302d;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>` : ""}`;
+        ${comoPagar ? `<div style="margin-top:12px;padding:10px 12px;background:#212124;border-radius:10px;font-size:14px;white-space:pre-line;">${esc(comoPagar)}</div>` : ""}`;
   const html = marco(cabeza, filasCartas(p, false), `${TIENDA} · Si tienes dudas, responde este correo.`);
   const txt = [`Tu pedido #${p.id} cambió.`, motivo ? `Motivo: ${motivo}` : "", ...cambios, "",
     ...p.items.map((i) => `• ${i.cantidad} x ${i.nombre}${i.detalle ? ` (${i.detalle})` : ""}: ${i.precio ? clp(i.precio) + " c/u" : "a consultar"}`),

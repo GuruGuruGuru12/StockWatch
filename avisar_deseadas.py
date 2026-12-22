@@ -115,9 +115,9 @@ def armar_correo(cartas):
         link = TIENDA_URL + "#buscar=" + urllib.parse.quote(c["buscar"])
         filas_txt.append(f"- {c['nombre']}{ed}: {uds}{desde}\n  {link}")
         filas_html.append(
-            f'<tr><td style="padding:10px 0;border-bottom:1px solid #44706a;">'
+            f'<tr><td style="padding:10px 0;border-bottom:1px solid #3b3b40;color:#f3ead8;">'
             f'<a href="{html.escape(link)}" style="color:#dda15e;font-weight:700;text-decoration:none;">{html.escape(c["nombre"])}</a>'
-            f'{html.escape(ed)}<br><span style="color:#b5cbc5;font-size:13px;">{html.escape(uds + desde)}</span></td></tr>')
+            f'{html.escape(ed)}<br><span style="color:#b8b4ab;font-size:13px;">{html.escape(uds + desde)}</span></td></tr>')
     una = len(cartas) == 1
     asunto = f"Llegó {cartas[0]['nombre']} a {NOMBRE_TIENDA}" if una else f"Llegaron {len(cartas)} cartas de tu lista a {NOMBRE_TIENDA}"
     intro = "Llegó una carta de tu lista de deseados:" if una else "Llegaron cartas de tu lista de deseados:"
@@ -125,14 +125,14 @@ def armar_correo(cartas):
              "\n\nEl stock es limitado y se vende por orden de llegada. Para pedirla, agrégala al pedido en la tienda "
              "y envíalo por WhatsApp.\n\nSi ya no la buscas, sácala de tu lista en Mi cuenta y no te avisaremos más.\n\n"
              f"{NOMBRE_TIENDA}\n{TIENDA_URL}")
-    cuerpo = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#2e4f4b;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#23403d;border:1px solid #44706a;border-radius:14px;overflow:hidden;">
+    cuerpo = f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;padding:24px 12px;font-family:Poppins,Segoe UI,Helvetica,Arial,sans-serif;"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#161618;border:1px solid #3b3b40;border-radius:14px;overflow:hidden;">
 <tr><td style="padding:0;line-height:0;"><img src="{TIENDA_URL}img/email/banner.jpg" width="520" alt="{html.escape(NOMBRE_TIENDA)}" style="display:block;width:100%;max-width:520px;height:auto;border:0;"></td></tr>
 <tr><td style="padding:26px 28px 6px;color:#f3ead8;font-size:16px;line-height:1.5;">
 <p style="margin:0 0 6px;font-size:20px;font-weight:700;color:#dda15e;">{html.escape(intro)}</p></td></tr>
 <tr><td style="padding:0 28px;color:#f3ead8;font-size:15px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{''.join(filas_html)}</table></td></tr>
-<tr><td style="padding:18px 28px 8px;" align="center"><a href="{TIENDA_URL}" style="display:inline-block;background:#dda15e;color:#17302d;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none;">Ir a la tienda</a></td></tr>
-<tr><td style="padding:14px 28px 24px;color:#b5cbc5;font-size:13px;line-height:1.5;">
+<tr><td style="padding:18px 28px 8px;" align="center"><a href="{TIENDA_URL}" style="display:inline-block;background:#dda15e;color:#1a1408;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none;">Ir a la tienda</a></td></tr>
+<tr><td style="padding:14px 28px 24px;color:#b8b4ab;font-size:13px;line-height:1.5;">
 <p style="margin:0 0 6px;">El stock es limitado y se vende por orden de llegada. Agrégala al pedido y envíalo por WhatsApp.</p>
 <p style="margin:0;">Si ya no la buscas, sácala de tu lista en <a href="{TIENDA_URL}cuenta.html" style="color:#dda15e;">Mi cuenta</a> y no te avisaremos más.</p></td></tr>
 </table></td></tr></table>"""
