@@ -56,6 +56,33 @@ Corre `supabase/07-reservas-y-avisos.sql` una vez en el SQL Editor. Desde ahí:
   **Deshacer** borra la última venta marcada a mano.
 - La tienda solo puede leer cuántas unidades de cada SKU están reservadas, nunca de quién es el pedido.
 
+## Gastos, resumen del mes y Google Sheets
+La pestaña **Gastos** del panel guarda compras y boletas, y ventas hechas fuera de la web y de Scry ("Otro ingreso").
+Muestra ventas, gastos, utilidad y el margen estimado de cada mes. Las ventas de la web (pagadas, enviadas o
+entregadas) y las de Scry con pago confirmado ahí se cuentan solas desde diciembre 2026 (una pagada por fuera se anota a mano); los meses anteriores se anotan como "Otro ingreso".
+
+Instalación (una sola vez):
+1. **SQL Editor › New query**: pega `supabase/19-gastos.sql` y presiona Run (antes deben estar corridos los SQL 15 y 17).
+2. **Edge Functions › Deploy a new function › Via Editor**: nombre `hoja`, pega `supabase/functions/hoja/index.ts`
+   y presiona Deploy. (Con la terminal: `supabase functions deploy hoja --no-verify-jwt`.)
+3. En la función, pestaña **Details**: desactiva **Verify JWT with legacy secret** (Google Sheets no manda sesión;
+   los datos los protege la clave) y guarda.
+4. En el panel: **Gastos › Conectar con Google Sheets y costo estimado › Copiar clave**.
+5. En la hoja de cálculo, en la primera celda bajo los encabezados de cada pestaña (cambia la dirección del
+   proyecto, el año y la clave; `hoja` puede ser `gastos`, `ingresos` o `cartas`):
+
+       =IMPORTDATA("https://TU-PROYECTO.supabase.co/functions/v1/hoja?hoja=gastos&ano=2026&clave=TU_CLAVE")
+
+   Las columnas que llegan, en orden:
+   - `gastos`: ID, fecha, mes, categoría, detalle, proveedor, fijo o variable, método, documento, (vacía), (vacía), monto, estado.
+   - `ingresos`: ID, fecha, mes, canal, línea, referencia, detalle, método, documento, (vacía), (vacía), monto, estado.
+   - `cartas`: fecha, mes, canal, venta, carta, cantidad, venta en $, costo estimado, margen estimado.
+
+   Las celdas bajo la fórmula tienen que estar vacías. Google la vuelve a leer sola cada cierto rato (alrededor de una hora).
+
+Quien tenga la clave puede leer esos datos: no compartas la hoja con "cualquiera con el enlace". Si se filtra,
+usa **Cambiar clave** en el panel y pega la nueva en las fórmulas.
+
 ## Aviso por correo de cartas deseadas
 Después de cada sincronización con Scry, la GitHub Action revisa las listas de deseados y manda un correo a
 cada cliente con las cartas de su lista que llegaron (un correo por cliente, máximo 40 por corrida). No repite el

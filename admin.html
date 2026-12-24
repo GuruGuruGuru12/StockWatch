@@ -16,7 +16,7 @@
   <style>
     @layer reset, sitio, astryx-base, astryx-theme;
     @import url("styles.css?v=37") layer(sitio);
-    @import url("admin.css?v=17") layer(sitio);
+    @import url("admin.css?v=18") layer(sitio);
     @import url("pedidos-ui.css?v=2");
   </style>
 </head>
@@ -84,6 +84,7 @@
           <button type="button" data-tab="deseadas" data-solo-supa hidden>Deseados</button>
           <button type="button" data-tab="usuarios" data-solo-supa hidden>Clientes</button>
           <button type="button" data-tab="tienda">Tienda</button>
+          <button type="button" data-tab="gastos" data-solo-supa hidden>Gastos</button>
           <button type="button" data-tab="dashboard" data-solo-supa hidden>Métricas</button>
         </nav>
         <div class="adm-save" hidden>
@@ -92,6 +93,57 @@
         </div>
       </div>
       <p id="save-msg" class="adm-toast" role="status"></p>
+
+      <div data-panel="gastos" hidden>
+        <div class="filters"><input id="g-mes" type="month" aria-label="Mes" required></div>
+        <p id="g-status" class="status" role="status"></p>
+        <div id="g-kpis" class="dash-kpis"></div>
+
+        <form id="form-gasto" class="adm-card adm-grid" autocomplete="off">
+          <h2 class="adm-wide" id="g-titulo">Anotar compra o ingreso</h2>
+          <label>Tipo <select name="tipo"><option value="gasto">Gasto</option><option value="ingreso">Otro ingreso</option></select></label>
+          <label>Fecha <input name="fecha" type="date" required></label>
+          <label class="adm-wide">Monto (CLP) <input name="monto" inputmode="numeric" maxlength="14" placeholder="ej: 15.000" required></label>
+          <label class="adm-wide"><span id="g-l-categoria">Categoría</span> <select name="categoria"></select></label>
+          <label class="adm-wide">Detalle <input name="detalle" maxlength="300" placeholder="opcional"></label>
+          <label class="adm-wide"><span id="g-l-proveedor">Proveedor</span> <input name="proveedor" maxlength="120" list="g-proveedores" placeholder="opcional"></label>
+          <datalist id="g-proveedores"></datalist>
+          <label>Método <select name="metodo"><option value="">—</option><option>Transferencia</option><option>Tarjeta Crédito</option><option>Tarjeta Débito</option><option>Efectivo</option><option>Cargo Automático</option><option>Webpay / Pasarela</option></select></label>
+          <label>Documento <select name="documento"><option value="">—</option><option>Boleta</option><option>Factura</option><option>Recibo / Comprobante</option><option>Sin Documento</option></select></label>
+          <label>N° de documento <input name="numero" maxlength="40" placeholder="opcional"></label>
+          <label id="g-fijo">Fijo o variable <select name="fijo"><option value="">Variable</option><option value="1">Fijo</option></select></label>
+          <label class="adm-wide adm-check"><input name="pendiente" type="checkbox"> <span id="g-l-pendiente">Falta pagarlo</span></label>
+          <div class="adm-wide adm-dialog-actions">
+            <button id="g-guardar" class="adm-primary" type="submit">Anotar</button>
+            <button id="g-cancelar" class="adm-secondary" type="button" hidden>Cancelar</button>
+          </div>
+        </form>
+
+        <h2 class="dash-h">Anotado en el mes</h2>
+        <ul id="g-lista" class="adm-list g-lista"></ul>
+
+        <div class="dash-grid">
+          <section class="dash-card"><h2>Ventas por canal</h2><div id="g-canales"></div></section>
+          <section class="dash-card"><h2>Gastos por categoría</h2><div id="g-categorias"></div></section>
+        </div>
+
+        <details class="adm-card g-conectar">
+          <summary>Conectar con Google Sheets y costo estimado</summary>
+          <form id="form-costo">
+            <label>Costo estimado de las cartas (% del precio de venta)
+              <span class="adm-inline"><input id="g-costo" type="number" min="0" max="100" step="1" inputmode="numeric" required>
+                <button class="adm-secondary" type="submit">Guardar</button></span></label>
+          </form>
+          <label>Clave para la hoja de cálculo <input id="g-clave" readonly></label>
+          <div class="adm-dialog-actions">
+            <button id="g-copiar" class="adm-secondary" type="button">Copiar clave</button>
+            <button id="g-cambiar" class="adm-secondary" type="button">Cambiar clave</button>
+          </div>
+          <p class="adm-note">Si cambias la clave, la anterior deja de servir: hay que pegar la nueva en la hoja.</p>
+          <p class="adm-note">Quien tenga la clave puede leer tus ventas y gastos: no compartas la hoja con "cualquiera con el enlace".</p>
+          <p class="adm-note">En "Otro ingreso" no repitas ventas de la web ni las pagadas por Scry: se cuentan solas desde diciembre 2026. Scry solo informa las ventas con pago confirmado ahí; si te pagaron una por fuera, anótala con el canal "Marketplace Scry".</p>
+        </details>
+      </div>
 
       <div data-panel="dashboard" hidden>
         <div class="filters">
@@ -367,6 +419,6 @@
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
   <script src="pedidos-ui.js?v=2"></script>
-  <script src="admin.js?v=30"></script>
+  <script src="admin.js?v=31"></script>
 </body>
 </html>
