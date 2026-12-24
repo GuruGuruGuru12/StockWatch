@@ -57,7 +57,7 @@ grant update (costo_pct, clave) on public.finanzas to authenticated;
 create or replace view public.ingresos with (security_invoker = true) as
 select v.* from (
   select 'WEB-' || p.id as codigo, (p.creado at time zone 'America/Santiago')::date as fecha,
-         case when p.comuna = 'Venta presencial' then 'Venta Presencial / Eventos' else 'Tienda Web Propia' end as canal,
+         case when p.comuna = 'Venta presencial' then 'Venta Presencial / Eventos' else 'highmarket.cl' end as canal,
          'Pedido #' || p.id as referencia,
          case when jsonb_typeof(p.items) = 'array' then jsonb_array_length(p.items) || ' ítems' else '' end as detalle,
          initcap(p.pago) as metodo, '' as documento, p.total, false as pendiente
@@ -151,7 +151,7 @@ begin
     with
     ventas as (
       select 'WEB' as origen, id, (creado at time zone 'America/Santiago')::date as fecha,
-             case when comuna = 'Venta presencial' then 'Venta Presencial / Eventos' else 'Tienda Web Propia' end as canal,
+             case when comuna = 'Venta presencial' then 'Venta Presencial / Eventos' else 'highmarket.cl' end as canal,
              total, items
       from public.pedidos where estado in ('pagado', 'enviado', 'entregado')
       union all

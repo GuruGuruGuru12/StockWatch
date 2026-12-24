@@ -1406,7 +1406,7 @@
   const G_CATEGORIAS = {
     gasto: ["Cartas Inventario", "Insumos", "Arriendo y Servicios Básicos", "Software y Suscripciones", "Logística y Envíos",
       "Servicios Profesionales", "Equipamiento y Mantención", "Impuestos y Patentes", "Otros Gastos Operativos"],
-    ingreso: ["Venta Presencial / Eventos", "Redes Sociales / Directo", "Venta por Lotes / Mayorista", "Marketplace Scry", "Tienda Web Propia"],
+    ingreso: ["Venta Presencial / Eventos", "Redes Sociales / Directo", "Venta por Lotes / Mayorista", "Marketplace Scry", "highmarket.cl"],
   };
   const hoySantiago = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
   const fGasto = $("#form-gasto").elements;
