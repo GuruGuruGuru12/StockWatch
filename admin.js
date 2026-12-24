@@ -1380,6 +1380,173 @@
     $("#pendientes").textContent = c ? "Tienes cambios sin guardar en cartas o tienda" : "";
   }
 
+  // ---------- Gastos y resumen del mes (supabase/19-gastos.sql)
+  const G_CATEGORIAS = {
+    gasto: ["Cartas Inventario", "Insumos", "Arriendo y Servicios Básicos", "Software y Suscripciones", "Logística y Envíos",
+      "Servicios Profesionales", "Equipamiento y Mantención", "Impuestos y Patentes", "Otros Gastos Operativos"],
+    ingreso: ["Venta Presencial / Eventos", "Redes Sociales / Directo", "Venta por Lotes / Mayorista", "Marketplace Scry", "Tienda Web Propia"],
+  };
+  const hoySantiago = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
+  const fGasto = $("#form-gasto").elements;
+  let gFilas = [], gEditando = null, cargandoGastos = 0;
+
+  // Si el valor guardado no está en la lista, se agrega para no perderlo al editar.
+  function gElegir(select, valor) {
+    if (![...select.options].some((o) => o.value === valor)) select.append(el("option", {}, valor));
+    select.value = valor;
+  }
+  function gTipo(categoria) {
+    const ingreso = fGasto.tipo.value === "ingreso";
+    fGasto.categoria.replaceChildren(...G_CATEGORIAS[fGasto.tipo.value].map((c) => el("option", {}, c)));
+    if (categoria) gElegir(fGasto.categoria, categoria);
+    $("#g-l-categoria").textContent = ingreso ? "Canal de venta" : "Categoría";
+    $("#g-l-proveedor").textContent = ingreso ? "Cliente" : "Proveedor";
+    $("#g-l-pendiente").textContent = ingreso ? "Falta cobrarlo" : "Falta pagarlo";
+    $("#g-fijo").hidden = ingreso;
+  }
+  // Formulario para anotar (x vacío) o para editar la fila x.
+  function gFormulario(x) {
+    gEditando = x ? x.id : null;
+    $("#form-gasto").reset();
+    fGasto.tipo.value = x ? x.tipo : "gasto";
+    gTipo(x && x.categoria);
+    fGasto.fecha.value = x ? x.fecha : hoySantiago();
+    if (x) {
+      fGasto.monto.value = NUM.format(x.monto);
+      for (const k of ["detalle", "proveedor", "numero"]) fGasto[k].value = x[k];
+      gElegir(fGasto.metodo, x.metodo);
+      gElegir(fGasto.documento, x.documento);
+      fGasto.fijo.value = x.fijo ? "1" : "";
+      fGasto.pendiente.checked = x.pendiente;
+    }
+    $("#g-titulo").textContent = x ? "Editar lo anotado" : "Anotar compra o ingreso";
+    $("#g-guardar").textContent = x ? "Guardar cambios" : "Anotar";
+    $("#g-cancelar").hidden = !x;
+  }
+
+  async function renderGastos() {
+    const yo = ++cargandoGastos;
+    // Vacío al entrar, o mal escrito donde el navegador no tiene selector de mes: el actual.
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test($("#g-mes").value)) $("#g-mes").value = hoySantiago().slice(0, 7);
+    const mes = $("#g-mes").value, [a, m] = mes.split("-").map(Number);
+    const desde = `${mes}-01`, hasta = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+    $("#g-status").textContent = "Cargando…";
+    let r, filas, conf;
+    try {
+      [r, filas, conf] = await Promise.all([
+        C.rest("rpc/finanzas_mes", { method: "POST", body: { p_mes: desde } }),
+        C.rest(`gastos?select=*&fecha=gte.${desde}&fecha=lt.${hasta}&order=fecha.desc,id.desc`),
+        C.rest("finanzas?id=eq.1&select=costo_pct,clave"),
+      ]);
+    } catch (e) {
+      if (yo !== cargandoGastos) return;
+      gFilas = [];
+      for (const id of ["#g-kpis", "#g-lista", "#g-canales", "#g-categorias"]) $(id).replaceChildren();
+      $("#g-status").textContent = e.status === 404 ? "Falta activar los gastos: corre supabase/19-gastos.sql en Supabase (SQL Editor)."
+        : "No se pudieron cargar los gastos.";
+      return;
+    }
+    if (yo !== cargandoGastos) return;
+    gFilas = filas;
+    $("#g-status").textContent = "";
+    const utilidad = r.ventas - r.gastos;
+    $("#g-kpis").replaceChildren(
+      tile("Ventas del mes", CLP.format(r.ventas)),
+      tile("Gastos del mes", CLP.format(r.gastos), `${CLP.format(r.compras)} en compras de cartas`),
+      tile("Utilidad (ventas − gastos)", (utilidad < 0 ? "−" : "") + CLP.format(Math.abs(utilidad)), r.ventas ? `margen ${Math.round((utilidad / r.ventas) * 100)}%` : "margen —"),
+      tile("Margen estimado de lo vendido", CLP.format(Math.round(r.ventas * (1 - r.costo_pct / 100))), `si las cartas te costaron ${r.costo_pct}% del precio`),
+      ...(r.por_pagar > 0 ? [tile("Por pagar", CLP.format(r.por_pagar), "gastos del mes sin pagar")] : []));
+    $("#g-canales").replaceChildren(barras(r.por_canal.map((c) => ({ l: c.canal, v: c.monto, txt: CLP.format(c.monto) })), "Sin ventas este mes."));
+    $("#g-categorias").replaceChildren(barras(r.por_categoria.map((c) => ({ l: c.categoria, v: c.monto, txt: CLP.format(c.monto) })), "Sin gastos este mes."));
+    $("#g-proveedores").replaceChildren(...[...new Set(filas.map((f) => f.proveedor).filter(Boolean))].map((p) => el("option", { value: p })));
+    $("#g-lista").replaceChildren(...(filas.length ? filas.map(gFila) : [el("li", {}, "Nada anotado este mes.")]));
+    if (conf[0]) { $("#g-costo").value = conf[0].costo_pct; $("#g-clave").value = conf[0].clave; }
+  }
+  function gFila(x) {
+    const ingreso = x.tipo === "ingreso";
+    let porBorrar = 0;
+    const borrar = el("button", { type: "button", onclick: () => {
+      if (Date.now() - porBorrar < 5000) return gBorrar(x, borrar);
+      porBorrar = Date.now();
+      borrar.textContent = "Confirmar";
+      setTimeout(() => { borrar.textContent = "Borrar"; }, 5000);
+      $("#save-msg").textContent = `Presiona "Confirmar" para borrar ${CLP.format(x.monto)} de ${x.categoria}.`;
+    } }, "Borrar");
+    return el("li", {},
+      el("div", { class: "g-que" },
+        el("b", {}, x.categoria),
+        el("small", {}, [x.fecha.split("-").reverse().join("/"), x.detalle, x.proveedor, `${x.documento} ${x.numero}`.trim()].filter(Boolean).join(" · ")),
+        x.pendiente ? el("small", { class: "adm-warn" }, ingreso ? "Falta cobrarlo" : "Falta pagarlo") : null),
+      el("span", { class: ingreso ? "g-monto adm-ok" : "g-monto" }, `${ingreso ? "+" : ""}${CLP.format(x.monto)}`),
+      el("button", { type: "button", onclick: () => { gFormulario(x); $("#form-gasto").scrollIntoView({ block: "start" }); fGasto.monto.focus({ preventScroll: true }); } }, "Editar"),
+      borrar);
+  }
+  async function gBorrar(x, boton) {
+    boton.disabled = true;
+    try { await C.rest(`gastos?id=eq.${x.id}`, { method: "DELETE" }); }
+    catch { boton.disabled = false; $("#save-msg").textContent = "No se pudo borrar. Intenta de nuevo."; return; }
+    if (gEditando === x.id) gFormulario();
+    $("#save-msg").textContent = "Borrado.";
+    renderGastos();
+  }
+  async function gAnotar(ev) {
+    ev.preventDefault();
+    // Texto y no type=number: ahí "15.000" valdría 15.
+    const monto = fGasto.monto.value.replace(/[$\s]/g, "");
+    const n = /^(\d+|\d{1,3}(\.\d{3})+)$/.test(monto) ? Number(monto.replace(/\./g, "")) : 0;
+    if (!(n > 0 && n <= 999999999)) { $("#save-msg").textContent = "Revisa el monto: solo pesos, sin decimales (ej: 15.000)."; fGasto.monto.focus(); return; }
+    const tipo = fGasto.tipo.value, id = gEditando;
+    const fila = { tipo, monto: n, fecha: fGasto.fecha.value, categoria: fGasto.categoria.value,
+      fijo: tipo === "gasto" && !!fGasto.fijo.value, pendiente: fGasto.pendiente.checked };
+    for (const k of ["detalle", "proveedor", "metodo", "documento", "numero"]) fila[k] = fGasto[k].value.trim();
+    const boton = $("#g-guardar");
+    boton.disabled = true;
+    try {
+      const r = await C.rest(id ? `gastos?id=eq.${id}` : "gastos",
+        { method: id ? "PATCH" : "POST", body: fila, headers: { Prefer: "return=representation" } });
+      if (!r.length) throw new Error("Esa anotación ya no existe.");
+    } catch (e) { $("#save-msg").textContent = "No se pudo guardar: " + e.message; return; }
+    finally { boton.disabled = false; }
+    gFormulario();
+    if (!id) {  // para anotar varias boletas seguidas
+      fGasto.tipo.value = tipo;
+      gTipo(fila.categoria);
+      fGasto.fecha.value = fila.fecha;
+    }
+    $("#save-msg").textContent = `Guardado: ${CLP.format(n)} en ${fila.categoria}.`;
+    $("#g-mes").value = fila.fecha.slice(0, 7);
+    renderGastos();
+  }
+  async function gAjustar(cambio, listo) {
+    try {
+      const r = await C.rest("finanzas?id=eq.1", { method: "PATCH", body: cambio, headers: { Prefer: "return=representation" } });
+      if (!r.length) throw new Error("sin permiso");
+    } catch { $("#save-msg").textContent = "No se pudo guardar. Intenta de nuevo."; return; }
+    $("#save-msg").textContent = listo;
+    renderGastos();
+  }
+  let avisoClave = 0;
+  function gCambiarClave() {
+    if (Date.now() - avisoClave >= 5000) {
+      avisoClave = Date.now();
+      $("#save-msg").textContent = "La clave actual dejará de servir. Presiona \"Cambiar clave\" otra vez para confirmar.";
+      return;
+    }
+    avisoClave = 0;
+    const clave = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    gAjustar({ clave }, "Clave nueva lista: cópiala y pégala en la hoja.");
+  }
+  gFormulario();
+  fGasto.tipo.addEventListener("change", () => gTipo());
+  $("#form-gasto").addEventListener("submit", gAnotar);
+  $("#g-cancelar").addEventListener("click", () => gFormulario());
+  $("#g-mes").addEventListener("change", renderGastos);
+  $("#form-costo").addEventListener("submit", (ev) => { ev.preventDefault(); gAjustar({ costo_pct: Number($("#g-costo").value) }, "Costo estimado guardado."); });
+  $("#g-copiar").addEventListener("click", () => navigator.clipboard.writeText($("#g-clave").value)
+    .then(() => { $("#save-msg").textContent = "Clave copiada."; })
+    .catch(() => { $("#g-clave").select(); $("#save-msg").textContent = "No se pudo copiar: selecciónala y cópiala a mano."; }));
+  $("#g-cambiar").addEventListener("click", gCambiarClave);
+
   // ------------------------------------------------------------ Inicio
   document.addEventListener("DOMContentLoaded", () => {
     $("#login-supa").hidden = !SUPA; $("#login-token").hidden = SUPA;
@@ -1443,6 +1610,7 @@
       if (b.dataset.tab === "pedidos") renderPedidos();
       if (b.dataset.tab === "usuarios") renderUsuarios();
       if (b.dataset.tab === "deseadas") renderDeseadas();
+      if (b.dataset.tab === "gastos") renderGastos();
       if (b.dataset.tab === "dashboard") renderDashboard();
     });
     window.addEventListener("beforeunload", (e) => { if (hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
