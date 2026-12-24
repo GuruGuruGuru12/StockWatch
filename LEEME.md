@@ -131,3 +131,14 @@ No hay que tocar nada. Cuando una carta se agota, su página se borra. Los estil
 
 Después de publicar, agrega el sitio en [Google Search Console](https://search.google.com/search-console)
 y envía `https://highmarket.cl/sitemap.xml` (Sitemaps > Agregar). Google tarda semanas en indexar.
+
+## Pestaña Pedidos del panel (Astryx)
+
+La pestaña Pedidos de `admin.html` usa [Astryx](https://github.com/facebook/astryx) (React). El código está en `panel-pedidos/`;
+`pedidos-ui.js` y `pedidos-ui.css` se generan, no se editan a mano. Para cambiarla (necesita Node):
+
+```bash
+cd panel-pedidos && npm ci && npm run armar
+```
+
+Después sube el `?v=` de `pedidos-ui.js` y `pedidos-ui.css` en `admin.html`. Los datos y reglas de los pedidos siguen en `admin.js`.

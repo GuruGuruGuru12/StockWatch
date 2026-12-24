@@ -34,10 +34,7 @@
 .adm-dialog input, .adm-dialog select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; width: 100%; }
 .adm-dialog-actions { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .adm-spacer { flex: 1; }
-.adm-pedido { display: grid !important; gap: 4px; }
-.adm-pedido-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.adm-pedido select, .adm-list select { margin-left: auto; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
-.adm-pedido small { color: var(--muted); }
+.adm-list select { margin-left: auto; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
 #paso-codigo .adm-secondary { margin-left: 8px; }
 .adm-imp { max-width: none; }
 .adm-imp textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; font-family: Consolas, Menlo, monospace; font-size: .85rem; }
@@ -48,7 +45,6 @@
 .adm-ok { color: #8fdcab; }
 .adm-warn { color: #f0c27b; }
 #form-tienda textarea { width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; resize: vertical; }
-.adm-alerta { margin: 2px 0 0; padding: 6px 10px; border-radius: 8px; background: #5a2a22; color: #ffd9cc; font-size: .85rem; }
 
 /* Dashboard */
 .dash-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 14px; }
@@ -114,7 +110,6 @@
 .adm-list .adm-des-quien li { display: flex; flex-wrap: wrap; gap: 4px 12px; background: var(--panel-2); padding: 6px 10px; }
 .adm-des-quien a { margin-left: auto; color: var(--accent); }
 .adm-reservada { color: #e0a85a; font-weight: 600; }
-#sp { max-width: none; margin: 0 0 12px; }
 
 /* Paneles más intuitivos */
 /* Barra de guardar: solo aparece con cambios pendientes, fija abajo para no perderla de vista */
@@ -127,19 +122,8 @@
 .adm-toast:empty { display: none; }
 #panel { padding-bottom: 80px; }
 .tabs .mc-n:not(:empty) { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 7px; font-size: .75rem; margin-left: 4px; }
-/* Pedidos */
-.adm-pedido { gap: 8px !important; padding: 12px 14px !important; justify-content: stretch !important; }
-.adm-pedido .estado { margin-left: 0; }
 .adm-total { color: var(--accent); }
-.adm-pedido-head .adm-total { margin-left: auto; font-size: 1.05rem; }
-.adm-nota-cliente { background: var(--panel-2); border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 6px; }
 .adm-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .88rem; }
-.adm-list .adm-items li { display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 4px 0 0; }
-.adm-pedido-acc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
-.adm-pedido-acc a.adm-secondary { text-decoration: none; }
-.adm-pedido-acc select { margin-left: 0 !important; }
-.adm-vacio { justify-content: center !important; color: var(--muted); padding: 20px !important; }
-#p-q { flex: 2 1 220px; }
 button.dash-kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 button.dash-kpi:hover, button.dash-kpi:focus-visible { border-color: var(--accent); }
 
@@ -165,7 +149,6 @@ button.dash-kpi:hover, button.dash-kpi:focus-visible { border-color: var(--accen
   [data-panel="cartas"] .adm-table td:nth-child(8) { align-self: end; }
   [data-panel="cartas"] .adm-table td:nth-child(8) button { width: 100%; }
 }
-.adm-list .adm-pedido-acc .adm-primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; }
 @media (max-width: 640px) { .adm-bar .tabs button { padding: 8px 7px; font-size: .9rem; } }
 /* Nuevo pedido a mano */
 .np-resultados { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -178,8 +161,6 @@ button.dash-kpi:hover, button.dash-kpi:focus-visible { border-color: var(--accen
 .adm-dialog .np-fila input[step] { width: 96px; }
 .np-total { font-size: 1.05rem; margin: 10px 0; }
 #pedido-dlg { max-height: 92vh; }
-.np-cambios { margin-top: 8px; }
-.np-cambios li { display: block !important; }
 .adm-dialog .adm-check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
 .adm-dialog .adm-check input { width: auto; }
 .adm-inline { display: flex; gap: 8px; }

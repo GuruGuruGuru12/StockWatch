@@ -12,8 +12,13 @@
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <meta name="theme-color" content="#0b0b0c">
   <link rel="preload" href="fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=37">
-  <link rel="stylesheet" href="admin.css?v=16">
+  <!-- Capas: el reset de Astryx (solo en Pedidos) es lo más débil; sus componentes ganan a los estilos del sitio. -->
+  <style>
+    @layer reset, sitio, astryx-base, astryx-theme;
+    @import url("styles.css?v=37") layer(sitio);
+    @import url("admin.css?v=17") layer(sitio);
+    @import url("pedidos-ui.css?v=1");
+  </style>
 </head>
 <body>
   <header class="top">
@@ -190,29 +195,7 @@
         <ul id="extras" class="adm-list"></ul>
       </div>
 
-      <div data-panel="pedidos" hidden>
-        <section id="sp" class="adm-card" hidden>
-          <h2>Pendientes de bajar en Scry</h2>
-          <p class="adm-note">Ya vendidas: bájalas en Scry y marca "Listo". Mientras, la tienda las sigue apartando.</p>
-          <p><button id="sp-exportar" class="link-btn" type="button">Descargar CSV para Scry (ManaBox)</button> <span id="sp-msg" class="status"></span></p>
-          <ul id="sp-lista" class="adm-list"></ul>
-        </section>
-        <p id="p-vencen" class="adm-alerta" hidden></p>
-        <p><button id="p-venta" class="adm-primary" type="button">+ Venta presencial</button> <button id="p-nuevo" class="adm-secondary" type="button">+ Nuevo pedido</button></p>
-        <div class="filters">
-          <input id="p-q" type="search" placeholder="Buscar por n.º de pedido, nombre o correo…" autocomplete="off">
-          <select id="p-estado" aria-label="Estado">
-            <option value="atender" selected>Por atender</option>
-            <option value="">Todos los estados</option><option value="pendiente">Pendientes</option>
-            <option value="confirmado">Confirmados</option><option value="pagado">Pagados</option>
-            <option value="enviado">Enviados</option><option value="entregado">Entregados</option><option value="cancelado">Cancelados</option>
-          </select>
-        </div>
-        <p id="p-status" class="status"></p>
-        <p><button id="p-exportar" class="link-btn" type="button">Exportar estos pedidos a CSV (respaldo)</button></p>
-        <ul id="pedidos" class="adm-list"></ul>
-        <p class="adm-note">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta, y los que creas con "Nuevo pedido". Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry".</p>
-      </div>
+      <div data-panel="pedidos" id="pedidos-ui" class="p-ui" hidden></div>
 
       <div data-panel="usuarios" hidden>
         <div class="filters"><input id="u-q" type="search" placeholder="Buscar por correo o nombre…" autocomplete="off"></div>
@@ -383,6 +366,7 @@
   <script src="cuenta.js?v=9"></script>
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
-  <script src="admin.js?v=28"></script>
+  <script src="pedidos-ui.js?v=1"></script>
+  <script src="admin.js?v=29"></script>
 </body>
 </html>
