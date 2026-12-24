@@ -228,69 +228,63 @@
     await cargarReservas(); renderFilas();
     renderPedidos(); contarPorAtender();
   }
-  let porCancelar = null;
+  // La pestaña la dibuja pedidos-ui.js (panel-pedidos/, con Astryx). Aquí van los datos y las reglas.
+  let debP;
+  const ped = { filtro: "atender", busqueda: "", mensaje: "", vencen: "", pedidos: [], vacio: "", porBajar: [], mensajeScry: "",
+    filtros: [["atender", "Por atender"], ["todos", "Todos los estados"], ["pendiente", "Pendientes"], ["confirmado", "Confirmados"], ["pagado", "Pagados"],
+      ["enviado", "Enviados"], ["entregado", "Entregados"], ["cancelado", "Cancelados"]].map(([value, label]) => ({ value, label })),
+    hacer: {
+      buscar: (v) => { pintarPedidos({ busqueda: v }); clearTimeout(debP); debP = setTimeout(renderPedidos, 300); },
+      filtrar: (v) => { pintarPedidos({ filtro: v }); renderPedidos(); },
+      estado: (p, nuevo) => cambiarEstado(p.pedido, nuevo),
+      editar: (p) => abrirNuevoPedido(p.pedido),
+      cambios: (p) => leerCambios(p.pedido),
+      nuevo: () => abrirNuevoPedido(), venta: () => abrirNuevoPedido(null, true),
+      exportar: () => exportarPedidos(), exportarScry: () => exportarScry(), bajada: (id) => marcarBajada(id),
+    } };
+  const pintarPedidos = (cambios) => window.PedidosUI.pintar({ ...Object.assign(ped, cambios) });
   async function renderPedidos() {
-    const filtro = $("#p-estado").value;
-    $("#p-status").textContent = "Cargando…";
+    const filtro = ped.filtro;
+    pintarPedidos({ mensaje: "Cargando…" });
     try {
-      const est = filtro === "atender" ? "&estado=in.(" + POR_ATENDER.join(",") + ")" : filtro ? "&estado=eq." + filtro : "";
+      const est = filtro === "atender" ? "&estado=in.(" + POR_ATENDER.join(",") + ")" : filtro !== "todos" ? "&estado=eq." + filtro : "";
       const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${est}`);
       const ids = [...new Set(pedidos.map((x) => x.usuario).filter(Boolean))];  // los de invitados no tienen cuenta
       const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
       const abiertos = pedidos.filter((x) => ABIERTOS.includes(x.estado));
       const pronto = abiertos.filter((x) => diasApartado(x) > 0 && diasApartado(x) <= 1).length;
       const vencidos = abiertos.filter((x) => diasApartado(x) <= 0).length;
-      $("#p-vencen").hidden = !pronto && !vencidos;
-      $("#p-vencen").textContent = [pronto && `${pronto === 1 ? "1 pedido sin pagar libera" : pronto + " pedidos sin pagar liberan"} sus cartas en menos de 24 horas.`,
+      const vencen = [pronto && `${pronto === 1 ? "1 pedido sin pagar libera" : pronto + " pedidos sin pagar liberan"} sus cartas en menos de 24 horas.`,
         vencidos && `${vencidos === 1 ? "1 pedido venció" : vencidos + " pedidos vencieron"} sin pago: cancélalos o márcalos como pagados.`].filter(Boolean).join(" ");
       renderPendientesScry();
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
-      const q = norm($("#p-q").value).replace(/^#/, "");
+      const q = norm(ped.busqueda).replace(/^#/, "");
       const lista = pedidos.filter((x) => { const u = porId[x.usuario] || {};
         return !q || String(x.id) === q || norm(`${x.nombre} ${u.nombre} ${x.correo} ${u.email}`).includes(q); });
       pedidosVistos = lista; perfilesVistos = perfiles;
-      $("#p-status").textContent = `${lista.length} pedidos${pedidos.length === 200 ? " (de los 200 más recientes)" : ""}`;
-      $("#pedidos").replaceChildren(...(lista.length ? lista.map((x) => {
-        const u = porId[x.usuario] || {};
-        const nombre = x.nombre || u.nombre || "", correo = x.correo || u.email, tel = x.telefono || u.telefono;
-        const sig = siguiente(x);
-        const wa = linkWhatsapp(tel, `Hola${nombre ? " " + nombre.split(" ")[0] : ""}, te escribo por tu pedido #${x.id} de ${CLP.format(x.total)} en ${CFG.nombre || "la tienda"}.`);
-        return el("li", { class: "adm-pedido" },
-          el("div", { class: "adm-pedido-head" }, el("b", {}, `#${x.id}`),
-            el("span", { class: "estado estado-" + x.estado }, NOMBRE(x.estado)),
-            el("span", { class: "adm-note" }, new Date(x.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })),
-            el("b", { class: "adm-total" }, CLP.format(x.total))),
-          el("div", {}, el("b", {}, nombre || "Sin nombre"), x.usuario ? "" : el("span", { class: "adm-note" }, " · sin cuenta"),
-            el("br"), [correo, tel].filter(Boolean).join(" · ")),
-          el("div", {}, "Entrega: ", x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ") || "—"),
-          x.descuento || x.puntos ? el("div", {}, [x.descuento && `Cupón ${x.cupon || ""} −${CLP.format(x.descuento)}`, x.puntos && `Puntos −${CLP.format(x.puntos)}`].filter(Boolean).join(" · ")) : null,
-          x.pago ? el("div", {}, "Pago: " + PAGOS[x.pago], x.pago === "tarjeta" ? el("b", { class: "adm-total" }, ` · cobrar ${CLP.format(Math.round(x.total * 1.19))} con IVA`) : null) : null,
-          ABIERTOS.includes(x.estado) ? el(diasApartado(x) <= 1 ? "p" : "small", diasApartado(x) <= 1 ? { class: "adm-alerta" } : {}, diasApartado(x) > 0
-            ? `Cartas apartadas por ${diasApartado(x) < 1 ? Math.max(1, Math.round(diasApartado(x) * 24)) + " horas" : Math.floor(diasApartado(x)) + " días"} más.`
-            : "Venció sin pago: sus cartas ya volvieron a la tienda. Cancélalo o márcalo como pagado.") : null,
-          x.nota ? el("div", { class: "adm-nota-cliente" }, "Nota del cliente: ", x.nota) : null,
-          el("ul", { class: "adm-items" }, (x.items || []).map((i) => el("li", {},
-            el("span", {}, `${i.cantidad} × ${i.nombre} `, el("small", {}, i.detalle || "")),
-            el("span", {}, i.precio ? CLP.format(i.precio * i.cantidad) : "—")))),
-          revisarPrecios(x),
-          el("div", { class: "adm-pedido-acc" },
-            sig ? el("button", { type: "button", class: "adm-primary", onclick: (e) => { e.currentTarget.disabled = true; cambiarEstado(x, sig); } }, `Marcar ${sig}`) : null,
-            wa ? el("a", { class: "adm-secondary", href: wa, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
-            correo ? el("a", { class: "adm-secondary", href: `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(`Pedido #${x.id}`)}` }, "Correo") : null,
-            el("button", { type: "button", class: "adm-secondary", onclick: () => abrirNuevoPedido(x) }, "Editar"),
-            el("button", { type: "button", class: "link-btn", onclick: (e) => verCambios(x, e.currentTarget.closest(".adm-pedido").querySelector(".np-cambios"), e.currentTarget) }, "Ver cambios"),
-            el("span", { class: "adm-spacer" }),
-            x.estado !== "cancelado" && x.estado !== "entregado" ? el("button", { type: "button", class: "link-btn", onclick: (e) => {
-              // Sin diálogos del navegador: el primer clic pide confirmar.
-              if (porCancelar !== x.id) { porCancelar = x.id; e.currentTarget.textContent = "¿Seguro? Toca otra vez para cancelar"; setTimeout(() => { if (porCancelar === x.id) porCancelar = null; }, 5000); return; }
-              porCancelar = null; cambiarEstado(x, "cancelado");
-            } }, "Cancelar pedido") : null,
-            el("select", { "aria-label": `Cambiar estado del pedido #${x.id}`, onchange: (e) => cambiarEstado(x, e.target.value) },
-              el("option", { value: x.estado, selected: true }, "Otro estado…"),
-              ESTADOS.filter((s) => s !== x.estado).map((s) => el("option", { value: s }, NOMBRE(s))))),
-          el("ul", { class: "np-cambios adm-items", hidden: true }));
-      }) : [el("li", { class: "adm-vacio" }, filtro === "atender" && !q ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro.")]));
-    } catch (e) { $("#p-status").textContent = "No se pudieron cargar los pedidos."; }
+      pintarPedidos({ vencen, pedidos: lista.map((x) => vistaPedido(x, porId[x.usuario] || {})),
+        mensaje: `${lista.length} pedidos${pedidos.length === 200 ? " (de los 200 más recientes)" : ""}`,
+        vacio: lista.length ? "" : filtro === "atender" && !q ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro." });
+    } catch (e) { pintarPedidos({ mensaje: "No se pudieron cargar los pedidos." }); }
+  }
+  function vistaPedido(x, u) {
+    const nombre = x.nombre || u.nombre || "", correo = x.correo || u.email, tel = x.telefono || u.telefono;
+    const dias = diasApartado(x), abierto = ABIERTOS.includes(x.estado);
+    return { pedido: x, id: x.id, estadoId: x.estado, estado: NOMBRE(x.estado), siguiente: siguiente(x),
+      otros: ESTADOS.filter((s) => s !== x.estado && s !== "cancelado").map((s) => ({ id: s, nombre: NOMBRE(s) })),
+      fecha: new Date(x.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+      total: CLP.format(x.total), nombre, sinCuenta: !x.usuario, contacto: [correo, tel].filter(Boolean).join(" · "),
+      entrega: x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ") || "—",
+      descuentos: [x.descuento && `Cupón ${x.cupon || ""} −${CLP.format(x.descuento)}`, x.puntos && `Puntos −${CLP.format(x.puntos)}`].filter(Boolean).join(" · "),
+      pago: x.pago && NOMBRE(PAGOS[x.pago]), conIva: x.pago === "tarjeta" && CLP.format(Math.round(x.total * 1.19)),
+      plazoUrgente: abierto && dias <= 1,
+      plazo: !abierto ? "" : dias > 0
+        ? `Cartas apartadas por ${dias < 1 ? Math.max(1, Math.round(dias * 24)) + " horas" : Math.floor(dias) + " días"} más.`
+        : "Venció sin pago: sus cartas ya volvieron a la tienda. Cancélalo o márcalo como pagado.",
+      nota: x.nota, revisar: revisarPrecios(x),
+      cartas: (x.items || []).map((i) => ({ cantidad: i.cantidad, nombre: i.nombre, detalle: i.detalle || "", monto: i.precio ? CLP.format(i.precio * i.cantidad) : "—" })),
+      whatsapp: linkWhatsapp(tel, `Hola${nombre ? " " + nombre.split(" ")[0] : ""}, te escribo por tu pedido #${x.id} de ${CLP.format(x.total)} en ${CFG.nombre || "la tienda"}.`),
+      correo: correo && `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(`Pedido #${x.id}`)}` };
   }
   // Los precios del pedido los calcula el navegador del cliente: aquí se comparan con los de hoy.
   function precioActual(sku) {
@@ -307,7 +301,7 @@
     if (suma !== x.total) avisos.push(`el total (${CLP.format(x.total)}) no calza con la suma de las cartas (${CLP.format(suma)})`);
     const distintos = items.filter((i) => { const p = precioActual(i.sku); return p != null && p > 0 && p !== i.precio; });
     if (distintos.length) avisos.push(`precio distinto al actual en: ${distintos.map((i) => `${i.nombre} (${CLP.format(i.precio || 0)} vs ${CLP.format(precioActual(i.sku))})`).join(", ")}`);
-    return avisos.length ? el("p", { class: "adm-alerta" }, "Revisa antes de cobrar: " + avisos.join("; ") + ".") : null;
+    return avisos.length ? NOMBRE(avisos.join("; ")) + "." : "";
   }
   // Pendiente y Confirmado apartan las cartas 7 días desde que se creó el pedido (supabase/10-pedidos-en-la-tienda.sql).
   const ABIERTOS = ["pendiente", "confirmado"];
@@ -317,24 +311,20 @@
   async function renderPendientesScry() {
     let rs;
     try { rs = await C.rest("reservas?select=id,sku,cantidad,creado,pedido,pedidos(estado)&bajada=is.null&order=creado.asc&limit=500"); }
-    catch { $("#sp").hidden = true; return; }  // falta correr el SQL 11
+    catch { pintarPedidos({ porBajar: [] }); return; }  // falta correr el SQL 11
     rs = rs.filter((r) => !r.pedidos || !ABIERTOS.includes(r.pedidos.estado));
     pendientesScry = rs;
-    $("#sp").hidden = !rs.length;
-    $("#sp-lista").replaceChildren(...rs.map((r) => {
+    pintarPedidos({ porBajar: rs.map((r) => {
       const c = stock.find((y) => y.sku === r.sku) || AJ.extra.find((y) => y.sku === r.sku) || {};
-      return el("li", {},
-        el("span", {}, el("b", {}, `${r.cantidad} × ${c.nombre || r.sku}`), " ",
-          el("small", {}, [c.edicion && c.edicion.toUpperCase(), c.numero && "#" + c.numero, c.condicion, c.idioma, c.acabado !== "Normal" && c.acabado]
-            .filter(Boolean).join(" · ") + ` · ${r.pedido ? "pedido #" + r.pedido : "Vendí 1"} · ${new Date(r.creado).toLocaleDateString("es-CL")}`)),
-        el("button", { type: "button", class: "link-btn", onclick: async (e) => {
-          e.currentTarget.disabled = true;
-          try {
-            await C.rest(`reservas?id=eq.${r.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { bajada: new Date().toISOString() } });
-            renderPendientesScry();
-          } catch { e.target.disabled = false; $("#p-status").textContent = "No se pudo marcar. Intenta de nuevo."; }
-        } }, "Listo, bajada en Scry"));
-    }));
+      return { id: r.id, nombre: `${r.cantidad} × ${c.nombre || r.sku}`,
+        detalle: [c.edicion && c.edicion.toUpperCase(), c.numero && "#" + c.numero, c.condicion, c.idioma, c.acabado !== "Normal" && c.acabado]
+          .filter(Boolean).join(" · ") + ` · ${r.pedido ? "pedido #" + r.pedido : "Vendí 1"} · ${new Date(r.creado).toLocaleDateString("es-CL")}` };
+    }) });
+  }
+  async function marcarBajada(id) {
+    try { await C.rest(`reservas?id=eq.${id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { bajada: new Date().toISOString() } }); }
+    catch { pintarPedidos({ mensaje: "No se pudo marcar. Intenta de nuevo." }); return; }
+    await renderPendientesScry();
   }
   // CSV ManaBox (mismas columnas que exporta la app) con el stock que debe quedar en Scry: stock leído de Scry menos lo vendido.
   // Sin precio de compra: Scry reemplaza la cantidad y no debe tocar el precio publicado.
@@ -354,7 +344,7 @@
         Math.max(0, (parseInt(c.cantidad_scry || c.cantidad, 10) || 0) - n), "", id, "", "false", "false", "false",
         MB_CONDICION[c.condicion] || "near_mint", (c.idioma || "en").toLowerCase(), "false", "USD", ahora]);
     }
-    if (!filas.length) { $("#sp-msg").textContent = "Ninguna de estas cartas está en el stock de Scry."; return; }
+    if (!filas.length) { pintarPedidos({ mensajeScry: "Ninguna de estas cartas está en el stock de Scry." }); return; }
     const csv = [["Name", "Set code", "Set name", "Collector number", "Foil", "Rarity", "Quantity", "ManaBox ID", "Scryfall ID",
       "Purchase price", "Misprint", "Altered", "Signed", "Condition", "Language", "Proxy", "Purchase price currency", "Added"]]
       .concat(filas).map((f) => f.map(q).join(",")).join("\n");
@@ -362,8 +352,8 @@
       download: `bajar-en-scry-${ahora.slice(0, 10)}.csv` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    $("#sp-msg").textContent = `CSV con ${filas.length} carta${filas.length === 1 ? "" : "s"}: impórtalo en Scry y luego marca "Listo".` +
-      (fuera.length ? ` ${fuera.length} no está${fuera.length === 1 ? "" : "n"} en Scry y quedó fuera.` : "");
+    pintarPedidos({ mensajeScry: `CSV con ${filas.length} carta${filas.length === 1 ? "" : "s"}: impórtalo en Scry y luego marca "Listo".` +
+      (fuera.length ? ` ${fuera.length} no está${fuera.length === 1 ? "" : "n"} en Scry y quedó fuera.` : "") });
   }
   const PAGOS = { transferencia: "transferencia", efectivo: "efectivo al retirar", tarjeta: "tarjeta al retirar" };
   let pedidosVistos = [], perfilesVistos = [];
@@ -937,7 +927,7 @@
       $("#pedido-dlg").close();
       $("#save-msg").textContent = `${npVenta ? "Venta" : "Pedido"} #${id} ${npVenta ? "registrada" : "creado"}: cobra ${CLP.format(pago === "tarjeta" ? Math.round(total * 1.19) : total)}${pago === "tarjeta" ? " con IVA" : ""}.`
         + (d.pts ? ` Se descontaron ${NUM.format(d.pts)} puntos.` : "") + (ABIERTOS.includes(estado) ? " Sus cartas quedan apartadas." : ` Sus cartas quedan en "Pendientes de bajar en Scry".`);
-      $("#p-estado").value = ""; $("#p-q").value = "";
+      Object.assign(ped, { filtro: "todos", busqueda: "" });
       await cargarReservas(); renderFilas(); renderPedidos(); contarPorAtender();
     } catch (err) {
       $("#np-msg").textContent = err.status === 404 ? "Falta activar las ventas presenciales: corre supabase/15-venta-presencial.sql en Supabase." : `No se pudo registrar (${err.message}).`;
@@ -1009,22 +999,19 @@
     } catch { return "No se pudo mandar el correo al cliente."; }
   }
   // Historial de ediciones de un pedido: fecha, motivo y qué cartas cambiaron.
-  async function verCambios(x, caja, btn) {
-    if (!caja.hidden) { caja.hidden = true; return; }
-    btn.disabled = true;
+  async function leerCambios(x) {
     let cs = [];
     try { cs = await C.rest(`pedido_cambios?pedido=eq.${x.id}&select=creado,motivo,antes,despues&order=creado.desc&limit=50`); } catch { /* sin SQL 14 */ }
-    btn.disabled = false; caja.hidden = false;
     const cuenta = (l) => { const m = new Map(); for (const i of l || []) { const a = m.get(i.sku) || { nombre: i.nombre, n: 0 }; a.n += i.cantidad; m.set(i.sku, a); } return m; };
-    caja.replaceChildren(...(cs.length ? cs.map((c) => {
+    return cs.map((c) => {
       const a = cuenta(c.antes.items), d = cuenta(c.despues.items), dif = [];
       for (const [k, v] of d) if (v.n > (a.get(k) || { n: 0 }).n) dif.push(`+${v.n - (a.get(k) || { n: 0 }).n} ${v.nombre}`);
       for (const [k, v] of a) if (v.n > (d.get(k) || { n: 0 }).n) dif.push(`−${v.n - (d.get(k) || { n: 0 }).n} ${v.nombre}`);
       if (c.antes.total !== c.despues.total) dif.push(`total ${CLP.format(c.antes.total)} → ${CLP.format(c.despues.total)}`);
       if (c.antes.estado !== c.despues.estado) dif.push(`${NOMBRE(c.antes.estado)} → ${NOMBRE(c.despues.estado)}`);
-      return el("li", {}, el("small", {}, new Date(c.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })), " ",
-        c.motivo ? el("b", {}, c.motivo) : el("span", { class: "adm-note" }, "sin motivo (datos del cliente o entrega)"), dif.length ? " · " + dif.join(", ") : "");
-    }) : [el("li", { class: "adm-note" }, "Sin cambios registrados.")]));
+      return { fecha: new Date(c.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        motivo: c.motivo || "Sin motivo (datos del cliente o entrega)", detalle: dif.join(", ") };
+    });
   }
 
   // ---------- Reservas (solo con Supabase): unidades vendidas que la tienda descuenta mientras llegan a Scry
@@ -1400,16 +1387,9 @@
     $("#verificar").addEventListener("click", verificarCodigo);
     $("#codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") verificarCodigo(); });
     $("#otro-correo").addEventListener("click", () => { $("#paso-correo").hidden = false; $("#paso-codigo").hidden = true; $("#login-msg").textContent = ""; });
-    $("#p-estado").addEventListener("change", renderPedidos);
-    let debP;
-    $("#p-q").addEventListener("input", () => { clearTimeout(debP); debP = setTimeout(renderPedidos, 300); });
     let toast;  // los avisos de #save-msg flotan abajo y se borran solos
     new MutationObserver(() => { clearTimeout(toast); if ($("#save-msg").textContent && !/…$/.test($("#save-msg").textContent)) toast = setTimeout(() => { $("#save-msg").textContent = ""; }, 7000); })
       .observe($("#save-msg"), { childList: true, characterData: true, subtree: true });
-    $("#p-exportar").addEventListener("click", exportarPedidos);
-    $("#sp-exportar").addEventListener("click", exportarScry);
-    $("#p-nuevo").addEventListener("click", () => abrirNuevoPedido());
-    $("#p-venta").addEventListener("click", () => abrirNuevoPedido(null, true));
     for (const id of ["#np-correo", "#np-desc", "#np-desc-tipo", "#np-pts"]) $(id).addEventListener("input", pintarNuevo);
     $("#np-pts-todos").addEventListener("click", () => { $("#np-pts").value = npDescuentos().maxPts; pintarNuevo(); });
     $("#np-buscar").addEventListener("input", buscarNuevo);
