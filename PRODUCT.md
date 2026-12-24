@@ -2,17 +2,17 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Borrador. Lo marcado **[por confirmar]** es una inferencia que falta que el dueño apruebe.
-
 ## Platform
 
 web
 
 ## Users
 
-- **Principal [por confirmar]:** jugador de Magic en Chile que ya sabe qué cartas le faltan para su mazo y las busca desde el celular, por nombre o pegando su lista.
+- **Principal: el que sabe a lo que viene.** Jugador de Magic en Chile que ya tiene claro qué cartas quiere. Las busca por nombre o pega su lista de mazo, casi siempre desde el celular, y quiere terminar rápido.
+- **Segundo: el que hojea.** Le gusta mirar el catálogo sin una carta en mente: destacadas, recién llegadas, ediciones y formatos.
+- Si los dos chocan, gana el que sabe a lo que viene.
 - Juegan cualquier formato: todos pesan igual. La tienda no está pensada para coleccionistas.
-- **Secundario:** el dueño, que administra pedidos, stock, precios y ventas presenciales en `admin.html`.
+- **Interno:** el dueño, que administra pedidos, stock, precios y ventas presenciales en `admin.html`.
 
 ## Product Purpose
 
@@ -21,7 +21,7 @@ Vender cartas sueltas de Magic: The Gathering en Chile, con precios en pesos, di
 
 ## Positioning
 
-**[por confirmar]** Pegas tu lista de mazo, ves al tiro qué hay en stock con precio en pesos y lo pides sin crear una cuenta.
+El pedido más rápido: buscas la carta o pegas tu lista de mazo, ves qué hay en stock con precio en pesos y lo pides sin crear una cuenta.
 
 ## Operating Context
 
@@ -43,7 +43,7 @@ Vender cartas sueltas de Magic: The Gathering en Chile, con precios en pesos, di
 
 - Nombre: **High Market TCG** (antes Juaco's MTG Shop). Logo: `img/logo.svg`. Instagram: @highmarketcg.
 - Español de Chile, trato de "tú", frases cortas y directas.
-- **[por confirmar]** La tienda habla en plural ("te mostramos", "confirmamos"). Hoy algunos textos usan "yo" ("lo que tengo", "escribirme").
+- La tienda siempre habla como "nosotros" ("te mostramos", "confirmamos"), nunca como "yo".
 - El sitio no está afiliado a Wizards of the Coast y debe decirlo.
 
 ## Evidence on Hand
@@ -53,9 +53,9 @@ Vender cartas sueltas de Magic: The Gathering en Chile, con precios en pesos, di
 
 ## Product Principles
 
-1. Primero el celular: ahí compra la mayoría.
-2. La carta, su precio y si hay stock se ven antes que cualquier otra cosa.
-3. Comprar no exige cuenta.
+1. El pedido más rápido es mejor: cada paso, campo o clic de más tiene que justificarse. Comprar no exige cuenta.
+2. Primero el celular: ahí compra la mayoría.
+3. La carta, su precio y si hay stock se ven antes que cualquier otra cosa. Hojear suma, pero no estorba al que busca.
 4. Nada de sorpresas: IVA, envío por pagar y estado de la carta se dicen antes de confirmar.
 5. Ningún formato manda sobre otro.
 
