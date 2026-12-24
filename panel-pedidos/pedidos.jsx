@@ -36,6 +36,36 @@ const Fila = ({ children, monto }) => (
   </HStack>
 );
 
+const Cartas = ({ cartas }) => (
+  <VStack gap={1.5} as="ul">
+    {cartas.map((c, i) => <li key={i}><Fila monto={c.monto}>{c.cantidad} × {c.nombre} <Text type="supporting">{c.detalle}</Text></Fila></li>)}
+  </VStack>
+);
+
+// Pedido de Scry: solo se mira; el estado, el chat y la entrega se manejan en Scry.
+function PedidoScry({ p }) {
+  return (
+    <Card>
+      <VStack gap={3}>
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Heading level={3}>{p.id}</Heading>
+          <Badge label="Scry" variant="info" />
+          <Badge label={p.estado} variant={p.porAtender ? undefined : "success"} />
+          <Text type="supporting">{p.fecha}</Text>
+          <div style={{ marginInlineStart: "auto" }}><Text size="lg" weight="bold" color="accent" hasTabularNumbers>{p.total}</Text></div>
+        </HStack>
+        {p.sinLeer && <Banner status="warning" title={p.sinLeer} description="Respóndele en el chat del pedido, en Scry." />}
+        {p.envio && <MetadataList label={{ position: "start", width: 88 }}><MetadataListItem label="Envío">{p.envio}</MetadataListItem></MetadataList>}
+        <Divider />
+        {p.faltanCartas ? <Text type="supporting">Sus cartas llegan en la próxima sincronización.</Text> : <Cartas cartas={p.cartas} />}
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Button label="Abrir Scry" aria-label={`Abrir Scry para ver el pedido ${p.id}`} href="https://marketplace.scry.cl/" target="_blank" rel="noopener" />
+        </HStack>
+      </VStack>
+    </Card>
+  );
+}
+
 function Pedido({ p, hacer }) {
   const [cambios, setCambios] = useState(null);
   const [cancelando, setCancelando] = useState(false);
@@ -63,9 +93,7 @@ function Pedido({ p, hacer }) {
           {p.nota && <MetadataListItem label="Nota">{p.nota}</MetadataListItem>}
         </MetadataList>
         <Divider />
-        <VStack gap={1.5} as="ul">
-          {p.cartas.map((c, i) => <li key={i}><Fila monto={c.monto}>{c.cantidad} × {c.nombre} <Text type="supporting">{c.detalle}</Text></Fila></li>)}
-        </VStack>
+        <Cartas cartas={p.cartas} />
         {p.plazo && !p.plazoUrgente && <Text type="supporting">{p.plazo}</Text>}
         <HStack gap={2} vAlign="center" wrap="wrap">
           {p.siguiente && <Button variant="primary" label={`Marcar ${p.siguiente}`} clickAction={() => hacer.estado(p, p.siguiente)} />}
@@ -125,16 +153,16 @@ function Pantalla({ filtro, filtros, busqueda, mensaje, vencen, pedidos, vacio, 
       </HStack>
       <HStack gap={2} wrap="wrap">
         <div style={{ flex: "2 1 220px" }}><TextInput type="search" label="Buscar pedidos" isLabelHidden width="100%" startIcon="search" hasClear autoComplete="off"
-          placeholder="N.º de pedido, nombre o correo…" value={busqueda} onChange={hacer.buscar} /></div>
+          placeholder="N.º, nombre, correo o carta…" value={busqueda} onChange={hacer.buscar} /></div>
         <div style={{ flex: "1 1 180px" }}><Selector label="Estado" isLabelHidden width="100%" presentation="adaptive" options={filtros} value={filtro} onChange={hacer.filtrar} /></div>
       </HStack>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <span role="status"><Text type="supporting">{mensaje}</Text></span>
         <Button size="sm" variant="ghost" label="Exportar estos pedidos a CSV (respaldo)" onClick={hacer.exportar} />
       </HStack>
-      {pedidos.map((p) => <Pedido key={p.id} p={p} hacer={hacer} />)}
+      {pedidos.map((p) => p.scry ? <PedidoScry key={p.id} p={p} /> : <Pedido key={p.id} p={p} hacer={hacer} />)}
       {vacio && <EmptyState title={vacio} isCompact />}
-      <Text type="supporting">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta, y los que creas con "Nuevo pedido". Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry".</Text>
+      <Text type="supporting">Aquí aparecen los pedidos confirmados en la tienda, con o sin cuenta, y los que creas con "Nuevo pedido". Pendiente y Confirmado apartan las cartas hasta 7 días; Cancelado las devuelve. Al pasar a Pagado, Enviado o Entregado, sus cartas pasan a "Pendientes de bajar en Scry". Los pedidos pagados en Scry llegan solos después de cada sincronización y aquí solo se miran: Scry no entrega los datos del comprador ni deja cambiar el estado desde afuera.</Text>
     </VStack>
   );
 }
