@@ -298,7 +298,8 @@
     const items = Array.isArray(x.items) ? x.items : [];
     const suma = items.reduce((t, i) => t + (parseInt(i.cantidad, 10) || 0) * (parseInt(i.precio, 10) || 0), 0);
     const avisos = [];
-    if (suma !== x.total) avisos.push(`el total (${CLP.format(x.total)}) no calza con la suma de las cartas (${CLP.format(suma)})`);
+    const esperado = Math.max(0, suma - (x.descuento || 0) - (x.puntos || 0));  // igual que supabase/15-venta-presencial.sql
+    if (esperado !== x.total) avisos.push(`el total (${CLP.format(x.total)}) no calza con la suma de las cartas${esperado !== suma ? " menos los descuentos" : ""} (${CLP.format(esperado)})`);
     const distintos = items.filter((i) => { const p = precioActual(i.sku); return p != null && p > 0 && p !== i.precio; });
     if (distintos.length) avisos.push(`precio distinto al actual en: ${distintos.map((i) => `${i.nombre} (${CLP.format(i.precio || 0)} vs ${CLP.format(precioActual(i.sku))})`).join(", ")}`);
     return avisos.length ? NOMBRE(avisos.join("; ")) + "." : "";
