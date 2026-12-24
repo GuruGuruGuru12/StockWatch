@@ -54,7 +54,6 @@ function PedidoScry({ p }) {
           <Text type="supporting">{p.fecha}</Text>
           <div style={{ marginInlineStart: "auto" }}><Text size="lg" weight="bold" color="accent" hasTabularNumbers>{p.total}</Text></div>
         </HStack>
-        {p.sinLeer && <Banner status="warning" title={p.sinLeer} description="Respóndele en el chat del pedido, en Scry." />}
         {p.envio && <MetadataList label={{ position: "start", width: 88 }}><MetadataListItem label="Envío">{p.envio}</MetadataListItem></MetadataList>}
         <Divider />
         {p.faltanCartas ? <Text type="supporting">Sus cartas llegan en la próxima sincronización.</Text> : <Cartas cartas={p.cartas} />}

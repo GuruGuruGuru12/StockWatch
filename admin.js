@@ -285,10 +285,9 @@
   const fechaPedido = (f) => (f ? new Date(f).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
   const vistaCartas = (x) => (x.items || []).map((i) => ({ cantidad: i.cantidad, nombre: i.nombre, detalle: i.detalle || "", monto: i.precio ? CLP.format(i.precio * i.cantidad) : "—" }));
   function vistaScry(x) {
-    const { envio, sin_leer: n, items } = x.scry;
+    const { envio, items } = x.scry;
     return { scry: true, id: x.id, estado: x.estado, porAtender: scryPorAtender(x.scry), fecha: fechaPedido(x.creado), total: CLP.format(x.total),
       envio: envio && [envio.status_label, fechaPedido(envio.last_event_at)].filter(Boolean).join(" · "),
-      sinLeer: n > 0 && `${n} ${n === 1 ? "mensaje" : "mensajes"} sin leer`,
       cartas: vistaCartas(x), faltanCartas: !items };
   }
   function vistaPedido(x, u) {

@@ -9,8 +9,9 @@
 alter table public.ventas_scry
   add column if not exists referencia text,                 -- la que se ve en Scry, ej. MPS-72
   add column if not exists estado text,                     -- tal como lo escribe Scry, ej. "Coordinando entrega"
-  add column if not exists envio jsonb,                     -- seguimiento de Blue Express; vacío si no hay
-  add column if not exists sin_leer int not null default 0; -- mensajes del comprador sin leer (el texto no se guarda)
+  add column if not exists envio jsonb;                     -- seguimiento de Blue Express; vacío si no hay
+
+alter table public.ventas_scry drop column if exists sin_leer;  -- ya no se usa
 
 create table if not exists public.compras_scry (
   id bigint primary key,
