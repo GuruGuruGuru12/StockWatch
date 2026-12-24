@@ -40,6 +40,9 @@ create table if not exists public.finanzas (
   auto_desde date not null default '2026-12-01'  -- antes de esta fecha las ventas van como "Otro ingreso"
 );
 insert into public.finanzas (id) values (1) on conflict (id) do nothing;
+-- Dirección del Apps Script de la hoja (botón "Actualizar Google Sheets"). Aparte: sirve en una base ya instalada.
+alter table public.finanzas add column if not exists hoja_url text not null default ''
+  check (hoja_url ~ '^(https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec)?$');
 
 alter table public.finanzas enable row level security;
 drop policy if exists "finanzas: admin lee" on public.finanzas;
@@ -49,7 +52,7 @@ create policy "finanzas: admin cambia" on public.finanzas for update to authenti
   using ((select public.es_admin())) with check ((select public.es_admin()));
 revoke all on public.finanzas from anon, authenticated;
 grant select on public.finanzas to authenticated;
-grant update (costo_pct, clave) on public.finanzas to authenticated;
+grant update (costo_pct, clave, hoja_url) on public.finanzas to authenticated;
 
 -- Una fila por venta contada como ingreso. Sin datos del comprador de la web.
 -- El filtro de current_user es porque un cliente puede leer sus propios pedidos: aquí no le toca ver nada.

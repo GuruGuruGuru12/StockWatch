@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co https://api.scryfall.com https://api.github.com https://docs.google.com https://script.google.com https://*.googleusercontent.com; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="robots" content="noindex">
   <title>Administrador · Catálogo</title>
   <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
@@ -95,7 +95,8 @@
       <p id="save-msg" class="adm-toast" role="status"></p>
 
       <div data-panel="gastos" hidden>
-        <div class="filters"><input id="g-mes" type="month" aria-label="Mes" required></div>
+        <div class="filters"><input id="g-mes" type="month" aria-label="Mes" required>
+          <button id="g-sheets" class="adm-secondary" type="button">Actualizar Google Sheets</button></div>
         <p id="g-status" class="status" role="status"></p>
         <div id="g-kpis" class="dash-kpis"></div>
 
@@ -140,6 +141,11 @@
             <button id="g-cambiar" class="adm-secondary" type="button">Cambiar clave</button>
           </div>
           <p class="adm-note">Si cambias la clave, la anterior deja de servir: hay que pegar la nueva en la hoja.</p>
+          <form id="form-hoja-url" novalidate>
+            <label>Dirección del botón (Apps Script)
+              <span class="adm-inline"><input id="g-hoja-url" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+                <button class="adm-secondary" type="submit">Guardar</button></span></label>
+          </form>
           <p class="adm-note">Quien tenga la clave puede leer tus ventas y gastos: no compartas la hoja con "cualquiera con el enlace".</p>
           <p class="adm-note">En "Otro ingreso" no repitas ventas de la web ni las pagadas por Scry: se cuentan solas desde diciembre 2026. Scry solo informa las ventas con pago confirmado ahí; si te pagaron una por fuera, anótala con el canal "Marketplace Scry".</p>
         </details>
@@ -419,6 +425,6 @@
   <script src="importar.js?v=1"></script>
   <script src="stock-json.js?v=1"></script>
   <script src="pedidos-ui.js?v=3"></script>
-  <script src="admin.js?v=33"></script>
+  <script src="admin.js?v=34"></script>
 </body>
 </html>

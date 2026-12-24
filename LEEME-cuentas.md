@@ -80,6 +80,36 @@ Instalación (una sola vez):
 
    Las celdas bajo la fórmula tienen que estar vacías. Google la vuelve a leer sola cada cierto rato (alrededor de una hora).
 
+Hay dos hojas más:
+- `top`: las 15 cartas más vendidas de un mes (agrega `&mes=12`): puesto, carta, cantidad, venta en $.
+- `inventario` (no necesita `ano`): una fila con fecha, publicaciones con stock, unidades, valor del stock y promedio
+  mensual de ventas de los últimos 6 meses cerrados (un mes sin ventas anotadas cuenta como 0). Sale de `stock.json`,
+  sin los ajustes a mano del panel.
+
+Si ya tenías esto instalado: corre de nuevo `supabase/19-gastos.sql` y vuelve a desplegar la función `hoja`.
+
+**Botón "Actualizar Google Sheets"** (panel, pestaña Gastos). Google no deja forzar `IMPORTDATA` desde fuera, así que el
+botón avisa a un pequeño script de tu hoja. La clave va en la celda B19 de la pestaña `Configuracion`.
+1. En la hoja: **Extensiones › Apps Script**, pega esto y presiona **Guardar**:
+
+   ```js
+   function doPost(e) {
+     const c = SpreadsheetApp.getActive().getSheetByName('Configuracion');
+     if (!e.postData || e.postData.contents !== String(c.getRange('B19').getValue())) return ContentService.createTextOutput('clave');
+     c.getRange('B21').setValue(new Date());
+     return ContentService.createTextOutput('ok');
+   }
+   ```
+2. **Implementar › Nueva implementación › Aplicación web**: ejecutar como **Yo**, acceso **Cualquier usuario**;
+   presiona Implementar y autoriza.
+3. Copia la dirección que termina en `/exec` y guárdala en el panel: **Gastos › Conectar con Google Sheets y costo
+   estimado › Dirección del botón (Apps Script)**.
+
+Las fórmulas llevan `&v=` con la fecha de B21: al presionar el botón cambia esa fecha, cambia la dirección y por eso
+Google vuelve a pedir los datos.
+
+    =IMPORTDATA("https://TU-PROYECTO.supabase.co/functions/v1/hoja?hoja=top&ano=2026&mes=12&clave="&Configuracion!B19&"&v="&N(Configuracion!B21))
+
 Quien tenga la clave puede leer esos datos: no compartas la hoja con "cualquiera con el enlace". Si se filtra,
 usa **Cambiar clave** en el panel y pega la nueva en las fórmulas.
 

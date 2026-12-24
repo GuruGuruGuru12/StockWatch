@@ -70,6 +70,10 @@ begin
     and r->>'costo_pct' = '40' and jsonb_array_length(r->'por_canal') = 3, r::text;
   assert finanzas_mes('2026-11-01')->>'ventas' = '5000', 'antes del corte solo cuentan los ingresos a mano';
   update finanzas set costo_pct = 50;
+  update finanzas set hoja_url = 'https://script.google.com/macros/s/Ab_c-1/exec';  -- el admin puede (grant)
+  begin update finanzas set hoja_url = 'https://otro.example/exec'; raise 'aceptó otra dirección';
+  exception when check_violation then null; end;
+  update finanzas set hoja_url = '';
   begin update finanzas set auto_desde = '2020-01-01'; raise 'cambió auto_desde';
   exception when insufficient_privilege then null; end;
   begin perform hoja_datos(repeat('a', 64), 'gastos', 2026); raise 'el navegador no llama hoja_datos';

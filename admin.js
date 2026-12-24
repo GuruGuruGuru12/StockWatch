@@ -1410,7 +1410,7 @@
   };
   const hoySantiago = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
   const fGasto = $("#form-gasto").elements;
-  let gFilas = [], gEditando = null, cargandoGastos = 0;
+  let gFilas = [], gEditando = null, cargandoGastos = 0, gHojaUrl = "";
 
   // Si el valor guardado no está en la lista, se agrega para no perderlo al editar.
   function gElegir(select, valor) {
@@ -1458,7 +1458,7 @@
       [r, filas, conf] = await Promise.all([
         C.rest("rpc/finanzas_mes", { method: "POST", body: { p_mes: desde } }),
         C.rest(`gastos?select=*&fecha=gte.${desde}&fecha=lt.${hasta}&order=fecha.desc,id.desc`),
-        C.rest("finanzas?id=eq.1&select=costo_pct,clave"),
+        C.rest("finanzas?id=eq.1&select=*"),  // *: si falta correr de nuevo el SQL (hoja_url), la pestaña carga igual
       ]);
     } catch (e) {
       if (yo !== cargandoGastos) return;
@@ -1482,7 +1482,7 @@
     $("#g-categorias").replaceChildren(barras(r.por_categoria.map((c) => ({ l: c.categoria, v: c.monto, txt: CLP.format(c.monto) })), "Sin gastos este mes."));
     $("#g-proveedores").replaceChildren(...[...new Set(filas.map((f) => f.proveedor).filter(Boolean))].map((p) => el("option", { value: p })));
     $("#g-lista").replaceChildren(...(filas.length ? filas.map(gFila) : [el("li", {}, "Nada anotado este mes.")]));
-    if (conf[0]) { $("#g-costo").value = conf[0].costo_pct; $("#g-clave").value = conf[0].clave; }
+    if (conf[0]) { $("#g-costo").value = conf[0].costo_pct; $("#g-clave").value = conf[0].clave; $("#g-hoja-url").value = gHojaUrl = conf[0].hoja_url || ""; }
   }
   function gFila(x) {
     const ingreso = x.tipo === "ingreso";
@@ -1558,6 +1558,34 @@
     const clave = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
     gAjustar({ clave }, "Clave nueva lista: cópiala y pégala en la hoja.");
   }
+  const HOJA_URL = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;  // el mismo patrón que el check del SQL
+  function gGuardarHojaUrl(ev) {
+    ev.preventDefault();
+    const hoja_url = $("#g-hoja-url").value.trim();
+    if (hoja_url && !HOJA_URL.test(hoja_url)) { $("#save-msg").textContent = "Esa dirección no sirve: copia la del Apps Script, que empieza con https://script.google.com/macros/s/ y termina en /exec."; return; }
+    gAjustar({ hoja_url }, "Dirección guardada.");
+  }
+  async function gActualizarHoja() {
+    if (!gHojaUrl) {
+      $("#save-msg").textContent = "Falta conectar el botón: guarda abajo la dirección del Apps Script.";
+      $(".g-conectar").open = true;
+      $("#g-hoja-url").focus();
+      return;
+    }
+    const boton = $("#g-sheets");
+    boton.disabled = true;
+    $("#save-msg").textContent = "Actualizando Google Sheets…";
+    let res = "";
+    try {
+      // Sin cabeceras propias: petición simple, Apps Script no contesta el preflight.
+      const r = await fetch(gHojaUrl, { method: "POST", body: $("#g-clave").value, signal: AbortSignal.timeout(30000) });
+      res = (await r.text()).trim();
+    } catch { /* red o tiempo agotado: cae en el aviso general */ }
+    boton.disabled = false;
+    $("#save-msg").textContent = res === "ok" ? "Google Sheets se está actualizando: los datos llegan en unos segundos."
+      : res === "clave" ? "La clave de la hoja no coincide: copia la clave y pégala en Configuracion B19."
+      : "No se pudo actualizar Google Sheets. Intenta de nuevo.";
+  }
   gFormulario();
   fGasto.tipo.addEventListener("change", () => gTipo());
   $("#form-gasto").addEventListener("submit", gAnotar);
@@ -1568,6 +1596,8 @@
     .then(() => { $("#save-msg").textContent = "Clave copiada."; })
     .catch(() => { $("#g-clave").select(); $("#save-msg").textContent = "No se pudo copiar: selecciónala y cópiala a mano."; }));
   $("#g-cambiar").addEventListener("click", gCambiarClave);
+  $("#form-hoja-url").addEventListener("submit", gGuardarHojaUrl);
+  $("#g-sheets").addEventListener("click", gActualizarHoja);
 
   // ------------------------------------------------------------ Inicio
   document.addEventListener("DOMContentLoaded", () => {
