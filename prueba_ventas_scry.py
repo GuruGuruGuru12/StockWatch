@@ -3,7 +3,8 @@ import ventas_scry as v
 
 v.time.sleep = lambda s: None
 v.POR_CORRIDA = 2
-TABLA, COMPRAS, PEDIDOS, CHATS = {}, {}, {}, []
+TABLA, COMPRAS, PEDIDOS = {}, {}, {}
+SIN_COMPRAS = False
 
 
 class Sb:
@@ -14,7 +15,7 @@ class Sb:
         if metodo == "POST":
             tabla = COMPRAS if ruta == "compras_scry" else TABLA
             for r in cuerpo:  # como Supabase: lo que no viene en la fila queda igual
-                tabla[r["id"]] = {"sin_leer": 0, **tabla.get(r["id"], {}), **r}
+                tabla[r["id"]] = {**tabla.get(r["id"], {}), **r}
         elif metodo == "PATCH":
             TABLA[int(ruta.split("eq.")[1])].update(cuerpo)
         elif metodo == "DELETE":
@@ -25,11 +26,9 @@ class Sb:
 
 
 def api(ruta, params):
-    if ruta.endswith("/conversations"):
-        if CHATS is None:
-            raise SystemExit("sin permiso")
-        return {"data": CHATS, "meta": {"has_more": False}}
     if ruta.endswith("/purchases"):  # páginas de a 1
+        if SIN_COMPRAS:
+            raise SystemExit("sin permiso")
         n = params.get("offset", 0)
         return {"data": [{"id": n + 1, "reference": f"MPS-{n}", "total_clp": 5, "ordered_at": "2026-12-01 23:30:00"}], "meta": {"has_more": n < 2}}
     if ruta.endswith("/orders"):  # páginas de a 2
@@ -46,16 +45,13 @@ assert v.sincronizar(Sb(), {}) is True and [TABLA[i]["items"] is None for i in (
 assert v.sincronizar(Sb(), {}) is False and TABLA[1]["items"]
 assert sorted(COMPRAS) == [1, 2, 3] and COMPRAS[1]["pedida"] == "2026-12-01"
 PEDIDOS[1] |= {"order_status": "Completado", "shipment": {"status": "delivered"}}  # avanza sin cambiar de fecha
-CHATS.append({"id": 9, "order_id": 1, "unread_count": 2})
 antes = TABLA[1]["items"]
 v.sincronizar(Sb(), {})
-assert (TABLA[1]["estado"], TABLA[1]["envio"], TABLA[1]["items"], TABLA[1]["sin_leer"]) == ("Completado", {"status": "delivered"}, antes, 2)
-CHATS = None                    # sin permiso de chat: conserva lo que había y no corta la copia
+assert (TABLA[1]["estado"], TABLA[1]["envio"], TABLA[1]["items"]) == ("Completado", {"status": "delivered"}, antes)
+SIN_COMPRAS = True              # sin permiso de compras: la copia de ventas sigue
+PEDIDOS[1]["order_status"] = "Enviado"
 v.sincronizar(Sb(), {})
-assert TABLA[1]["sin_leer"] == 2
-CHATS = []                      # ya los leyó
-v.sincronizar(Sb(), {})
-assert TABLA[1]["sin_leer"] == 0
+assert TABLA[1]["estado"] == "Enviado"
 PEDIDOS[2] = pedido(2, 99)      # ampliación pagada sin cambio de fecha
 del PEDIDOS[3]                  # pago revertido
 v.sincronizar(Sb(), {})
