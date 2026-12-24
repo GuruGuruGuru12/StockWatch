@@ -46,11 +46,13 @@ config.js) y el panel avisa si la última sincronización tiene más de 12 horas
 3. Publica la función `supabase/functions/sync-scry/index.ts` con el nombre `sync-scry` (con "Verify JWT" activado).
 Cuando el token venza, el panel lo dice: crea otro y reemplaza el secreto.
 
-## Ventas de Scry en Métricas
+## Ventas de Scry en Pedidos y Métricas
 Al terminar cada sincronización, la Action "Traer ventas de Scry" (`ventas_scry.py`) copia las ventas pagadas a la tabla
 `ventas_scry` de Supabase, que solo lee un administrador. La primera vez trae los totales de inmediato y las cartas de 100
 ventas por corrida (Scry permite 30 consultas por minuto); para apurarla, Actions > Traer ventas de Scry > Run workflow.
-Requiere correr `supabase/17-ventas-scry.sql` una vez y el secreto `SUPABASE_SERVICE_KEY` en GitHub.
+En Pedidos aparecen con su estado y el envío de Blue Express, solo para mirar. También copia tus compras completadas en Scry
+(`compras_scry`) y cuántos mensajes sin leer tiene cada pedido, si activas la lectura del chat en Scry > Cuenta > API e integraciones.
+Requiere correr `supabase/17-ventas-scry.sql` y `supabase/18-pedidos-scry.sql` una vez, y el secreto `SUPABASE_SERVICE_KEY` en GitHub.
 `python3 prueba_ventas_scry.py` prueba la copia.
 
 ## Cuándo NO publica (y te avisa por correo)

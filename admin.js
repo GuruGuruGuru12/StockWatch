@@ -212,9 +212,18 @@
   async function contarPorAtender() {
     try {
       const r = await C.rest(`pedidos?select=id&estado=in.(${POR_ATENDER.join(",")})&limit=200`);
-      $("#n-pedidos").textContent = r.length || "";
+      $("#n-pedidos").textContent = r.length + (await leerScry().catch(() => [])).filter(scryPorAtender).length || "";
     } catch { /* sin contador */ }
   }
+  // Pedidos pagados de Scry: los copia ventas_scry.py y aquí solo se miran (la API de Scry no deja cambiarlos).
+  const leerScry = () => C.rest("ventas_scry?select=*&order=pedida.desc.nullslast&limit=200");
+  // Scry manda el estado como texto; vacío = todavía no llega (falta el SQL 18 o la próxima copia).
+  const scryPorAtender = (v) => !!v.estado && !/complet|entregad|recibid|finaliz|cerrad|cancel/i.test(v.estado);
+  // Misma forma que un pedido de la tienda, para que la búsqueda y el CSV sirvan igual.
+  const pedidoScry = (v) => ({ scry: v, id: v.referencia || `Scry ${v.id}`, creado: v.pedida, estado: v.estado || "Pagado", total: v.total,
+    items: (v.items || []).map((i) => ({ cantidad: i.quantity, nombre: i.name, precio: i.unit_price_clp,
+      detalle: [i.set_code, i.collector_number && "#" + i.collector_number, i.condition, i.language && i.language.toUpperCase(),
+        i.finish && i.finish !== "nonfoil" && NOMBRE(i.finish), i.origin === "extension" && "ampliación"].filter(Boolean).join(" · ") })) });
   async function cambiarEstado(x, nuevo) {
     const antes = x.estado;
     try {
@@ -231,7 +240,7 @@
   // La pestaña la dibuja pedidos-ui.js (panel-pedidos/, con Astryx). Aquí van los datos y las reglas.
   let debP;
   const ped = { filtro: "atender", busqueda: "", mensaje: "", vencen: "", pedidos: [], vacio: "", porBajar: [], mensajeScry: "",
-    filtros: [["atender", "Por atender"], ["todos", "Todos los estados"], ["pendiente", "Pendientes"], ["confirmado", "Confirmados"], ["pagado", "Pagados"],
+    filtros: [["atender", "Por atender"], ["todos", "Todos los estados"], ["scry", "Solo Scry"], ["pendiente", "Pendientes"], ["confirmado", "Confirmados"], ["pagado", "Pagados"],
       ["enviado", "Enviados"], ["entregado", "Entregados"], ["cancelado", "Cancelados"]].map(([value, label]) => ({ value, label })),
     hacer: {
       buscar: (v) => { pintarPedidos({ busqueda: v }); clearTimeout(debP); debP = setTimeout(renderPedidos, 300); },
@@ -248,7 +257,10 @@
     pintarPedidos({ mensaje: "Cargando…" });
     try {
       const est = filtro === "atender" ? "&estado=in.(" + POR_ATENDER.join(",") + ")" : filtro !== "todos" ? "&estado=eq." + filtro : "";
-      const pedidos = await C.rest(`pedidos?select=*&order=creado.desc&limit=200${est}`);
+      let fallaScry = "";
+      const [pedidos, deScry] = await Promise.all([
+        filtro === "scry" ? [] : C.rest(`pedidos?select=*&order=creado.desc&limit=200${est}`),
+        !["atender", "todos", "scry"].includes(filtro) ? [] : leerScry().catch(() => { fallaScry = " No se pudieron cargar los de Scry."; return []; })]);
       const ids = [...new Set(pedidos.map((x) => x.usuario).filter(Boolean))];  // los de invitados no tienen cuenta
       const perfiles = ids.length ? await C.rest(`perfiles?select=id,email,nombre,telefono,comuna,direccion&id=in.(${ids.join(",")})`) : [];
       const abiertos = pedidos.filter((x) => ABIERTOS.includes(x.estado));
@@ -260,20 +272,31 @@
       const porId = Object.fromEntries(perfiles.map((x) => [x.id, x]));
       const q = norm(ped.busqueda).replace(/^#/, "");
       const lista = pedidos.filter((x) => { const u = porId[x.usuario] || {};
-        return !q || String(x.id) === q || norm(`${x.nombre} ${u.nombre} ${x.correo} ${u.email}`).includes(q); });
+        return !q || String(x.id) === q || norm(`${x.nombre} ${u.nombre} ${x.correo} ${u.email}`).includes(q); })
+        .concat(deScry.filter((v) => filtro !== "atender" || scryPorAtender(v)).map(pedidoScry)
+          .filter((x) => !q || norm(`${x.id} ${x.items.map((i) => i.nombre).join(" ")}`).includes(q)))
+        .sort((a, b) => new Date(b.creado) - new Date(a.creado));
       pedidosVistos = lista; perfilesVistos = perfiles;
-      pintarPedidos({ vencen, pedidos: lista.map((x) => vistaPedido(x, porId[x.usuario] || {})),
-        mensaje: `${lista.length} pedidos${pedidos.length === 200 ? " (de los 200 más recientes)" : ""}`,
-        vacio: lista.length ? "" : filtro === "atender" && !q ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro." });
+      pintarPedidos({ vencen, pedidos: lista.map((x) => (x.scry ? vistaScry(x) : vistaPedido(x, porId[x.usuario] || {}))),
+        mensaje: `${lista.length} pedidos${pedidos.length === 200 || deScry.length === 200 ? " (de los 200 más recientes de cada canal)" : ""}.${fallaScry}`,
+        vacio: lista.length ? "" : filtro === "atender" && !q && !fallaScry ? "No hay pedidos por atender. ¡Todo al día!" : "No hay pedidos con ese filtro." });
     } catch (e) { pintarPedidos({ mensaje: "No se pudieron cargar los pedidos." }); }
+  }
+  const fechaPedido = (f) => (f ? new Date(f).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+  const vistaCartas = (x) => (x.items || []).map((i) => ({ cantidad: i.cantidad, nombre: i.nombre, detalle: i.detalle || "", monto: i.precio ? CLP.format(i.precio * i.cantidad) : "—" }));
+  function vistaScry(x) {
+    const { envio, sin_leer: n, items } = x.scry;
+    return { scry: true, id: x.id, estado: x.estado, porAtender: scryPorAtender(x.scry), fecha: fechaPedido(x.creado), total: CLP.format(x.total),
+      envio: envio && [envio.status_label, fechaPedido(envio.last_event_at)].filter(Boolean).join(" · "),
+      sinLeer: n > 0 && `${n} ${n === 1 ? "mensaje" : "mensajes"} sin leer`,
+      cartas: vistaCartas(x), faltanCartas: !items };
   }
   function vistaPedido(x, u) {
     const nombre = x.nombre || u.nombre || "", correo = x.correo || u.email, tel = x.telefono || u.telefono;
     const dias = diasApartado(x), abierto = ABIERTOS.includes(x.estado);
     return { pedido: x, id: x.id, estadoId: x.estado, estado: NOMBRE(x.estado), siguiente: siguiente(x),
       otros: ESTADOS.filter((s) => s !== x.estado && s !== "cancelado").map((s) => ({ id: s, nombre: NOMBRE(s) })),
-      fecha: new Date(x.creado).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-      total: CLP.format(x.total), nombre, sinCuenta: !x.usuario, contacto: [correo, tel].filter(Boolean).join(" · "),
+      fecha: fechaPedido(x.creado), total: CLP.format(x.total), nombre, sinCuenta: !x.usuario, contacto: [correo, tel].filter(Boolean).join(" · "),
       entrega: x.comuna || [u.direccion, u.comuna].filter(Boolean).join(", ") || "—",
       descuentos: [x.descuento && `Cupón ${x.cupon || ""} −${CLP.format(x.descuento)}`, x.puntos && `Puntos −${CLP.format(x.puntos)}`].filter(Boolean).join(" · "),
       pago: x.pago && NOMBRE(PAGOS[x.pago]), conIva: x.pago === "tarjeta" && CLP.format(Math.round(x.total * 1.19)),
@@ -282,7 +305,7 @@
         ? `Cartas apartadas por ${dias < 1 ? Math.max(1, Math.round(dias * 24)) + " horas" : Math.floor(dias) + " días"} más.`
         : "Venció sin pago: sus cartas ya volvieron a la tienda. Cancélalo o márcalo como pagado.",
       nota: x.nota, revisar: revisarPrecios(x),
-      cartas: (x.items || []).map((i) => ({ cantidad: i.cantidad, nombre: i.nombre, detalle: i.detalle || "", monto: i.precio ? CLP.format(i.precio * i.cantidad) : "—" })),
+      cartas: vistaCartas(x),
       whatsapp: linkWhatsapp(tel, `Hola${nombre ? " " + nombre.split(" ")[0] : ""}, te escribo por tu pedido #${x.id} de ${CLP.format(x.total)} en ${CFG.nombre || "la tienda"}.`),
       correo: correo && `mailto:${encodeURIComponent(correo)}?subject=${encodeURIComponent(`Pedido #${x.id}`)}` };
   }
