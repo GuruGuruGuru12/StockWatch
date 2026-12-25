@@ -70,14 +70,20 @@ secretos `SMTP_USUARIO` y `SMTP_CLAVE`; `AVISO_CORREO` opcional). Si el cambio e
 ## Probar en tu computador
     python sync_scry.py juaco-s-mtg-shop --salida stock.csv --resumen resumen.txt
 
-## Dejarlo automático y gratis (GitHub + GitHub Pages)
+## Dejarlo automático y gratis (GitHub + Cloudflare)
 1. En el repo: Settings > Secrets and variables > Actions > pestaña Variables > New variable:
    `SCRY_TIENDA` = `juaco-s-mtg-shop`.
 2. Actions > "Sincronizar stock desde Scry" > Run workflow, para probar.
 3. Desde ahí corre solo. Para cambiar la frecuencia edita la línea `cron` en `.github/workflows/sync-scry.yml`;
    para apagarlo, ponle `#` a `schedule` y `cron`.
-4. GitHub Pages publica cada cambio de `stock.json`. En `config.js` deja `stockUrl: "stock.csv"`
-   (la página entiende que debe leer `stock.json`).
+4. En `config.js` deja `stockUrl: "stock.csv"` (la página entiende que debe leer `stock.json`).
+
+### Publicación (Cloudflare)
+La Action "Publicar en Cloudflare" (`.github/workflows/publicar.yml`) sube la web en cada cambio a `main` y después de
+cada sincronización. Necesita dos secretos en GitHub (Settings > Secrets and variables > Actions > **Secrets**):
+`CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`. Mientras falten, no publica nada y termina en verde.
+Los archivos que no son de la web van en `.assetsignore`.
+GitHub Pages sigue funcionando como respaldo hasta que se cambie el dominio.
 
 
 ## Cartas agotadas

@@ -1,0 +1,11 @@
+# Con html_handling "none" (wrangler.jsonc) las carpetas no se resuelven solas: se sirven como GitHub Pages.
+/                  /index.html                 200
+/cartas/           /cartas/index.html          200
+/carta/:slug/      /carta/:slug/index.html     200
+/formato/:id/      /formato/:id/index.html     200
+/links             /links.html                 200
+/cuenta            /cuenta.html                200
+/admin             /admin.html                 200
+/cartas            /cartas/                    301
+/carta/:slug       /carta/:slug/               301
+/formato/:id       /formato/:id/               301

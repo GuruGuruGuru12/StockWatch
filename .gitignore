@@ -3,6 +3,7 @@ __pycache__/
 stock.csv
 resumen.txt
 mensaje.txt
+.wrangler/
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.
