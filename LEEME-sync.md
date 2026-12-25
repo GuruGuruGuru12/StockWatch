@@ -83,7 +83,7 @@ La Action "Publicar en Cloudflare" (`.github/workflows/publicar.yml`) sube la we
 cada sincronización. Necesita dos secretos en GitHub (Settings > Secrets and variables > Actions > **Secrets**):
 `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`. Mientras falten, no publica nada y termina en verde.
 Los archivos que no son de la web van en `.assetsignore`.
-GitHub Pages sigue funcionando como respaldo hasta que se cambie el dominio.
+highmarket.cl apunta a Cloudflare desde el 25-12-2026; GitHub Pages quedó solo de respaldo.
 
 
 ## Cartas agotadas
