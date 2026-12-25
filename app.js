@@ -772,8 +772,23 @@
   // En el detalle se muestran los formatos más jugados
   const formatosLegales = (l) => "spmlvcu".split("").filter((k) => l.includes(k)).map((k) => NOMBRE_FORMATO[k]).join(", ") || "Ninguno de los principales";
 
+  // Lista despegable del detalle con todas las versiones, incluida la abierta. Primero las con precio.
+  function selectorVersiones(it) {
+    const otras = otrasVersiones(it);
+    if (!otras.length) return null;
+    const todas = [it, ...otras].sort((a, b) => !a.precio - !b.precio || a.precio - b.precio || a.idx - b.idx);  // orden fijo al cambiar
+    const n = otras.length + (it.cantidad > 0 ? 1 : 0);
+    return el("label", { class: "version-sel" }, `Versión (${n} ${n === 1 ? "disponible" : "disponibles"})`,
+      el("select", { onchange: (e) => openDetail(todas[e.target.selectedIndex]) }, ...todas.map((x) => el("option", { selected: x === it },
+        [[x.setName || x.set.toUpperCase(), x.numero ? "#" + x.numero : ""].filter(Boolean).join(" "), x.cond, x.idioma,
+          x.foil ? (x.acabado && x.acabado !== "Normal" ? x.acabado : "Foil") : "", money(x.precio),
+          x.cantidad > 0 ? `${x.cantidad} disp.` : "Agotada"].filter(Boolean).join(" · ")))));
+  }
+
   function openDetail(it) {
     const body = $("#detail-body");
+    // Al redibujar (otra versión, o llegó el texto de la carta) el foco sigue en la lista.
+    const enLista = !!document.activeElement?.closest("#detail-body .version-sel");
     body.replaceChildren(
       el("div", { class: "detail-grid" },
         el("div", { class: "detail-img" }, imageFor(it, true)),
@@ -783,6 +798,7 @@
           it.nombreEn && norm(it.nombreEn) !== norm(it.nombre) ? el("p", { class: "muted" }, "En inglés: " + it.nombreEn) : null,
           it.texto ? el("p", { class: "oracle" }, it.texto) : null,
           tags(it),
+          selectorVersiones(it),
           el("dl", {},
             it.setName ? [el("dt", {}, "Edición"), el("dd", {}, `${it.setName} (${it.set.toUpperCase()})`)] : null,
             el("dt", {}, "Condición"), el("dd", {}, COND_LABEL[it.cond] || it.cond),
@@ -801,14 +817,6 @@
           precioTarjeta(it.precio),
           el("button", { class: "add-btn", type: "button", disabled: it.cantidad - (cart[it.sku] || 0) <= 0,
             onclick: () => { addToCart(it.sku, 1, $("#detail-body")); $("#detail").close(); } }, "Agregar al carrito"),
-          otrasVersiones(it).length ? el("div", { class: "otras" },
-            el("h3", {}, "Otras versiones en stock"),
-            el("ul", {}, ...otrasVersiones(it).sort((a, b) => a.precio - b.precio).map((x) => el("li", {},
-              el("button", { type: "button", class: "link-btn otras-ver", onclick: () => openDetail(x) },
-                [x.set.toUpperCase(), x.cond, x.idioma, x.foil ? (x.acabado !== "Normal" ? x.acabado : "Foil") : null].filter(Boolean).join(" · ")),
-              el("span", { class: "price" }, money(x.precio)),
-              el("button", { type: "button", class: "add-btn small", disabled: x.cantidad - (cart[x.sku] || 0) <= 0,
-                onclick: (e) => { addToCart(x.sku); e.currentTarget.textContent = "Agregada"; } }, "Agregar"))))) : null,
           el("p", { class: "detail-links" },
             el("button", { type: "button", class: "link-btn", onclick: (e) => compartirCarta(it, e.currentTarget) },
               navigator.share ? "Compartir esta carta" : "Copiar enlace a esta carta"),
@@ -816,12 +824,13 @@
         )
       )
     );
+    // Cada carta tiene su enlace (#carta=SKU): se puede compartir y el botón Atrás cierra el detalle.
+    const hash = "#carta=" + encodeURIComponent(it.sku);
     if (!$("#detail").open) {
       $("#detail").showModal();
-      // Cada carta tiene su enlace (#carta=SKU): se puede compartir y el botón Atrás cierra el detalle.
-      const hash = "#carta=" + encodeURIComponent(it.sku);
       if (location.hash !== hash) { history.pushState({ carta: it.sku }, "", hash); detalleConHistoria = true; }
-    }
+    } else if (location.hash !== hash) history.replaceState({ carta: it.sku }, "", hash);  // cambió de versión
+    if (enLista) body.querySelector(".version-sel select")?.focus({ preventScroll: true });
     detalleAbierto = it;
     if (!it.texto && it.scryOk) cargarTextos().then(() => {
       if (it.texto && detalleAbierto === it && $("#detail").open) openDetail(it);

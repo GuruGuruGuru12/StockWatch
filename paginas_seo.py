@@ -122,7 +122,7 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <meta property="og:title" content="{e(titulo)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:image" content="{e(img)}">
-<link rel="stylesheet" href="/seo.css?v=3">
+<link rel="stylesheet" href="/seo.css?v=4">
 {extra_head}</head>
 <body>
 <header class="s-top"><a class="s-marca" href="/"><img src="/img/logo.svg" width="112" height="40" alt="{e(TIENDA)}"></a>
@@ -182,6 +182,13 @@ def pagina_carta(nombre, filas, textos, formatos_de):
             f'<td><abbr title="{e(COND.get(r.get("condicion") or "NM", ""))}">{e(r.get("condicion") or "NM")}</abbr></td>'
             f'<td>{e(acabado)}</td><td>{r["cantidad"]}</td><td>{precio}</td>'
             f'<td><a class="s-btn" href="/#carta={e(urllib.parse.quote(r["sku"]))}">Comprar</a></td></tr>')
+    tabla = f"""<div class="s-tabla"><table>
+<thead><tr><th>Edición</th><th>Idioma</th><th>Estado</th><th>Acabado</th><th>Stock</th><th>Precio</th><th></th></tr></thead>
+<tbody>
+{chr(10).join(filas_html)}
+</tbody></table></div>"""
+    if len(filas) > 1:  # <details> funciona sin JavaScript (la página no permite scripts)
+        tabla = f'<details class="s-versiones"><summary>Ver las {len(filas)} versiones disponibles</summary>\n{tabla}\n</details>'
     fmts = formatos_de.get(clave(nombre), [])
     cuerpo = f"""<nav class="s-migas"><a href="/">Inicio</a> › <a href="/cartas/">Cartas</a> › {e(nombre)}</nav>
 <article class="s-carta">
@@ -196,11 +203,7 @@ def pagina_carta(nombre, filas, textos, formatos_de):
 </div>
 </article>
 <h2>Versiones disponibles</h2>
-<div class="s-tabla"><table>
-<thead><tr><th>Edición</th><th>Idioma</th><th>Estado</th><th>Acabado</th><th>Stock</th><th>Precio</th><th></th></tr></thead>
-<tbody>
-{chr(10).join(filas_html)}
-</tbody></table></div>
+{tabla}
 <p class="s-nota">El stock se actualiza varias veces al día. Confirmamos edición, idioma y estado antes de cobrar.</p>"""
     ofertas = [{"@type": "Offer", "price": r["precio"], "priceCurrency": "CLP", "availability": "https://schema.org/InStock",
                 "url": SITIO + ruta, "sku": r["sku"]} for r in filas if r["precio"] > 0]
