@@ -21,6 +21,9 @@ h2 small { font-weight: 400; color: var(--muted); font-size: .7em; }
 .s-oracle { white-space: pre-line; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .s-precio { color: var(--accent); }
 .s-tabla { overflow-x: auto; }
+.s-versiones summary { min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-weight: 600; cursor: pointer; }
+.s-versiones summary:hover { border-color: var(--accent); }
+.s-versiones summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { color: var(--muted); font-weight: 400; font-size: .85rem; }
