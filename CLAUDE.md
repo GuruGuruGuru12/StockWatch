@@ -1,6 +1,6 @@
 # Instrucciones para Claude en este repositorio
 
-Tienda de cartas sueltas de Magic (https://highmarket.cl): sitio estático en GitHub Pages + Supabase.
+Tienda de cartas sueltas de Magic (https://highmarket.cl): sitio estático en Cloudflare (Workers) + Supabase.
 Ver `LEEME.md` para el funcionamiento del sitio.
 
 ## Flujo obligatorio de skills

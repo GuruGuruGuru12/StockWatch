@@ -2,7 +2,7 @@
 {
   "name": "highmarket",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "assets": {
     "directory": ".",
     // "none": por defecto Cloudflare redirige /cuenta.html, /admin.html y /links.html a la URL sin extensión,
