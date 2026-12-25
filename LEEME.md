@@ -122,6 +122,9 @@ HTML simples, sin JavaScript, que sí se pueden indexar:
 
 - `carta/<nombre>/`: una por carta con stock (ej. `/carta/lightning-bolt/`), con sus versiones, precios y un botón
   "Comprar" que abre esa carta en la tienda.
+- `edicion/<nombre>/`: una por edición con 5 o más cartas en stock (ej. `/edicion/the-list/`), y `ediciones/` con
+  el índice. Cada página de carta enlaza a otras 8 cartas de su edición, y en la tienda el nombre de cada carta
+  es un enlace a su página (el clic normal sigue abriendo el detalle).
 - `formato/<id>/`: una por formato (Modern, Pauper, Commander...), con los mazos y qué cartas hay en stock.
 - `cartas/`: índice A-Z de todas las cartas, y `sitemap.xml` con todas las páginas.
 

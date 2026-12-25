@@ -5,6 +5,8 @@ El catálogo (index.html) se dibuja con JavaScript, así que un buscador ve la p
 Este script escribe, a partir de stock.json, textos.json, formatos.json y los ajustes del panel:
   carta/<nombre>/index.html    una página por carta con stock: versiones, precios y botón a la tienda
   formato/<id>/index.html      una por formato: mazos y las cartas que hay en stock
+  edicion/<nombre>/index.html  una por edición con 5 o más cartas en stock
+  ediciones/index.html         índice de esas ediciones
   cartas/index.html            índice A-Z de todas las cartas (para que el buscador llegue a cada una)
   sitemap.xml                  con todas las anteriores
 Lo corre la Action de Scry después de cada sincronización. Las páginas no llevan fecha ni hora,
@@ -25,6 +27,7 @@ from avisar_deseadas import leer_config, norm
 SITIO = "https://highmarket.cl/"
 TIENDA = "High Market TCG"
 SCRY_IMG = "https://cards.scryfall.io/"
+MIN_EDICION = 5  # con menos cartas la página de la edición quedaría demasiado corta ("thin"): no se crea
 COND = {"NM": "Near Mint", "LP": "Lightly Played", "MP": "Moderately Played", "HP": "Heavily Played", "DMG": "Dañada"}
 CSP = ("default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' https://cards.scryfall.io; "
        "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'")
@@ -44,6 +47,59 @@ def clp(n):
 def clave(nombre):
     """Mismo criterio que la página: nombre normalizado, solo la primera cara."""
     return norm(str(nombre).split(" // ")[0])
+
+
+def edicion(r):
+    cod = (r.get("edicion") or "").upper()
+    return r.get("edicion_nombre") or ("The List" if cod == "PLST" else cod)
+
+
+def acabado(r):
+    return r.get("acabado") or ("Foil" if str(r.get("foil")).lower() in ("si", "sí") else "Normal")
+
+
+def orden(r):
+    """De la versión más barata a la más cara; las sin precio al final."""
+    return r["precio"] <= 0, r["precio"], edicion(r)
+
+
+def mas_barata(filas):
+    return min((r["precio"] for r in filas if r["precio"] > 0), default=0)
+
+
+def precio_lista(n):
+    return f' <b class="s-precio">{clp(n)}</b>' if n else ""
+
+
+def agrupar_ediciones(rutas, grupos):
+    """{slug: (nombre, {slug de carta: filas de esa edición})}, solo las que tendrán página.
+    Las cartas van ordenadas por slug. Dos ediciones con el mismo slug se juntan."""
+    eds = {}
+    for s, n in sorted(rutas.items()):
+        for r in grupos[n]:
+            if edicion(r):
+                eds.setdefault(slug(edicion(r)), (edicion(r), {}))[1].setdefault(s, []).append(r)
+    return {k: v for k, v in eds.items() if len(v[1]) >= MIN_EDICION}
+
+
+def vecinas(anillo, s, n=8):
+    """Las n que siguen a s, dando la vuelta, sin repetir ni incluir a s."""
+    i = anillo.index(s)
+    return (anillo[i + 1:] + anillo[:i])[:n]
+
+
+def edicion_casa(filas, eds):
+    """La edición con página de la versión más barata de la carta, o None."""
+    return next((slug(edicion(r)) for r in sorted(filas, key=orden) if edicion(r) and slug(edicion(r)) in eds), None)
+
+
+def mas_cartas(s, anillo, todas, n=8):
+    """Las que siguen en el anillo de las cartas de su misma "casa" (así todas reciben la misma cantidad de
+    enlaces); si el anillo es chico, se completa con las siguientes de la edición."""
+    otras = vecinas(anillo, s, n)
+    if len(otras) < n:
+        otras += [x for x in vecinas(todas, s, len(todas)) if x not in otras][:n - len(otras)]
+    return otras
 
 
 def con_iva(n):
@@ -134,7 +190,7 @@ def plantilla(titulo, desc, ruta, cuerpo, extra_head="", img=SITIO + "img/compar
 <p>Juaco's MTG Shop ahora es <b>High Market TCG</b>.</p>
 <p><b>Envíos a todo Chile</b> por Starken o Blue Express (por pagar) · <b>Retiro en Santiago</b> en Metro Santa Isabel o Magic4ever ·
 <b>Pago</b> por transferencia, efectivo o tarjeta al retirar (+ IVA).</p>
-<p><a href="/cartas/">Todas las cartas</a> · <a href="/#como-comprar">Cómo comprar</a> · <a href="/links.html">Contacto</a></p>
+<p><a href="/cartas/">Todas las cartas</a> · <a href="/ediciones/">Ediciones</a> · <a href="/#como-comprar">Cómo comprar</a> · <a href="/links.html">Contacto</a></p>
 <p>Imágenes y datos de cartas: <a href="https://scryfall.com">Scryfall</a>. Magic: The Gathering es marca de Wizards of the Coast.
 Este sitio no está afiliado a Wizards of the Coast.</p>
 </footer>
@@ -153,13 +209,13 @@ def migas(*pasos):
         {"@type": "ListItem", "position": i + 1, "name": n, "item": SITIO + r} for i, (n, r) in enumerate(pasos)]})
 
 
-def pagina_carta(nombre, filas, textos, formatos_de):
+def pagina_carta(nombre, filas, textos, formatos_de, eds, casas, rutas, grupos):
     ruta = f"carta/{slug(nombre)}/"
-    filas = sorted(filas, key=lambda r: (r["precio"] <= 0, r["precio"], r.get("edicion_nombre") or ""))
+    filas = sorted(filas, key=orden)
     con_precio = [r["precio"] for r in filas if r["precio"] > 0]
     desde = min(con_precio) if con_precio else 0
     unidades = sum(r["cantidad"] for r in filas)
-    ediciones = list(dict.fromkeys(r.get("edicion_nombre") or (r.get("edicion") or "").upper() for r in filas))
+    ediciones = list(dict.fromkeys(edicion(r) for r in filas))
     espanol = sorted({r["nombre"] for r in filas if r.get("nombre") and r["nombre"] != nombre})
     r0 = filas[0]
     img = SCRY_IMG + "normal/" + r0["img"] if r0.get("img") else ""
@@ -172,15 +228,16 @@ def pagina_carta(nombre, filas, textos, formatos_de):
             ". Envíos a todo Chile o retiro en Santiago.")
     filas_html = []
     for r in filas:
-        ed = r.get("edicion_nombre") or (r.get("edicion") or "").upper()
+        ed = e(edicion(r))
+        if slug(edicion(r)) in eds:
+            ed = f'<a href="/edicion/{slug(edicion(r))}/">{ed}</a>'
         num = f" #{r['numero']}" if r.get("numero") else ""
-        acabado = r.get("acabado") or ("Foil" if str(r.get("foil")).lower() in ("si", "sí") else "Normal")
         precio = (f'<b class="s-precio">{clp(r["precio"])}</b><small>Con tarjeta {clp(con_iva(r["precio"]))}</small>'
                   if r["precio"] > 0 else '<b class="s-precio">A consultar</b>')
         filas_html.append(
-            f'<tr><td>{e(ed)}{e(num)}</td><td>{e(r.get("idioma") or "EN")}</td>'
+            f'<tr><td>{ed}{e(num)}</td><td>{e(r.get("idioma") or "EN")}</td>'
             f'<td><abbr title="{e(COND.get(r.get("condicion") or "NM", ""))}">{e(r.get("condicion") or "NM")}</abbr></td>'
-            f'<td>{e(acabado)}</td><td>{r["cantidad"]}</td><td>{precio}</td>'
+            f'<td>{e(acabado(r))}</td><td>{r["cantidad"]}</td><td>{precio}</td>'
             f'<td><a class="s-btn" href="/#carta={e(urllib.parse.quote(r["sku"]))}">Comprar</a></td></tr>')
     tabla = f"""<div class="s-tabla"><table>
 <thead><tr><th>Edición</th><th>Idioma</th><th>Estado</th><th>Acabado</th><th>Stock</th><th>Precio</th><th></th></tr></thead>
@@ -190,6 +247,14 @@ def pagina_carta(nombre, filas, textos, formatos_de):
     if len(filas) > 1:  # <details> funciona sin JavaScript (la página no permite scripts)
         tabla = f'<details class="s-versiones"><summary>Ver las {len(filas)} versiones disponibles</summary>\n{tabla}\n</details>'
     fmts = formatos_de.get(clave(nombre), [])
+    k = edicion_casa(filas, eds)
+    cartas_k = eds[k][1] if k else None
+    otras = mas_cartas(slug(nombre), casas[k], list(cartas_k) if k else sorted(rutas))
+    mas = "".join(f'<li><a href="/carta/{s}/">{e(rutas[s])}</a>'
+                  f'{precio_lista(mas_barata(cartas_k[s] if k else grupos[rutas[s]]))}</li>' for s in otras)
+    if mas:
+        titulo_mas = f'Más cartas de <a href="/edicion/{k}/">{e(eds[k][0])}</a>' if k else "Más cartas"
+        mas = f'\n<h2>{titulo_mas}</h2>\n<ul class="s-lista">{mas}</ul>'
     cuerpo = f"""<nav class="s-migas"><a href="/">Inicio</a> › <a href="/cartas/">Cartas</a> › {e(nombre)}</nav>
 <article class="s-carta">
 {f'<img class="s-img" src="{e(img)}" width="488" height="680" alt="Carta {e(nombre)}">' if img else ''}
@@ -204,7 +269,7 @@ def pagina_carta(nombre, filas, textos, formatos_de):
 </article>
 <h2>Versiones disponibles</h2>
 {tabla}
-<p class="s-nota">El stock se actualiza varias veces al día. Confirmamos edición, idioma y estado antes de cobrar.</p>"""
+<p class="s-nota">El stock se actualiza varias veces al día. Confirmamos edición, idioma y estado antes de cobrar.</p>{mas}"""
     ofertas = [{"@type": "Offer", "price": r["precio"], "priceCurrency": "CLP", "availability": "https://schema.org/InStock",
                 "url": SITIO + ruta, "sku": r["sku"]} for r in filas if r["precio"] > 0]
     prod = {"@context": "https://schema.org", "@type": "Product", "name": nombre, "description": desc,
@@ -247,6 +312,39 @@ def pagina_formato(fm, desde_de):
     return ruta, plantilla(titulo, desc, ruta, cuerpo, head)
 
 
+def pagina_edicion(k, nombre, cartas, rutas):
+    ruta = f"edicion/{k}/"
+    filas = [r for fs in cartas.values() for r in fs]
+    unidades = sum(r["cantidad"] for r in filas)
+    precios = [r["precio"] for r in filas if r["precio"] > 0]
+    foil = sum(any(acabado(r) != "Normal" for r in fs) for fs in cartas.values())
+    rango = ""
+    if precios:
+        a, b = min(precios), max(precios)
+        rango = f"desde {clp(a)} hasta {clp(b)}" if a != b else f"a {clp(a)}"
+    resumen = (f"{len(cartas)} cartas distintas de {nombre} en stock ({unidades} unidades)" +
+               (f", {rango}" if rango else "") + (f"; {foil} en versión foil" if foil else "") + ".")
+    items = "".join(f'<li><a href="/carta/{s}/">{e(rutas[s])}</a>{precio_lista(mas_barata(cartas[s]))}</li>'
+                    for s in sorted(cartas))
+    cuerpo = (f'<nav class="s-migas"><a href="/">Inicio</a> › <a href="/ediciones/">Ediciones</a> › {e(nombre)}</nav>'
+              f'<h1>Cartas de {e(nombre)} en Chile</h1><p>{e(resumen)} Los precios son los de esta edición. '
+              f'Envíos a todo Chile o retiro en Santiago.</p><ul class="s-lista">{items}</ul>'
+              f'<p><a href="/ediciones/">Ver las otras ediciones</a></p>')
+    head = migas(("Inicio", ""), ("Ediciones", "ediciones/"), (nombre, ruta))
+    return ruta, plantilla(f"Cartas de {nombre} en Chile | {TIENDA}", f"{resumen} Envíos a todo Chile.", ruta, cuerpo, head)
+
+
+def pagina_ediciones(eds):
+    items = "".join(f'<li><a href="/edicion/{k}/">{e(n)}</a> ({len(c)} cartas)</li>'
+                    for k, (n, c) in sorted(eds.items()))
+    cuerpo = (f'<nav class="s-migas"><a href="/">Inicio</a> › Ediciones</nav><h1>Cartas de Magic por edición</h1>'
+              f'<p>{len(eds)} ediciones con {MIN_EDICION} o más cartas en stock. Las demás están en '
+              f'<a href="/cartas/">la lista completa</a>.</p><ul class="s-lista">{items}</ul>')
+    desc = f"Cartas sueltas de Magic: The Gathering en Chile ordenadas por edición: {len(eds)} ediciones con stock."
+    head = migas(("Inicio", ""), ("Ediciones", "ediciones/"))
+    return "ediciones/", plantilla(f"Cartas de Magic por edición | {TIENDA}", desc, "ediciones/", cuerpo, head)
+
+
 def pagina_indice(nombres, desde_de, formatos):
     letras = {}
     for n in sorted(nombres, key=lambda s: slug(s)):
@@ -259,7 +357,7 @@ def pagina_indice(nombres, desde_de, formatos):
         for k, ns in letras.items())
     fmts = " · ".join(f'<a href="/formato/{e(f["id"])}/">{e(f["nombre"])}</a>' for f in formatos)
     cuerpo = (f'<nav class="s-migas"><a href="/">Inicio</a> › Cartas</nav><h1>Todas las cartas de Magic en stock</h1>'
-              f'<p>{len(nombres)} cartas distintas en stock. Por formato: {fmts}</p><p class="s-letras">{nav}</p>{secciones}')
+              f'<p>{len(nombres)} cartas distintas en stock. Por formato: {fmts}</p><p><a href="/ediciones/">Ver por edición</a></p><p class="s-letras">{nav}</p>{secciones}')
     desc = f"Lista de las {len(nombres)} cartas sueltas de Magic: The Gathering que tenemos en stock en Chile, de la A a la Z."
     return "cartas/", plantilla(f"Todas las cartas de Magic en stock | {TIENDA}", desc, "cartas/", cuerpo)
 
@@ -316,12 +414,24 @@ def main():
     rutas = {}
     for n in sorted(grupos):
         rutas.setdefault(slug(n), n)
+    eds = agrupar_ediciones(rutas, grupos)
+    casas = {}  # {edición (o None): cartas que muestran "Más cartas" de ella}
+    for s in sorted(rutas):
+        casas.setdefault(edicion_casa(grupos[rutas[s]], eds), []).append(s)
     urls = [""]
     for s, n in rutas.items():
-        ruta, doc = pagina_carta(n, grupos[n], textos, formatos_de)
+        ruta, doc = pagina_carta(n, grupos[n], textos, formatos_de, eds, casas, rutas, grupos)
         escribir(ruta, doc)
         urls.append(ruta)
     limpiar("carta", set(rutas))
+    for k, (n, cartas) in sorted(eds.items()):
+        ruta, doc = pagina_edicion(k, n, cartas, rutas)
+        escribir(ruta, doc)
+        urls.append(ruta)
+    limpiar("edicion", set(eds))
+    ruta, doc = pagina_ediciones(eds)
+    escribir(ruta, doc)
+    urls.append(ruta)
     for fm in formatos:
         ruta, doc = pagina_formato(fm, desde_de)
         escribir(ruta, doc)
@@ -335,7 +445,7 @@ def main():
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         f.writelines(f"  <url><loc>{e(SITIO + u)}</loc></url>\n" for u in urls)
         f.write("</urlset>\n")
-    print(f"Páginas SEO: {len(rutas)} cartas, {len(formatos)} formatos.")
+    print(f"Páginas SEO: {len(rutas)} cartas, {len(eds)} ediciones, {len(formatos)} formatos.")
 
 
 if __name__ == "__main__":

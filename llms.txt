@@ -13,6 +13,7 @@
 ## Páginas
 
 - [Todas las cartas en stock](https://highmarket.cl/cartas/): lista A-Z con enlace a cada carta, su precio y sus versiones.
+- [Cartas por edición](https://highmarket.cl/ediciones/): cada edición con 5 o más cartas tiene su página en https://highmarket.cl/edicion/<nombre>/.
 - [Cómo comprar](https://highmarket.cl/#como-comprar)
 - [Enlaces y contacto](https://highmarket.cl/links.html)
 - Cada carta tiene su página en https://highmarket.cl/carta/<nombre-en-ingles>/ (ej. /carta/lightning-bolt/).
