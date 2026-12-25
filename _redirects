@@ -3,9 +3,13 @@
 /cartas/           /cartas/index.html          200
 /carta/:slug/      /carta/:slug/index.html     200
 /formato/:id/      /formato/:id/index.html     200
+/ediciones/        /ediciones/index.html       200
+/edicion/:slug/    /edicion/:slug/index.html   200
 /links             /links.html                 200
 /cuenta            /cuenta.html                200
 /admin             /admin.html                 200
 /cartas            /cartas/                    301
 /carta/:slug       /carta/:slug/               301
 /formato/:id       /formato/:id/               301
+/ediciones         /ediciones/                 301
+/edicion/:slug     /edicion/:slug/             301

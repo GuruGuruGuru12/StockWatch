@@ -739,6 +739,17 @@
 
   const RAREZA_ES = { common: "Común", uncommon: "Infrecuente", rare: "Rara", mythic: "Mítica", special: "Especial", bonus: "Especial" };
 
+  // Enlace a la página de la carta (así Google llega a ella). El clic normal abre el detalle aquí mismo;
+  // con Ctrl/Cmd/Shift o la rueda se abre la página. El slug es el mismo de paginas_seo.py.
+  function nombreConEnlace(it) {
+    if (it.juego !== "MTG" || !it.cantidad) return it.nombre;
+    return el("a", { href: `carta/${slug((it.nombreEn || it.nombre).trim()) || "carta"}/`, onclick: (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      openDetail(it);
+    } }, it.nombre);
+  }
+
   function cardTile(it) {
     const inCart = cart[it.sku] || 0;
     const left = it.cantidad - inCart;
@@ -747,7 +758,7 @@
       el("button", { class: "card-img", type: "button", onclick: () => openDetail(it), "aria-label": "Ver " + it.nombre },
         imageFor(it)),
       el("div", { class: "card-body" },
-        el("h3", {}, it.nombre),
+        el("h3", {}, nombreConEnlace(it)),
         tags(it),
         otrasVersiones(it).length ? el("button", { type: "button", class: "versiones", onclick: () => openDetail(it) },
           `+${otrasVersiones(it).length} ${otrasVersiones(it).length === 1 ? "versión más" : "versiones más"}`) : null,
@@ -1002,11 +1013,11 @@
   function conFoco(dibujar) {
     const btn = document.activeElement, caja = btn && btn.closest("[data-sku]");
     if (!caja) return dibujar();
-    const zona = caja.closest("[id]").id, n = [...caja.querySelectorAll("button")].indexOf(btn);
+    const zona = caja.closest("[id]").id, n = [...caja.querySelectorAll("button, h3 a")].indexOf(btn);
     dibujar();
     if (btn.isConnected) return;
     const nueva = document.querySelector(`#${zona} [data-sku="${CSS.escape(caja.dataset.sku)}"]`);
-    const botones = nueva ? [...nueva.querySelectorAll("button")] : [];
+    const botones = nueva ? [...nueva.querySelectorAll("button, h3 a")] : [];
     const destino = botones[n] && !botones[n].disabled ? botones[n] : botones.find((b) => !b.disabled)
       || nueva?.closest(".deck-row")?.querySelector("button");
     if (destino) destino.focus({ preventScroll: true });
