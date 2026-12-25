@@ -1,0 +1,3 @@
+# La misma caché que GitHub Pages: 10 minutos.
+/*
+  Cache-Control: public, max-age=600

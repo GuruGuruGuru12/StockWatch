@@ -1,0 +1,33 @@
+# Publica la web en Cloudflare (ver wrangler.jsonc y .assetsignore). Secretos: CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID.
+# Mientras no existan, el paso de publicar se salta y el job queda en verde.
+name: Publicar en Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:              # lo llama sync-scry.yml: sus commits (GITHUB_TOKEN) no disparan "push"
+
+# Nunca dos publicaciones a la vez.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          ref: main              # lo último, incluido el commit que acaba de hacer la sincronización
+          persist-credentials: false
+      - name: Publicar
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --yes wrangler@4.177.0 deploy

@@ -1,0 +1,16 @@
+# Lo que NO se publica en Cloudflare (misma sintaxis que .gitignore). Todo archivo nuevo que no sea de la web va aquí.
+.*
+node_modules
+__pycache__
+*.md
+*.py
+*.sql
+supabase/
+panel-pedidos/
+correo/
+wrangler.jsonc
+CNAME
+stock.csv
+stock-extra.csv
+resumen.txt
+mensaje.txt

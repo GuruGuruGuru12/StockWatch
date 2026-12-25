@@ -82,3 +82,9 @@ jobs:
           AVISO_CORREO: ${{ secrets.AVISO_CORREO }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: python3 avisar_falla.py
+  # Publica la web en Cloudflare: el commit de arriba se sube con GITHUB_TOKEN y no dispara "push".
+  # Sube todo main, así que también publica lo que dejaron formatos.yml y edhrec.yml.
+  publicar:
+    needs: sync
+    uses: ./.github/workflows/publicar.yml
+    secrets: inherit

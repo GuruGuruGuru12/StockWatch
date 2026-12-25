@@ -54,7 +54,8 @@ async function avance(id: string) {
   const run = await gh(`actions/runs/${id}`);
   if (!String(run.path).startsWith(".github/workflows/sync-scry.yml")) throw new Falla(404, "Esa corrida no es de Scry.");
   const { jobs } = await gh(`actions/runs/${id}/jobs`);
-  const pasos = jobs[0]?.steps || [];
+  const sync = jobs.find((j: any) => j.name === "sync");
+  const pasos = sync?.steps || [];
   const paso = (nombre: string) => pasos.find((p: any) => p.name.startsWith(nombre)) || {};
   const leer = paso("Leer tienda"), guardar = paso("Guardar cambios");
   const base = { url: run.html_url };
@@ -62,17 +63,18 @@ async function avance(id: string) {
   if (guardar.conclusion !== "success") {
     if (run.status === "completed") return { ...base, etapa: "error", cancelada: run.conclusion === "cancelled" };
     if (leer.conclusion === "success") return { ...base, etapa: "guardar" };
-    return { ...base, etapa: jobs[0]?.status === "in_progress" ? "leer" : "cola" };
+    return { ...base, etapa: sync?.status === "in_progress" ? "leer" : "cola" };
   }
-  // Ya guardó. Sin commit nuevo no había nada que cambiar; con commit, falta que GitHub Pages lo publique.
+  // Ya guardó. Sin commit nuevo no había nada que cambiar; con commit, falta que el job "publicar" lo suba a Cloudflare.
   // El commit puede traer solo páginas de cartas (sin stock.json), así que se busca por su mensaje; el más antiguo es el de esta corrida.
   const commit = (await gh(`commits?sha=main&since=${guardar.started_at}&per_page=100`)).reverse()
     .find((c: any) => c.commit.message.startsWith("Stock actualizado desde Scry"));
   if (!commit) return { ...base, etapa: "listo", resumen: "Sin cambios: la web ya estaba igual a Scry." };
   const resumen = String(commit.commit.message).split("\n")[2] || "";
-  const { workflow_runs } = await gh(`actions/runs?head_sha=${commit.sha}&per_page=20`);
-  const pages = workflow_runs.find((r: any) => String(r.path).includes("pages-build-deployment"));
-  return { ...base, etapa: pages?.conclusion === "success" ? "listo" : "publicar", resumen };
+  const publicar = jobs.find((j: any) => j.name.startsWith("publicar"));
+  if (publicar?.conclusion === "success") return { ...base, etapa: "listo", resumen };
+  if (run.status === "completed") return { ...base, etapa: "error", cancelada: run.conclusion === "cancelled", resumen };
+  return { ...base, etapa: "publicar", resumen };
 }
 
 Deno.serve(async (req) => {

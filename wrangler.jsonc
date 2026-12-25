@@ -1,0 +1,13 @@
+// Publicación en Cloudflare (Workers, solo archivos estáticos: no hay código de Worker).
+{
+  "name": "highmarket",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": ".",
+    // "none": por defecto Cloudflare redirige /cuenta.html, /admin.html y /links.html a la URL sin extensión,
+    // y eso rompe la app instalada del panel (sw-admin.js) y las URL canónicas. Las carpetas van en _redirects.
+    "html_handling": "none",
+    "not_found_handling": "404-page"
+  }
+}
